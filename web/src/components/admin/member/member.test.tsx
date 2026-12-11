@@ -2,7 +2,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppRole, GetUserResponse } from '@/api/types'
 import { ToastProvider } from '@/components/ui'
 import { createQueryClient } from '@/lib/queryClient'
@@ -71,6 +71,16 @@ describe('member detail page', () => {
   const viewer = member('99', 'Owner')
   let target: GetUserResponse
 
+  // Routes are lazy; warm the module cache so the first test isn't racing the 1s findBy timeout
+  // while these chunks load under a full parallel run.
+  beforeAll(async () => {
+    await Promise.all([
+      import('@/pages/RootLayout'),
+      import('@/auth/AuthLayout'),
+      import('@/pages/admin/AdminLayout'),
+      import('@/pages/admin/MemberDetailPage'),
+    ])
+  })
   beforeEach(() => localStorage.clear())
   afterEach(() => {
     localStorage.clear()
