@@ -1,5 +1,6 @@
 ﻿import { createBrowserRouter, type RouteObject } from 'react-router'
 import { RequireAdmin, RequireAuth } from '@/auth/guards'
+import { RouteError } from '@/components/layout/RouteError'
 import { RouteFallback } from '@/components/layout/RouteFallback'
 
 /** Every route is lazy; page files export `Component`. Exported separately so tests can use a memory router. */
@@ -7,6 +8,8 @@ export const routes: RouteObject[] = [
   {
     lazy: () => import('./pages/RootLayout'),
     HydrateFallback: RouteFallback,
+    // Static, not lazy: it must render even when a lazy route's chunk can't be fetched.
+    ErrorBoundary: RouteError,
     children: [
       {
         // AuthProvider needs router hooks, so it is a layout route rather than wrapping the router.

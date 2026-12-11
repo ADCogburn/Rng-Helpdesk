@@ -36,6 +36,8 @@ Dev login: `admin` / `password`.
 - `src/config/clan.ts` - clan name, tagline, Discord invite, about/join copy.
 - `src/pages/` - lazy route modules exporting `Component`; most are placeholders to be filled by F2-F8.
 - `src/router.tsx` - `routes` array (also used by tests via `createMemoryRouter`).
+  The root route's static `ErrorBoundary` (`components/layout/RouteError`) reloads the page once
+  when a lazy chunk is missing, as happens in a tab opened before a deploy (`lib/staleChunk.ts`).
 - `src/index.css` - theme tokens (`bg-bg`, `bg-surface`, `bg-raised`, `border-line`, `text-fg`,
   `text-muted`, `bg-primary`, `text-danger`, `text-success`, `--color-rank-*`), dark default,
   light via `data-theme="light"` or OS preference. Rank colours are read at runtime via
