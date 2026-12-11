@@ -5,7 +5,7 @@ outside Cloudflare (Neon is assumed below; any Postgres works).
 
 ```
 browser ──► Worker "rnghelpdesk"
-              ├─ /api/*  ──► strips /api ──► Durable Object "api" ──► RngHelpdesk.Api container (:8080)
+              ├─ /api/*  ──► strips /api ──► Durable Object "api-v2" ──► RngHelpdesk.Api container (:8080)
               └─ else    ──► web/dist static assets (index.html fallback for client routes)
 RngHelpdesk.Api container ──► Postgres (Neon) over the internet
 ```
@@ -101,11 +101,14 @@ Without one, the site is at `https://rnghelpdesk.<your-subdomain>.workers.dev`.
 ## Day to day
 
 - **Deploy:** merge `development` into `master`. Apply any new migrations first (step 3).
-- **A deploy replaces the running container.** Every new Worker version (a deploy, or a
-  `wrangler secret put`, which also creates one) makes the next `/api` request stop the container
-  an older version started and cold-start the new image with current secrets
-  (`ApiContainer.replaceIfOutdated`). Requests in flight on the old container fail, and that next
-  request waits for the cold start.
+- **Check that a deploy reached the API.** `ApiContainer.replaceIfOutdated` is meant to replace a
+  container that an older Worker version started, but on the first deploy that shipped it the
+  running container kept serving the previous image. Until that is understood, after a deploy
+  that changes the API, confirm a new endpoint answers (or that **Containers → Instances** shows
+  a fresh start). If it doesn't, change `CONTAINER_NAME` in `deploy/cloudflare/src/index.ts`
+  (for example `api-v2` → `api-v3`) and deploy: all traffic moves to a new Durable Object, which
+  starts the current image, and the old container stops once idle. The Worker logs an
+  `ApiContainer starting: …` line each time the object starts, to help diagnose this.
 - **Rank threshold edits only take effect when the container starts.** The running container
   keeps the thresholds it loaded until it sleeps (no traffic for `CONTAINER_IDLE_MINUTES`) or the
   next deploy.
