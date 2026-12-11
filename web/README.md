@@ -29,13 +29,22 @@ Dev login: `admin` / `password`.
   Textarea, Label, Badge, RankBadge, Table (TableHead/TableBody/Tr/Th/Td, sortable `Th`), Dialog,
   ConfirmDialog, Tabs/TabPanel, ToastProvider/`useToast()`, Spinner, Skeleton, EmptyState,
   ErrorState, StatCard, PageHeader, ThemeToggle.
+- `src/auth/` - `AuthProvider` and route guards. Authorization state comes from `GET /auth/me`,
+  never from decoding the JWT.
+- `src/components/{landing,admin,me}/` - per-area components.
 - `src/lib/` - `ranks.ts` (colours, labels, role helpers), `format.ts`, `theme.ts`, `cn.ts`.
 - `src/config/clan.ts` - clan name, tagline, Discord invite, about/join copy.
 - `src/pages/` - lazy route modules exporting `Component`; most are placeholders to be filled by F2-F8.
 - `src/router.tsx` - `routes` array (also used by tests via `createMemoryRouter`).
 - `src/index.css` - theme tokens (`bg-bg`, `bg-surface`, `bg-raised`, `border-line`, `text-fg`,
   `text-muted`, `bg-primary`, `text-danger`, `text-success`, `--color-rank-*`), dark default,
-  light via `data-theme="light"` or OS preference.
+  light via `data-theme="light"` or OS preference. Rank colours are read at runtime via
+  `var(--color-rank-*)`, which is why that theme block is `@theme static`: plain `@theme` lets
+  Tailwind v4 drop variables no utility class references.
+
+Routes: `/` is the public landing page (anonymous `/public/*` endpoints); `/login`,
+`/account/change-password`, `/me` and the `/admin/*` console (`AdminPlus` only: dashboard,
+members list/detail, add member, rank thresholds) sit behind the auth guards.
 
 Conventions: Tailwind utilities only; semantic color tokens, never hardcoded hex in components;
 numbers use `tabular-nums`; keep component files exporting only components (fast refresh lint rule).
