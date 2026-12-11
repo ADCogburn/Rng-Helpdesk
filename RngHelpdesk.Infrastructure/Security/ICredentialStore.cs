@@ -24,6 +24,15 @@ public interface ICredentialStore
         string newPassword,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Replaces the member's password with a new temporary one and requires them to change it at
+    /// their next sign-in. Leaves the sign-in name untouched. Returns the temporary password, or
+    /// null when the member has no credentials.
+    /// </summary>
+    Task<string?> ResetPasswordAsync(
+        ulong userId,
+        CancellationToken ct = default);
+
     /// <summary>True when <paramref name="password"/> is the member's current password.</summary>
     Task<bool> VerifyPasswordAsync(
         ulong userId,

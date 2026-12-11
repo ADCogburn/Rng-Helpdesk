@@ -19,7 +19,8 @@ public sealed class AdminController(
                         ICommandHandler<DeactivateUserRequest> deactivateUserHandler,
                         ICommandHandler<ReactivateUserRequest> reactivateUserHandler,
                         ICommandHandler<ChangeMemberSignInNameCommand> changeMemberSignInNameHandler,
-                        IQueryHandler<GetMemberSignInNameQuery, GetMemberSignInNameResponse> getMemberSignInNameHandler) : ControllerBase
+                        IQueryHandler<GetMemberSignInNameQuery, GetMemberSignInNameResponse> getMemberSignInNameHandler,
+                        ICommandHandler<ResetMemberPasswordCommand, ResetMemberPasswordResponse> resetMemberPasswordHandler) : ControllerBase
 {
     /// <summary>
     /// Creates a new user and generates temporary login credentials.
@@ -145,6 +146,24 @@ public sealed class AdminController(
         return result.Status switch
         {
             ResultStatus.Success => NoContent(),
+            ResultStatus.NotFound => NotFound(result.Error),
+            _ => BadRequest(result.Error)
+        };
+    }
+
+    /// <summary>
+    /// Resets a member's password to a new temporary one, returned once, which they must change at
+    /// their next sign-in. The member must rank below the acting staff member; their sign-in name is
+    /// left as it is.
+    /// </summary>
+    [HttpPost("{id:long}/reset-password")]
+    public async Task<ActionResult<ResetMemberPasswordResponse>> ResetPassword(ulong id, CancellationToken cancellationToken)
+    {
+        var result = await resetMemberPasswordHandler.Handle(new ResetMemberPasswordCommand(User.GetUserId(), id), cancellationToken);
+
+        return result.Status switch
+        {
+            ResultStatus.Success => Ok(result.Value),
             ResultStatus.NotFound => NotFound(result.Error),
             _ => BadRequest(result.Error)
         };

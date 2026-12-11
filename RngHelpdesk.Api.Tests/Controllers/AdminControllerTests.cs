@@ -19,7 +19,8 @@ public class AdminControllerTests
             _fixture.CreateDeactivateUserHandler(),
             _fixture.CreateReactivateUserHandler(),
             _fixture.CreateChangeMemberSignInNameHandler(),
-            _fixture.CreateGetMemberSignInNameHandler());
+            _fixture.CreateGetMemberSignInNameHandler(),
+            _fixture.CreateResetMemberPasswordHandler());
 
         ControllerTestHelpers.SetActingUser(controller, TestUsers.DefaultActingUserId);
         return controller;
@@ -231,6 +232,45 @@ public class AdminControllerTests
         var controller = CreateController();
 
         var result = await controller.GetSignInName(999, CancellationToken.None);
+
+        Assert.IsType<NotFoundObjectResult>(result.Result);
+    }
+
+    [Fact]
+    public async Task ResetPassword_TargetRankedBelow_ReturnsTemporaryPasswordThatMustBeChanged()
+    {
+        await CreateMemberWithCredentialsAsync(TestUsers.DefaultActingUserId, AppRole.Administrator, "staff");
+        var target = await CreateMemberWithCredentialsAsync(200, AppRole.Member, "forgetful");
+        var controller = CreateController();
+
+        var result = await controller.ResetPassword(target, CancellationToken.None);
+
+        var response = Assert.IsType<ResetMemberPasswordResponse>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        var authenticated = await _fixture.CredentialStore.ValidateCredentialsAsync("forgetful", response.TemporaryPassword);
+        Assert.NotNull(authenticated);
+        Assert.True(authenticated!.MustChangePassword);
+    }
+
+    [Fact]
+    public async Task ResetPassword_TargetSameRank_ReturnsBadRequest()
+    {
+        await CreateMemberWithCredentialsAsync(TestUsers.DefaultActingUserId, AppRole.Administrator, "staff");
+        var target = await CreateMemberWithCredentialsAsync(200, AppRole.Administrator, "otherstaff");
+        var controller = CreateController();
+
+        var result = await controller.ResetPassword(target, CancellationToken.None);
+
+        Assert.IsType<BadRequestObjectResult>(result.Result);
+        Assert.NotNull(await _fixture.CredentialStore.ValidateCredentialsAsync("otherstaff", "correct-password"));
+    }
+
+    [Fact]
+    public async Task ResetPassword_UnknownMember_ReturnsNotFound()
+    {
+        await CreateMemberWithCredentialsAsync(TestUsers.DefaultActingUserId, AppRole.Owner, "staff");
+        var controller = CreateController();
+
+        var result = await controller.ResetPassword(999, CancellationToken.None);
 
         Assert.IsType<NotFoundObjectResult>(result.Result);
     }

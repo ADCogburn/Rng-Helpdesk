@@ -18,6 +18,10 @@ _Avoid_: Deleted, banned, removed member
 The name a member types to sign in to the app. It is private, seen only by the member and staff, and need not match any RSN or the Discord username. No two members, deactivated ones included, can hold sign-in names that differ only in case. A member can change their own; staff can change it for members of a lower rank.
 _Avoid_: Username, login, handle
 
+**Password reset**:
+Staff replacing the password of a member ranked below them with a temporary one, which the member must change the next time they sign in. It is the way back in for a member who has forgotten their password; their sign-in name stays the same. A member who still knows their password changes it themselves instead.
+_Avoid_: Forgot password, password recovery
+
 **Display name**:
 The RSN a member chooses to be shown as wherever the app names them, such as the byline of a guide they wrote; always one of their linked RSNs.
 _Avoid_: Preferred name, nickname

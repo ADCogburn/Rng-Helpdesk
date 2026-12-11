@@ -1,4 +1,4 @@
-import type { AppRole } from '@/api/types'
+import { outranks } from './roles'
 
 /** Mirrors RngHelpdesk.Infrastructure/Security/SignInNameRules.cs. */
 export const SIGN_IN_NAME_MIN = 3
@@ -18,9 +18,5 @@ export function validateSignInName(raw: string): string | undefined {
   return undefined
 }
 
-const ROLE_ORDER: readonly AppRole[] = ['Member', 'Administrator', 'SuperAdministrator', 'Owner']
-
 /** Staff can change the sign-in name of members ranked strictly below them (never their own here). */
-export function canChangeSignInNameOf(viewer: AppRole | undefined, target: AppRole): boolean {
-  return !!viewer && ROLE_ORDER.indexOf(viewer) > ROLE_ORDER.indexOf(target)
-}
+export const canChangeSignInNameOf = outranks

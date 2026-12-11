@@ -7,6 +7,7 @@ import type {
   MemberSignInNameResponse,
   PointRank,
   RankThresholdsResponse,
+  ResetMemberPasswordResponse,
   UpdateRankThresholdRequest,
 } from '../types'
 
@@ -73,3 +74,9 @@ export function useChangeMemberSignInName(id: string) {
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.users.signInName(id) }),
   })
 }
+
+/** Resets a member's password to a temporary one they must change at next sign-in (staff only). */
+export const useResetMemberPassword = (id: string) =>
+  useMutation({
+    mutationFn: () => api.post<ResetMemberPasswordResponse>(`/admin/${enc(id)}/reset-password`),
+  })

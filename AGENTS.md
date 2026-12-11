@@ -142,6 +142,10 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   change their own (`PUT auth/sign-in-name`, password required); staff change those of members
   ranked strictly below them (`PUT admin/{id}/sign-in-name`). Format rules are
   `SignInNameRules` (mirrored in `web/src/auth/signInNameRules.ts`); uniqueness ignores case.
+- Password reset is staff-led; there is no self-service "forgot password". Staff reset the password
+  of a member ranked strictly below them (`POST admin/{id}/reset-password`): it returns a new
+  temporary password once and sets must-change-password, so the forced-change screen takes over at
+  the member's next sign-in. The sign-in name is left alone.
 - Wire format: every `ulong` (user ids, Discord snowflakes) is a JSON **string**
   (`UInt64StringJsonConverter`), because snowflakes exceed JS `Number.MAX_SAFE_INTEGER`; reads accept
   strings or numbers. Enums are strings. Tests and Bruno bodies use string ids. See ADR 0007.
