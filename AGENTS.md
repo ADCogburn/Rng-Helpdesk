@@ -46,8 +46,9 @@ stripped, to a single `RngHelpdesk.Api` container built from the root `Dockerfil
 external. The Worker routes every request to one Durable Object, so exactly one API instance runs,
 which the in-memory projections require. Keep it that way. The container sleeps when idle and
 cold-starts on the next request; the Worker waits on `GET /health`, which answers only after
-projection replay. A new Worker version (any deploy or secret change) replaces a running
-container on its next request (`ApiContainer.replaceIfOutdated`). Configuration reaches the container as environment variables when it starts
+projection replay. `ApiContainer.replaceIfOutdated` is meant to replace a running container
+after a deploy but has not yet been seen to work; see "Check that a deploy reached the API" in
+`docs/dev/deploy-cloudflare.md`. Configuration reaches the container as environment variables when it starts
 (`ApiContainer.containerEnv` in `deploy/cloudflare/src/index.ts`): a new required config key
 needs a Worker secret and an entry there.
 

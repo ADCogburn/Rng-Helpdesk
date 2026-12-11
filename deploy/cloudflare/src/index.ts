@@ -10,7 +10,11 @@
 import { DurableObject } from 'cloudflare:workers'
 
 const API_PORT = 8080
-const CONTAINER_NAME = 'api'
+// The one Durable Object every request goes to. Changing the name moves all traffic to a fresh
+// object, which must start a new container from the current image; the old object's container
+// then gets no requests and stops after its inactivity timeout. 'api' was retired after a deploy
+// left its container serving the previous image (see replaceIfOutdated).
+const CONTAINER_NAME = 'api-v2'
 // Startup = .NET boot + full event replay into the projections; the API only listens after that.
 const READY_ATTEMPTS = 300
 const READY_PROBE_INTERVAL_MS = 200
@@ -25,6 +29,14 @@ export class ApiContainer extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
     const container = ctx.container
+    // Diagnostics for container rollover after a deploy: what this object sees when it starts.
+    void ctx.storage
+      .get<string>(STARTED_BY_VERSION_KEY)
+      .then((startedBy) =>
+        console.log(
+          `ApiContainer starting: worker version ${env.CF_VERSION_METADATA.id}, container running ${container?.running}, started by version ${startedBy ?? 'none'}`,
+        ),
+      )
     if (container?.running) {
       // After a Durable Object restart (e.g. a deploy) the inactivity timeout is not kept.
       void ctx.blockConcurrencyWhile(() => container.setInactivityTimeout(this.idleTimeoutMs()))
