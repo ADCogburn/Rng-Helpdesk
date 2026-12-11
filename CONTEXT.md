@@ -14,6 +14,10 @@ _Avoid_: User, player
 A member no longer in the clan, whether they left or were removed, whose clan points, RSNs and history are kept; reactivating them restores all of it.
 _Avoid_: Deleted, banned, removed member
 
+**Sign-in name**:
+The name a member types to sign in to the app; unique across members regardless of case, and separate from their RSNs and Discord username.
+_Avoid_: Username, login, handle
+
 ### RSNs
 
 **RSN**:
