@@ -1,4 +1,4 @@
-﻿import { Swords, X } from 'lucide-react'
+﻿import { Globe, Swords, UserRound, X } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router'
 import { clan } from '@/config/clan'
 import { cn } from '@/lib/cn'
@@ -57,6 +57,16 @@ export function AdminSidebar({ onNavigate, showClose }: AdminSidebarProps) {
             {label}
           </NavLink>
         ))}
+      </nav>
+      <nav aria-label="Account" className="border-line space-y-1 border-t px-3 py-3">
+        <NavLink to="/me" onClick={onNavigate} className={({ isActive }) => linkClass(isActive)}>
+          <UserRound aria-hidden className="size-4.5" />
+          My profile
+        </NavLink>
+        <NavLink to="/" end onClick={onNavigate} className={({ isActive }) => linkClass(isActive)}>
+          <Globe aria-hidden className="size-4.5" />
+          Public site
+        </NavLink>
       </nav>
     </div>
   )
