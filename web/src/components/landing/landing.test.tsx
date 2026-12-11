@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Component as LandingPage } from '@/pages/LandingPage'
 import { POINT_RANKS } from '@/api/types'
 import * as hooks from '@/api/hooks/public'
+import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 
 vi.mock('@/api/hooks/public')
 
@@ -35,7 +36,9 @@ const entries = [1, 2, 3, 4, 5].map((position) => ({
 function renderPage() {
   return render(
     <MemoryRouter>
-      <LandingPage />
+      <AuthContext.Provider value={{ status: 'anonymous', user: null } as AuthContextValue}>
+        <LandingPage />
+      </AuthContext.Provider>
     </MemoryRouter>,
   )
 }
