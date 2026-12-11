@@ -101,9 +101,14 @@ Without one, the site is at `https://rnghelpdesk.<your-subdomain>.workers.dev`.
 ## Day to day
 
 - **Deploy:** merge `development` into `master`. Apply any new migrations first (step 3).
-- **Secrets and settings only reach the container when it starts.** After changing a secret or a
-  rank threshold, the running container keeps its old values until it sleeps (no traffic for
-  `CONTAINER_IDLE_MINUTES`) or the next deploy.
+- **A deploy replaces the running container.** Every new Worker version (a deploy, or a
+  `wrangler secret put`, which also creates one) makes the next `/api` request stop the container
+  an older version started and cold-start the new image with current secrets
+  (`ApiContainer.replaceIfOutdated`). Requests in flight on the old container fail, and that next
+  request waits for the cold start.
+- **Rank threshold edits only take effect when the container starts.** The running container
+  keeps the thresholds it loaded until it sleeps (no traffic for `CONTAINER_IDLE_MINUTES`) or the
+  next deploy.
 - **Logs:** dashboard → **Workers & Pages → rnghelpdesk → Observability** for the Worker, and the
   **Containers** page for the API's output.
 - **Roll back the Worker:** `npx wrangler rollback` in `deploy/cloudflare/`. Database changes are
