@@ -53,7 +53,7 @@ function renderAt(path: string) {
 }
 
 async function signIn() {
-  await userEvent.type(screen.getByLabelText(/username/i), 'admin')
+  await userEvent.type(screen.getByLabelText(/sign-in name/i), 'admin')
   await userEvent.type(screen.getByLabelText(/password/i), 'password')
   await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 }
@@ -118,7 +118,19 @@ describe('LoginPage', () => {
     stubApi(() => new Response('Invalid credentials', { status: 401 }))
     renderAt('/login')
     await signIn()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect username or password.')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Incorrect sign-in name or password.',
+    )
+    expect(localStorage.getItem('rng-token')).toBeNull()
+  })
+
+  it('says the sign-in name changed recently when the API answers 410', async () => {
+    stubApi(() => json('This sign-in name has been changed recently, please try the new one.', 410))
+    renderAt('/login')
+    await signIn()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This sign-in name has been changed recently, please try the new one.',
+    )
     expect(localStorage.getItem('rng-token')).toBeNull()
   })
 

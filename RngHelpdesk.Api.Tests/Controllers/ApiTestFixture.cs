@@ -1,4 +1,4 @@
-using RngHelpdesk.Api.Validators.Users;
+﻿using RngHelpdesk.Api.Validators.Users;
 using RngHelpdesk.Contracts.Common.Ranks;
 using RngHelpdesk.Domain.Users;
 using RngHelpdesk.Infrastructure.Common;
@@ -11,6 +11,7 @@ using RngHelpdesk.Infrastructure.Users.RunescapeAccount;
 using RngHelpdesk.Operations.Admin;
 using RngHelpdesk.Operations.Points;
 using RngHelpdesk.Operations.Public;
+using RngHelpdesk.Operations.Security;
 using RngHelpdesk.Operations.Services;
 using RngHelpdesk.Operations.Users;
 using RngHelpdesk.Operations.Users.RunescapeAccounts;
@@ -89,6 +90,17 @@ internal sealed class ApiTestFixture
 
     public ReactivateUserHandler CreateReactivateUserHandler()
         => new(UserRepository, EventDispatcher);
+
+    public ChangeMemberSignInNameHandler CreateChangeMemberSignInNameHandler()
+        => new(CredentialStore, UserSummaryProjection);
+
+    public GetMemberSignInNameHandler CreateGetMemberSignInNameHandler()
+        => new(CredentialStore, UserSummaryProjection);
+
+    // -- Auth --
+
+    public ChangeOwnSignInNameHandler CreateChangeOwnSignInNameHandler()
+        => new(CredentialStore);
 
     // -- Ranks --
 

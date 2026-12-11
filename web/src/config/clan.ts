@@ -2,7 +2,7 @@
 export const clan = {
   name: 'RNG',
   tagline:
-    'An Old School RuneScape clan built on good company, spooning and grinding together and a little luck.',
+    'An Old School RuneScape clan built on good company, spooning and grinding together, and a little luck.',
   discordInviteUrl: 'https://discord.gg/h7BpeRUkF',
   about: {
     heading: 'About the clan',

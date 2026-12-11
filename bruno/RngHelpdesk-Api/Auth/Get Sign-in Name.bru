@@ -1,0 +1,15 @@
+meta {
+  name: Get Sign-in Name
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/auth/sign-in-name
+  body: none
+  auth: inherit
+}
+
+docs {
+  The logged-in member's own sign-in name: { "signInName": "..." }.
+}

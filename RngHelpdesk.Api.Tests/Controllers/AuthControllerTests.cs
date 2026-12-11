@@ -1,3 +1,4 @@
+﻿using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -16,7 +17,7 @@ public class AuthControllerTests
     private readonly ApiTestFixture _fixture = new();
 
     private AuthController CreateController()
-        => new(_fixture.CredentialStore, CreateJwtConfig(), _fixture.UserSummaryProjection);
+        => new(_fixture.CredentialStore, CreateJwtConfig(), _fixture.UserSummaryProjection, _fixture.CreateChangeOwnSignInNameHandler());
 
     private static IConfiguration CreateJwtConfig() =>
         new ConfigurationBuilder()
@@ -201,15 +202,152 @@ public class AuthControllerTests
     }
 
     [Fact]
-    public async Task ChangePassword_MissingUsernameClaim_ReturnsUnauthorized()
+    public async Task ChangePassword_MissingUserIdClaim_ReturnsUnauthorized()
     {
         var controller = CreateController();
-        SetActingUser(controller, userId: 1, username: null);
+        SetAnonymousUser(controller);
 
         var result = await controller.ChangePassword(
             new ChangePasswordDto { CurrentPassword = "x", NewPassword = "a-new-password" },
             CancellationToken.None);
 
         Assert.IsType<UnauthorizedResult>(result);
+    }
+
+    [Fact]
+    public async Task ChangePassword_AfterSignInNameChanged_StillWorksWithTheSameSession()
+    {
+        var user = await _fixture.CreateAndDispatchUserAsync(TestUsers.DefaultActingUserId, TestUsers.ValidDiscordAccount());
+        await _fixture.CredentialStore.SeedCredentialsAsync(user.Id, "login-user", "correct-password");
+        var controller = CreateController();
+        SetActingUser(controller, user.Id, username: "login-user");
+        await controller.ChangeSignInName(new ChangeSignInNameDto { CurrentPassword = "correct-password", NewSignInName = "renamed" }, CancellationToken.None);
+
+        var result = await controller.ChangePassword(
+            new ChangePasswordDto { CurrentPassword = "correct-password", NewPassword = "a-new-password" },
+            CancellationToken.None);
+
+        Assert.IsType<NoContentResult>(result);
+        Assert.NotNull(await _fixture.CredentialStore.ValidateCredentialsAsync("renamed", "a-new-password"));
+    }
+
+    // -- Token --
+
+    [Fact]
+    public async Task Login_TokenCarriesNoSignInNameClaim()
+    {
+        var user = await _fixture.CreateAndDispatchUserAsync(TestUsers.DefaultActingUserId, TestUsers.ValidDiscordAccount());
+        await _fixture.CredentialStore.SeedCredentialsAsync(user.Id, "login-user", "correct-password");
+        var controller = CreateController();
+
+        var result = await controller.Login(new LoginRequest { Username = "login-user", Password = "correct-password" }, CancellationToken.None);
+
+        var token = new JwtSecurityTokenHandler().ReadJwtToken(Assert.IsType<LoginResponse>(Assert.IsType<OkObjectResult>(result).Value).Token);
+        Assert.DoesNotContain(token.Claims, c => c.Value == "login-user");
+        Assert.Contains(token.Claims, c => c.Value == user.Id.ToString());
+    }
+
+    // -- Sign-in name --
+
+    private async Task<(AuthController Controller, ulong UserId)> SignedInMemberAsync(ulong discordId = TestUsers.DefaultDiscordId, string signInName = "login-user")
+    {
+        var user = await _fixture.CreateAndDispatchUserAsync(TestUsers.DefaultActingUserId, TestUsers.ValidDiscordAccount(discordId, $"discord{discordId}"));
+        await _fixture.CredentialStore.SeedCredentialsAsync(user.Id, signInName, "correct-password");
+        var controller = CreateController();
+        ControllerTestHelpers.SetActingUser(controller, user.Id);
+        return (controller, user.Id);
+    }
+
+    [Fact]
+    public async Task GetSignInName_ReturnsTheMembersOwnName()
+    {
+        var (controller, _) = await SignedInMemberAsync(signInName: "Proto");
+
+        var result = await controller.GetSignInName(CancellationToken.None);
+
+        var dto = Assert.IsType<SignInNameDto>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal("Proto", dto.SignInName);
+    }
+
+    [Fact]
+    public async Task ChangeSignInName_CorrectPassword_ReturnsNoContentAndNewNameSignsIn()
+    {
+        var (controller, userId) = await SignedInMemberAsync(signInName: "Proto");
+
+        var result = await controller.ChangeSignInName(
+            new ChangeSignInNameDto { CurrentPassword = "correct-password", NewSignInName = "ProtoHusky" },
+            CancellationToken.None);
+
+        Assert.IsType<NoContentResult>(result);
+        var login = await CreateController().Login(new LoginRequest { Username = "protohusky", Password = "correct-password" }, CancellationToken.None);
+        Assert.IsType<OkObjectResult>(login);
+        Assert.Equal("ProtoHusky", await _fixture.CredentialStore.GetSignInNameAsync(userId));
+    }
+
+    [Fact]
+    public async Task ChangeSignInName_WrongPassword_ReturnsBadRequest()
+    {
+        var (controller, _) = await SignedInMemberAsync();
+
+        var result = await controller.ChangeSignInName(
+            new ChangeSignInNameDto { CurrentPassword = "wrong-password", NewSignInName = "ProtoHusky" },
+            CancellationToken.None);
+
+        Assert.IsType<BadRequestObjectResult>(result);
+    }
+
+    [Fact]
+    public async Task ChangeSignInName_Taken_ReturnsBadRequest()
+    {
+        await SignedInMemberAsync(discordId: 200, signInName: "Stegas");
+        var (controller, _) = await SignedInMemberAsync(discordId: 201, signInName: "Proto");
+
+        var result = await controller.ChangeSignInName(
+            new ChangeSignInNameDto { CurrentPassword = "correct-password", NewSignInName = "stegas" },
+            CancellationToken.None);
+
+        Assert.Equal("That sign-in name is already taken.", Assert.IsType<BadRequestObjectResult>(result).Value);
+    }
+
+    // -- "Changed recently" --
+
+    [Fact]
+    public async Task Login_RecentlyChangedNameWithCorrectPassword_ReturnsGoneWithoutRevealingNewName()
+    {
+        var (controller, _) = await SignedInMemberAsync(signInName: "Proto");
+        await controller.ChangeSignInName(new ChangeSignInNameDto { CurrentPassword = "correct-password", NewSignInName = "ProtoHusky" }, CancellationToken.None);
+
+        var result = await CreateController().Login(new LoginRequest { Username = "proto", Password = "correct-password" }, CancellationToken.None);
+
+        var gone = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(StatusCodes.Status410Gone, gone.StatusCode);
+        Assert.Equal("This sign-in name has been changed recently, please try the new one.", gone.Value);
+    }
+
+    [Fact]
+    public async Task Login_RecentlyChangedNameWithWrongPassword_ReturnsUnauthorized()
+    {
+        var (controller, _) = await SignedInMemberAsync(signInName: "Proto");
+        await controller.ChangeSignInName(new ChangeSignInNameDto { CurrentPassword = "correct-password", NewSignInName = "ProtoHusky" }, CancellationToken.None);
+
+        var result = await CreateController().Login(new LoginRequest { Username = "proto", Password = "wrong-password" }, CancellationToken.None);
+
+        Assert.IsType<UnauthorizedResult>(result);
+    }
+
+    [Fact]
+    public async Task Login_OldNameNowHeldBySomeoneElse_CurrentHolderSignsInAndPreviousHolderIsToldItChanged()
+    {
+        var (a, _) = await SignedInMemberAsync(discordId: 200, signInName: "Wat");
+        await a.ChangeSignInName(new ChangeSignInNameDto { CurrentPassword = "correct-password", NewSignInName = "Stegas" }, CancellationToken.None);
+        var (b, bId) = await SignedInMemberAsync(discordId: 201, signInName: "Other");
+        await _fixture.CredentialStore.ChangePasswordAsync(bId, "b-password");
+        await b.ChangeSignInName(new ChangeSignInNameDto { CurrentPassword = "b-password", NewSignInName = "Wat" }, CancellationToken.None);
+
+        var asB = await CreateController().Login(new LoginRequest { Username = "Wat", Password = "b-password" }, CancellationToken.None);
+        var asA = await CreateController().Login(new LoginRequest { Username = "Wat", Password = "correct-password" }, CancellationToken.None);
+
+        Assert.IsType<OkObjectResult>(asB);
+        Assert.Equal(StatusCodes.Status410Gone, Assert.IsType<ObjectResult>(asA).StatusCode);
     }
 }

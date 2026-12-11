@@ -1,0 +1,16 @@
+meta {
+  name: Get Member Sign-in Name
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/admin/222222222/sign-in-name
+  body: none
+  auth: inherit
+}
+
+docs {
+  A member's sign-in name and its change history, newest first. Replace 222222222 with a
+  real user id. 404 if the member doesn't exist.
+}

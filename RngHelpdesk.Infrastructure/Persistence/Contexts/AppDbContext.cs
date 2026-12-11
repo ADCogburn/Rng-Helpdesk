@@ -84,10 +84,30 @@ public sealed class AppDbContext : DbContext
         model.Entity<AuthUserRow>(e =>
         {
             e.ToTable("auth_users", "identity");
-            e.HasKey(x => x.Username);
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.UserId).ValueGeneratedNever();
 
             e.Property(x => x.Username).IsRequired();
+            e.Property(x => x.NormalizedUsername).IsRequired();
+            e.HasIndex(x => x.NormalizedUsername).IsUnique();
             e.Property(x => x.PasswordHash).IsRequired();
+        });
+
+        model.Entity<SignInNameChangeRow>(e =>
+        {
+            e.ToTable("sign_in_name_changes", "identity");
+            e.HasKey(x => x.Id);
+
+            e.Property(x => x.OldUsername).IsRequired();
+            e.Property(x => x.NormalizedOldUsername).IsRequired();
+            e.Property(x => x.NewUsername).IsRequired();
+
+            e.Property(x => x.ChangedUtc)
+                .HasColumnType("timestamp with time zone")
+                .IsRequired();
+
+            e.HasIndex(x => x.UserId);
+            e.HasIndex(x => new { x.NormalizedOldUsername, x.ChangedUtc });
         });
     }
 

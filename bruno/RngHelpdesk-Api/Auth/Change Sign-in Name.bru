@@ -1,0 +1,28 @@
+meta {
+  name: Change Sign-in Name
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/auth/sign-in-name
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "currentPassword": "password",
+    "newSignInName": "admin2"
+  }
+}
+
+docs {
+  Changes the logged-in member's own sign-in name. Returns 204, or 400 with a plain-string
+  error if currentPassword is wrong or the name is taken (ignoring case), or a validation
+  problem if the name isn't 3-24 letters, numbers, spaces, underscores, hyphens or full stops.
+  The password and existing sessions are unaffected.
+
+  For 30 days afterwards, Auth/Login with the old name and the right password returns 410.
+  Running this as the dev-seeded admin renames it away from `admin` until startup re-seeds it.
+}

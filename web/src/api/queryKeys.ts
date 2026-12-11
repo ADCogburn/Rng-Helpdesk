@@ -1,5 +1,5 @@
 export const queryKeys = {
-  auth: { me: ['auth', 'me'] as const },
+  auth: { me: ['auth', 'me'] as const, signInName: ['auth', 'sign-in-name'] as const },
   public: {
     overview: ['public', 'overview'] as const,
     ranks: ['public', 'ranks'] as const,
@@ -16,6 +16,7 @@ export const queryKeys = {
     rsAccounts: (id: string) => ['users', id, 'rs-accounts'] as const,
     rsPrevious: (id: string) => ['users', id, 'rs-accounts', 'previous'] as const,
     rsHistory: (id: string) => ['users', id, 'rs-accounts', 'history'] as const,
+    signInName: (id: string) => ['users', id, 'sign-in-name'] as const,
   },
   rankThresholds: ['rank-thresholds'] as const,
 }

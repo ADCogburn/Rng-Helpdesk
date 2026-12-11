@@ -1,0 +1,24 @@
+meta {
+  name: Change Member Sign-in Name
+  type: http
+  seq: 7
+}
+
+put {
+  url: {{baseUrl}}/admin/222222222/sign-in-name
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "signInName": "NewName"
+  }
+}
+
+docs {
+  Changes another member's sign-in name without their password. Replace 222222222 with a
+  real user id. The member must rank strictly below the caller, otherwise 400; staff change
+  their own through Auth/Change Sign-in Name. 400 if the name is taken (ignoring case). Leaves
+  the member's password alone.
+}
