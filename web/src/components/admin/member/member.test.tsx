@@ -1,5 +1,5 @@
 ﻿import { QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -69,6 +69,7 @@ describe('rules', () => {
 
 describe('member detail page', () => {
   let viewer = member('99', 'Owner')
+  let resetResponse: () => Response = () => new Response()
   let target: GetUserResponse
   let history: unknown[] = []
 
@@ -86,6 +87,7 @@ describe('member detail page', () => {
     localStorage.clear()
     viewer = member('99', 'Owner')
     history = []
+    resetResponse = () => json({ temporaryPassword: 'Temp-Pass-123' })
   })
   afterEach(() => {
     localStorage.clear()
@@ -98,8 +100,10 @@ describe('member detail page', () => {
     localStorage.setItem('rng-token', 'tok')
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string) => {
+      vi.fn(async (url: string, init?: RequestInit) => {
         const u = String(url)
+        if (u.endsWith(`/admin/${target.id}/reset-password`) && init?.method === 'POST')
+          return resetResponse()
         if (u.endsWith('/auth/me')) return json(viewer)
         if (u.endsWith(`/users/${target.id}`)) return json(target)
         if (u.endsWith(`/admin/${target.id}/sign-in-name`))
@@ -189,6 +193,38 @@ describe('member detail page', () => {
     await userEvent.type(screen.getByLabelText('New sign-in name'), 'no!')
     await userEvent.click(screen.getByRole('button', { name: 'Change sign-in name' }))
     expect(await screen.findByText(/Use only letters/)).toBeInTheDocument()
+  })
+
+  it('resets the password of a member ranked below after confirming, showing it once', async () => {
+    target = member('5')
+    renderPage('/admin/members/5')
+    await userEvent.click(await screen.findByRole('button', { name: 'Reset password' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reset password' }))
+    expect(await screen.findByText('Temp-Pass-123')).toBeInTheDocument()
+    expect(screen.getByText(/will not be shown again/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reset password' })).not.toBeInTheDocument()
+  })
+
+  it('shows the error when the password reset fails', async () => {
+    target = member('5')
+    resetResponse = () => json('You can only reset the password of members ranked below you.', 400)
+    renderPage('/admin/members/5')
+    await userEvent.click(await screen.findByRole('button', { name: 'Reset password' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reset password' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/ranked below you/)
+  })
+
+  it('hides the password reset for a member of the same rank', async () => {
+    viewer = member('99', 'Administrator')
+    target = member('5', 'Administrator')
+    renderPage('/admin/members/5')
+    await screen.findByTestId('member-sign-in-name')
+    expect(screen.queryByRole('button', { name: 'Reset password' })).not.toBeInTheDocument()
+    expect(
+      screen.getByText(/only reset the password of members ranked below you/),
+    ).toBeInTheDocument()
   })
 
   it('shows a friendly not-found state with a link back', async () => {

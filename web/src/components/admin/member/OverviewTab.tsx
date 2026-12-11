@@ -21,6 +21,7 @@ import {
 } from '@/components/ui'
 import { formatNumber } from '@/lib/format'
 import { canDemote, canPromote, SELF_ACTION_HINT, validatePointsForm } from './rules'
+import { ResetPasswordCard } from './ResetPasswordCard'
 import { SignInNameCard } from './SignInNameCard'
 
 type PointsMode = 'add' | 'remove'
@@ -253,6 +254,7 @@ export function OverviewTab({
       <div className="flex flex-col gap-6">
         <AccountActions user={user} viewerId={viewerId} />
         <SignInNameCard user={user} viewerRole={viewerRole} />
+        <ResetPasswordCard user={user} viewerRole={viewerRole} />
       </div>
     </div>
   )

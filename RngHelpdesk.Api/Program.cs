@@ -179,6 +179,7 @@ builder.Services.AddScoped<ICommandHandler<CreateUserRequest, CreateUserResponse
 builder.Services.AddScoped<ICommandHandler<ChangeOwnSignInNameCommand>, ChangeOwnSignInNameHandler>();
 builder.Services.AddScoped<ICommandHandler<ChangeMemberSignInNameCommand>, ChangeMemberSignInNameHandler>();
 builder.Services.AddScoped<IQueryHandler<GetMemberSignInNameQuery, GetMemberSignInNameResponse>, GetMemberSignInNameHandler>();
+builder.Services.AddScoped<ICommandHandler<ResetMemberPasswordCommand, ResetMemberPasswordResponse>, ResetMemberPasswordHandler>();
 
 builder.Services.AddScoped<IQueryHandler<GetRunescapeAccountsQuery, GetRunescapeAccountsResponse>, GetRunescapeAccountHandler>();
 builder.Services.AddScoped<IQueryHandler<GetPreviousRunescapeAccountsQuery, GetRunescapeAccountsResponse>, GetPreviousRunescapeAccountsHandler>();

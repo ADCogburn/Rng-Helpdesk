@@ -84,6 +84,21 @@ public sealed class InMemoryCredentialStore : ICredentialStore
         return Task.CompletedTask;
     }
 
+    public Task<string?> ResetPasswordAsync(ulong userId, CancellationToken ct = default)
+    {
+        if (!_credentials.TryGetValue(userId, out var user))
+            return Task.FromResult<string?>(null);
+
+        var password = CredentialGenerator.GenerateTemporaryPassword();
+        _credentials[userId] = user with
+        {
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+            MustChangePassword = true
+        };
+
+        return Task.FromResult<string?>(password);
+    }
+
     public Task<bool> VerifyPasswordAsync(ulong userId, string password, CancellationToken ct = default)
         => Task.FromResult(
             _credentials.TryGetValue(userId, out var user)

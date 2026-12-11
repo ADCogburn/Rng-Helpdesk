@@ -146,6 +146,11 @@ export interface CreateUserResponse {
   temporaryPassword: string
 }
 
+/** A member's new temporary password after a staff reset. Shown once. */
+export interface ResetMemberPasswordResponse {
+  temporaryPassword: string
+}
+
 // --- rank thresholds ---
 export interface RankThreshold {
   rank: PointRank

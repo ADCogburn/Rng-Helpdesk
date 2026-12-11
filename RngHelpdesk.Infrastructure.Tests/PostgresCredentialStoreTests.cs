@@ -14,6 +14,44 @@ public sealed class PostgresCredentialStoreTests : IClassFixture<MigrationFixtur
     private static ulong NewUserId() => (ulong)Random.Shared.NextInt64(1, long.MaxValue);
 
     [Fact]
+    public async Task ResetPassword_ReplacesPasswordAndRequiresAChange_KeepingTheSignInName()
+    {
+        var userId = NewUserId();
+        var username = $"reset{userId}";
+
+        await using (var db = _fixture.CreateContext())
+        {
+            await new PostgresCredentialStore(db).SeedCredentialsAsync(userId, username, "old-password");
+        }
+
+        string? temporaryPassword;
+        await using (var db = _fixture.CreateContext())
+        {
+            temporaryPassword = await new PostgresCredentialStore(db).ResetPasswordAsync(userId);
+        }
+
+        Assert.False(string.IsNullOrEmpty(temporaryPassword));
+
+        await using (var db = _fixture.CreateContext())
+        {
+            var store = new PostgresCredentialStore(db);
+
+            Assert.Null(await store.ValidateCredentialsAsync(username, "old-password"));
+            var authenticated = await store.ValidateCredentialsAsync(username, temporaryPassword!);
+            Assert.NotNull(authenticated);
+            Assert.True(authenticated!.MustChangePassword);
+        }
+    }
+
+    [Fact]
+    public async Task ResetPassword_UnknownMember_ReturnsNull()
+    {
+        await using var db = _fixture.CreateContext();
+
+        Assert.Null(await new PostgresCredentialStore(db).ResetPasswordAsync(NewUserId()));
+    }
+
+    [Fact]
     public async Task CreateValidateChangePassword_RoundTripsThroughARealPostgresInstance()
     {
         var userId = NewUserId();

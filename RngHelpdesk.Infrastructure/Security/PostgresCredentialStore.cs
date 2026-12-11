@@ -97,6 +97,22 @@ public sealed class PostgresCredentialStore : ICredentialStore
         await _db.SaveChangesAsync(ct);
     }
 
+    public async Task<string?> ResetPasswordAsync(ulong userId, CancellationToken ct = default)
+    {
+        var row = await FindAsync(userId, ct);
+
+        if (row is null)
+            return null;
+
+        var password = CredentialGenerator.GenerateTemporaryPassword();
+        row.PasswordHash = BCrypt.Net.BCrypt.HashPassword(password);
+        row.MustChangePassword = true;
+
+        await _db.SaveChangesAsync(ct);
+
+        return password;
+    }
+
     public async Task<bool> VerifyPasswordAsync(ulong userId, string password, CancellationToken ct = default)
     {
         var row = await FindAsync(userId, ct);

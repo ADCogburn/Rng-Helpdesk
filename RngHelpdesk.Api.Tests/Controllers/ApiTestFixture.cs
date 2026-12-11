@@ -97,6 +97,9 @@ internal sealed class ApiTestFixture
     public GetMemberSignInNameHandler CreateGetMemberSignInNameHandler()
         => new(CredentialStore, UserSummaryProjection);
 
+    public ResetMemberPasswordHandler CreateResetMemberPasswordHandler()
+        => new(CredentialStore, UserSummaryProjection);
+
     // -- Auth --
 
     public ChangeOwnSignInNameHandler CreateChangeOwnSignInNameHandler()
