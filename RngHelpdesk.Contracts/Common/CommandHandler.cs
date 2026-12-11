@@ -33,6 +33,10 @@ public static class CommandHandler
             var value = await action();
             return CommandResult<T>.Ok(value);
         }
+        catch (AggregateNotFoundException ex)
+        {
+            return CommandResult<T>.NotFound(ex.Message);
+        }
         catch (Exception ex)
         {
             return CommandResult<T>.Fail(ex.Message);
