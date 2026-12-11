@@ -306,7 +306,7 @@ public class AuthControllerTests
             new ChangeSignInNameDto { CurrentPassword = "correct-password", NewSignInName = "stegas" },
             CancellationToken.None);
 
-        Assert.Equal("That sign-in name is already taken.", Assert.IsType<BadRequestObjectResult>(result).Value);
+        Assert.Equal("That username is already taken.", Assert.IsType<BadRequestObjectResult>(result).Value);
     }
 
     // -- "Changed recently" --
