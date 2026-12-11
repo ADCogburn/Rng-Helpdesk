@@ -54,9 +54,11 @@ PR's code reaches `master`.
 In the repo's **Settings → Secrets and variables → Actions**, add:
 
 - `CLOUDFLARE_ACCOUNT_ID`: from the Cloudflare dashboard (Workers & Pages overview, right side).
-- `CLOUDFLARE_API_TOKEN`: create one under **My Profile → API Tokens** from the
-  "Edit Cloudflare Workers" template. If the deploy fails with a permissions error about
-  containers or the image registry, add **Containers: Edit** to the token.
+- `CLOUDFLARE_API_TOKEN`: create one under **User settings → API tokens** from the
+  "Edit Cloudflare Workers" template. The template adds Zone, Account and User policies:
+  - **Account policy** (pencil): include your account, and make sure its permissions include
+    **Containers → Write**; add it if missing, since the deploy uploads the API image.
+  - **Zone policy** (pencil): All zones, or your domain's zone.
 
 ### 5. First deploy
 Merge to `master`, or run the workflow by hand (**Actions → Deploy to Cloudflare → Run
