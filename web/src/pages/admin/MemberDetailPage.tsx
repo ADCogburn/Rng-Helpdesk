@@ -80,7 +80,7 @@ export function Component() {
         onChange={(next) => setParams(next === 'overview' ? {} : { tab: next }, { replace: true })}
       />
       <TabPanel id="overview" value={tab}>
-        <OverviewTab user={user} viewerId={viewer?.id} />
+        <OverviewTab user={user} viewerId={viewer?.id} viewerRole={viewer?.appRole} />
       </TabPanel>
       <TabPanel id="accounts" value={tab}>
         <RunescapeTab id={user.id} />

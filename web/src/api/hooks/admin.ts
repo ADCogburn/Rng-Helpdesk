@@ -4,6 +4,7 @@ import { queryKeys } from '../queryKeys'
 import type {
   CreateUserRequest,
   CreateUserResponse,
+  MemberSignInNameResponse,
   PointRank,
   RankThresholdsResponse,
   UpdateRankThresholdRequest,
@@ -55,5 +56,20 @@ export function useUpdateRankThreshold() {
     mutationFn: ({ rank, pointsRequired }: { rank: PointRank } & UpdateRankThresholdRequest) =>
       api.put(`/rankthresholds/${enc(rank)}`, { pointsRequired }),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.rankThresholds }),
+  })
+}
+
+/** A member's sign-in name and its change history (staff only). */
+export const useMemberSignInName = (id: string) =>
+  useQuery({
+    queryKey: queryKeys.users.signInName(id),
+    queryFn: () => api.get<MemberSignInNameResponse>(`/admin/${enc(id)}/sign-in-name`),
+  })
+
+export function useChangeMemberSignInName(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (signInName: string) => api.put(`/admin/${enc(id)}/sign-in-name`, { signInName }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.users.signInName(id) }),
   })
 }

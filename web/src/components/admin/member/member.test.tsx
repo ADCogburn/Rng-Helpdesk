@@ -68,8 +68,9 @@ describe('rules', () => {
 })
 
 describe('member detail page', () => {
-  const viewer = member('99', 'Owner')
+  let viewer = member('99', 'Owner')
   let target: GetUserResponse
+  let history: unknown[] = []
 
   // Routes are lazy; warm the module cache so the first test isn't racing the 1s findBy timeout
   // while these chunks load under a full parallel run.
@@ -81,7 +82,11 @@ describe('member detail page', () => {
       import('@/pages/admin/MemberDetailPage'),
     ])
   })
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => {
+    localStorage.clear()
+    viewer = member('99', 'Owner')
+    history = []
+  })
   afterEach(() => {
     localStorage.clear()
     vi.unstubAllGlobals()
@@ -97,6 +102,8 @@ describe('member detail page', () => {
         const u = String(url)
         if (u.endsWith('/auth/me')) return json(viewer)
         if (u.endsWith(`/users/${target.id}`)) return json(target)
+        if (u.endsWith(`/admin/${target.id}/sign-in-name`))
+          return json({ userId: target.id, signInName: `login${target.id}`, history })
         return json('Not found.', 404)
       }),
     )
@@ -145,6 +152,43 @@ describe('member detail page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add points' }))
     expect(await screen.findByText('Enter a positive whole number.')).toBeInTheDocument()
     expect(screen.getByText('A reason is required.')).toBeInTheDocument()
+  })
+
+  it('shows the username, its history, and a change form for a member ranked below', async () => {
+    target = member('5')
+    history = [
+      {
+        oldSignInName: 'rsn5',
+        newSignInName: 'login5',
+        changedByUserId: '99',
+        changedByName: 'owner',
+        changedAt: '2026-03-01T00:00:00Z',
+      },
+    ]
+    renderPage('/admin/members/5')
+    expect(await screen.findByTestId('member-sign-in-name')).toHaveTextContent('login5')
+    expect(screen.getByRole('button', { name: 'Change username' })).toBeInTheDocument()
+    expect(screen.getByText(/by owner/)).toBeInTheDocument()
+  })
+
+  it('hides the username change form for a member of the same rank', async () => {
+    viewer = member('99', 'Administrator')
+    target = member('5', 'Administrator')
+    renderPage('/admin/members/5')
+    expect(await screen.findByTestId('member-sign-in-name')).toHaveTextContent('login5')
+    expect(screen.queryByRole('button', { name: 'Change username' })).not.toBeInTheDocument()
+    expect(
+      screen.getByText(/only change the username of members ranked below you/),
+    ).toBeInTheDocument()
+  })
+
+  it('checks the new username before calling the API', async () => {
+    target = member('5')
+    renderPage('/admin/members/5')
+    await screen.findByTestId('member-sign-in-name')
+    await userEvent.type(screen.getByLabelText('New username'), 'no!')
+    await userEvent.click(screen.getByRole('button', { name: 'Change username' }))
+    expect(await screen.findByText(/Use only letters/)).toBeInTheDocument()
   })
 
   it('shows a friendly not-found state with a link back', async () => {

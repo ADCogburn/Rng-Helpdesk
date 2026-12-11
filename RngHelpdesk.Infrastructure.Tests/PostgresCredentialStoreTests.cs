@@ -1,4 +1,4 @@
-using RngHelpdesk.Infrastructure.Security;
+﻿using RngHelpdesk.Infrastructure.Security;
 
 namespace RngHelpdesk.Infrastructure.Tests;
 
@@ -143,4 +143,111 @@ public sealed class PostgresCredentialStoreTests : IClassFixture<MigrationFixtur
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => store.ChangePasswordAsync(NewUserId(), "new-password"));
     }
+
+    // -- Sign-in name --
+
+    [Fact]
+    public async Task ValidateCredentialsAsync_MatchesTheSignInNameIgnoringCase()
+    {
+        var userId = NewUserId();
+        await using (var db = _fixture.CreateContext())
+            await new PostgresCredentialStore(db).SeedCredentialsAsync(userId, $"MixedCase-{userId}", "pw-123456");
+
+        await using (var db = _fixture.CreateContext())
+            Assert.NotNull(await new PostgresCredentialStore(db).ValidateCredentialsAsync($"mixedcase-{userId}".ToUpperInvariant(), "pw-123456"));
+    }
+
+    [Fact]
+    public async Task ChangeSignInNameAsync_PersistsTheNameAndOneHistoryRowAndKeepsThePassword()
+    {
+        var userId = NewUserId();
+        var actingUserId = NewUserId();
+        await using (var db = _fixture.CreateContext())
+            await new PostgresCredentialStore(db).SeedCredentialsAsync(userId, $"before-{userId}", "pw-123456");
+
+        await using (var db = _fixture.CreateContext())
+        {
+            var outcome = await new PostgresCredentialStore(db).ChangeSignInNameAsync(userId, $"  After {userId} ", actingUserId);
+            Assert.Equal(SignInNameChangeOutcome.Changed, outcome);
+        }
+
+        await using (var db = _fixture.CreateContext())
+        {
+            var store = new PostgresCredentialStore(db);
+            Assert.Equal($"After {userId}", await store.GetSignInNameAsync(userId));
+            Assert.NotNull(await store.ValidateCredentialsAsync($"after {userId}", "pw-123456"));
+            Assert.Null(await store.ValidateCredentialsAsync($"before-{userId}", "pw-123456"));
+
+            var change = Assert.Single(await store.GetSignInNameHistoryAsync(userId));
+            Assert.Equal($"before-{userId}", change.OldSignInName);
+            Assert.Equal($"After {userId}", change.NewSignInName);
+            Assert.Equal(actingUserId, change.ChangedByUserId);
+            Assert.True(DateTimeOffset.UtcNow - change.ChangedAt < TimeSpan.FromMinutes(1));
+        }
+    }
+
+    [Fact]
+    public async Task ChangeSignInNameAsync_NameHeldByAnotherMemberInAnyCase_ReturnsTakenAndChangesNothing()
+    {
+        var holder = NewUserId();
+        var userId = NewUserId();
+        await using (var db = _fixture.CreateContext())
+        {
+            var store = new PostgresCredentialStore(db);
+            await store.SeedCredentialsAsync(holder, $"Held-{holder}", "pw-123456");
+            await store.SeedCredentialsAsync(userId, $"mine-{userId}", "pw-123456");
+        }
+
+        await using (var db = _fixture.CreateContext())
+        {
+            var store = new PostgresCredentialStore(db);
+            Assert.Equal(SignInNameChangeOutcome.Taken, await store.ChangeSignInNameAsync(userId, $"HELD-{holder}", userId));
+            Assert.Equal($"mine-{userId}", await store.GetSignInNameAsync(userId));
+            Assert.Empty(await store.GetSignInNameHistoryAsync(userId));
+        }
+    }
+
+    [Fact]
+    public async Task ChangeSignInNameAsync_SameName_ReturnsUnchangedAndRecordsNothing()
+    {
+        var userId = NewUserId();
+        await using var db = _fixture.CreateContext();
+        var store = new PostgresCredentialStore(db);
+        await store.SeedCredentialsAsync(userId, $"same-{userId}", "pw-123456");
+
+        Assert.Equal(SignInNameChangeOutcome.Unchanged, await store.ChangeSignInNameAsync(userId, $"same-{userId}", userId));
+        Assert.Empty(await store.GetSignInNameHistoryAsync(userId));
+    }
+
+    [Fact]
+    public async Task ChangeSignInNameAsync_UnknownMember_ReturnsNotFound()
+    {
+        await using var db = _fixture.CreateContext();
+
+        Assert.Equal(SignInNameChangeOutcome.NotFound, await new PostgresCredentialStore(db).ChangeSignInNameAsync(NewUserId(), "anything", 1));
+    }
+
+    [Fact]
+    public async Task WasSignInNameChangedSinceAsync_OnlyForThePreviousHoldersPasswordWithinTheWindow()
+    {
+        var userId = NewUserId();
+        await using (var db = _fixture.CreateContext())
+        {
+            var store = new PostgresCredentialStore(db);
+            await store.SeedCredentialsAsync(userId, $"old-{userId}", "pw-123456");
+            await store.ChangeSignInNameAsync(userId, $"new-{userId}", userId);
+        }
+
+        await using (var db = _fixture.CreateContext())
+        {
+            var store = new PostgresCredentialStore(db);
+            var since = DateTimeOffset.UtcNow.AddDays(-30);
+
+            Assert.True(await store.WasSignInNameChangedSinceAsync($"OLD-{userId}", "pw-123456", since));
+            Assert.False(await store.WasSignInNameChangedSinceAsync($"old-{userId}", "wrong-password", since));
+            Assert.False(await store.WasSignInNameChangedSinceAsync($"new-{userId}", "pw-123456", since));
+            Assert.False(await store.WasSignInNameChangedSinceAsync($"old-{userId}", "pw-123456", DateTimeOffset.UtcNow.AddMinutes(1)));
+        }
+    }
 }
+

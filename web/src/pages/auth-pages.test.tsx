@@ -122,6 +122,16 @@ describe('LoginPage', () => {
     expect(localStorage.getItem('rng-token')).toBeNull()
   })
 
+  it('says the username changed recently when the API answers 410', async () => {
+    stubApi(() => json('This username has been changed recently, please try the new one.', 410))
+    renderAt('/login')
+    await signIn()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This username has been changed recently, please try the new one.',
+    )
+    expect(localStorage.getItem('rng-token')).toBeNull()
+  })
+
   it('shows a network error', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
     renderAt('/login')

@@ -1,4 +1,4 @@
-// Mirrors the API contract in docs/ui/PLAN.md. Discord/user ids are strings on the wire
+﻿// Mirrors the API contract in docs/ui/PLAN.md. Discord/user ids are strings on the wire
 // (they exceed Number.MAX_SAFE_INTEGER), enums serialize as strings.
 
 export type AppRole = 'Member' | 'Administrator' | 'SuperAdministrator' | 'Owner'
@@ -46,6 +46,27 @@ export interface LoginResponse {
 export interface ChangePasswordRequest {
   currentPassword: string
   newPassword: string
+}
+/** The signed-in member's own sign-in name (`GET /auth/sign-in-name`). Private. */
+export interface SignInNameResponse {
+  signInName: string
+}
+export interface ChangeSignInNameRequest {
+  currentPassword: string
+  newSignInName: string
+}
+export interface SignInNameChange {
+  oldSignInName: string
+  newSignInName: string
+  changedByUserId: string
+  changedByName: string | null
+  changedAt: string
+}
+/** A member's sign-in name and its changes, newest first (`GET /admin/{id}/sign-in-name`). */
+export interface MemberSignInNameResponse {
+  userId: string
+  signInName: string
+  history: SignInNameChange[]
 }
 
 // --- users ---
