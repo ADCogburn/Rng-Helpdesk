@@ -1,0 +1,52 @@
+// RngHelpdesk on Cloudflare: one Worker serves the web app and proxies /api to the API container.
+// See docs/dev/deploy-cloudflare.md. Secrets are set with `wrangler secret put`, never here.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "rnghelpdesk",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "upload_source_maps": true,
+  "observability": { "enabled": true },
+
+  // Built by `npm run build:web` (web/dist). Everything but /api/* is served from here directly,
+  // with index.html for unknown paths so client routes like /admin/members/5 load the app.
+  "assets": {
+    "directory": "../../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api", "/api/*"]
+  },
+
+  "containers": [
+    {
+      "class_name": "ApiContainer",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "base": {
+          // Build context is the repo root: the image needs every API project.
+          "dockerfile": "../../Dockerfile",
+          "build_context": "../.."
+        }
+      }
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "API", "class_name": "ApiContainer" }]
+  },
+  "exports": {
+    "ApiContainer": { "type": "durable-object", "storage": "sqlite" }
+  },
+
+  // Set with `wrangler secret put <NAME>`. The optional BOOTSTRAP_OWNER_DISCORD_ID,
+  // BOOTSTRAP_OWNER_USERNAME and BOOTSTRAP_OWNER_PASSWORD (all three or none) create the first
+  // Owner on first start; delete them afterwards.
+  "secrets": {
+    "required": ["JWT_KEY", "DB_CONNECTION_STRING"]
+  },
+
+  "vars": {
+    // Minutes without requests before the container sleeps. The next request then waits for a
+    // cold start (boot + event replay). Max 360.
+    "CONTAINER_IDLE_MINUTES": "30"
+  }
+}
