@@ -100,7 +100,7 @@ Without one, the site is at `https://rnghelpdesk.<your-subdomain>.workers.dev`.
 
 ## Day to day
 
-- **Deploy:** merge `development` into `master`. Apply any new migrations first (step 3).
+- **Deploy:** merge a PR into `master`. Apply any new migrations first (step 3).
 - **Check that a deploy reached the API.** `ApiContainer.replaceIfOutdated` is meant to replace a
   container that an older Worker version started, but on the first deploy that shipped it the
   running container kept serving the previous image. Until that is understood, after a deploy

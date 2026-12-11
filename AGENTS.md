@@ -35,9 +35,10 @@ Read before you start:
 
 ## Branching model
 
-Feature branches come off `development`, and PRs target `development`. `master` is updated from
-`development` in batches and reflects production; never target it with a feature/fix PR. A push
-to `master` deploys to Cloudflare (`.github/workflows/deploy-cloudflare.yml`).
+Branches come off `master`, and PRs target `master`. `master` reflects production: merging a PR
+into it deploys to Cloudflare (`.github/workflows/deploy-cloudflare.yml`), so keep each PR small
+enough to review and ship on its own. `development` is no longer used; don't branch from it or
+target it.
 
 ## Production
 
