@@ -4,14 +4,14 @@
   JoinSection,
   Leaderboard,
   LandingFooter,
-  LandingNav,
   RankLadder,
 } from '@/components/landing'
+import { SiteNav } from '@/components/layout/SiteNav'
 
 export function Component() {
   return (
     <div className="bg-bg min-h-screen">
-      <LandingNav />
+      <SiteNav sections />
       <main>
         <Hero />
         <AboutSection />
