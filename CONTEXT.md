@@ -15,7 +15,7 @@ A member no longer in the clan, whether they left or were removed, whose clan po
 _Avoid_: Deleted, banned, removed member
 
 **Sign-in name**:
-The name a member types to sign in to the app: always the name of one of their currently linked RSNs, chosen by them or by staff of a higher rank, and following that RSN through a rename. Sign-in names that differ only in case, spaces, underscores or hyphens are the same name, and only one member can hold it; whoever chose it first keeps it.
+The name a member types to sign in to the app. It is private, seen only by the member and staff, and need not match any RSN or the Discord username. A member can change their own; staff can change it for members of a lower rank.
 _Avoid_: Username, login, handle
 
 ### RSNs
