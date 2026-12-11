@@ -2,11 +2,11 @@ using FluentValidation;
 using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Npgsql;
 using RngHelpdesk.Api.Security;
 using RngHelpdesk.Api.Serialization;
+using RngHelpdesk.Api.Startup;
 using RngHelpdesk.Api.Validators.Users;
 using RngHelpdesk.Contracts.Common.Ranks;
 using RngHelpdesk.Contracts.Common.Ranks.Commands;
@@ -33,10 +33,14 @@ using RngHelpdesk.Operations.Public;
 using RngHelpdesk.Operations.Services;
 using RngHelpdesk.Operations.Users;
 using RngHelpdesk.Operations.Users.RunescapeAccounts;
-using System.Text;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Fail fast on missing/placeholder secrets (outside Development) and on a half-configured Owner
+// bootstrap, before anything below tries to use them.
+StartupConfiguration.Validate(builder.Configuration, builder.Environment);
+var ownerBootstrap = StartupConfiguration.OwnerBootstrap(builder.Configuration);
 
 // Add services to the container.
 
@@ -78,18 +82,8 @@ builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = false, // dev only
-            ValidateIssuerSigningKey = true,
-
-            ValidIssuer = builder.Configuration["Jwt:Issuer"],
-            ValidAudience = builder.Configuration["Jwt:Audience"],
-            IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
-        };
+        options.TokenValidationParameters =
+            StartupConfiguration.JwtValidationParameters(builder.Configuration, builder.Environment);
     });
 
 // Empty Cors:AllowedOrigins means no origin is allowed (never AllowAnyOrigin).
@@ -133,6 +127,7 @@ builder.Services.AddScoped<ICommandHandler<ChangeUserRoleCommand>, ChangeUserRol
 builder.Services.AddScoped<IUserRoleService, UserRoleService>();
 builder.Services.AddScoped<ICommandHandler<DeactivateUserRequest>, DeactivateUserHandler>();
 builder.Services.AddScoped<ICommandHandler<ReactivateUserRequest>, ReactivateUserHandler>();
+builder.Services.AddScoped<OwnerBootstrapper>();
 
 var connectionString = builder.Configuration.GetConnectionString("RngHelpdeskDB")
     ?? throw new InvalidOperationException("Missing required connection string 'RngHelpdeskDB'.");
@@ -151,7 +146,7 @@ builder.Services.AddScoped<IRankThresholdProvider, PostgresRankThresholdProvider
 // Write side for rank thresholds (issue #17), kept separate from the read-only provider above --
 // same scoped/AppDbContext lifetime. Note this does NOT refresh the RankResolver singleton below,
 // which is built once from a startup snapshot; an admin edit here won't affect rank resolution
-// until the next restart (see CLAUDE.md's Runtime reality section).
+// until the next restart (see AGENTS.md's Runtime reality section).
 builder.Services.AddScoped<IRankThresholdRepository, PostgresRankThresholdRepository>();
 
 // RankResolver is a singleton built once at startup from a point-in-time snapshot of
@@ -199,10 +194,7 @@ builder.Services.AddScoped<IQueryHandler<GetPublicLeaderboardQuery, GetPublicLea
 builder.Services.AddSingleton<IUserRepository, PostgresUserRepository>();
 
 // Scoped, matching AppDbContext's own (scoped) lifetime -- same reasoning as
-// IRankThresholdProvider above. Note: the dev-admin seeding block below still casts this to
-// InMemoryCredentialStore and will throw now that it's Postgres-backed; that cast is fixed by
-// issue #49, which also makes this seeding idempotent against a store that persists across
-// restarts.
+// IRankThresholdProvider above.
 builder.Services.AddScoped<ICredentialStore, PostgresCredentialStore>();
 
 //builder.Services.AddHttpClient<RngHelpdesk.Infrastructure.Discord.HttpDiscordUsernameResolver>(client =>
@@ -213,7 +205,7 @@ builder.Services.AddScoped<ICredentialStore, PostgresCredentialStore>();
 //builder.Services.AddScoped<RngHelpdesk.Contracts.Discord.IDiscordUsernameResolver>(
 //    sp => sp.GetRequiredService<RngHelpdesk.Infrastructure.Discord.HttpDiscordUsernameResolver>());
 
-// -- Projection (Singleton so read models are shared; InMemEventDispatcher captures them) --
+// -- Projection (Singleton so read models are shared; SynchronousEventDispatcher captures them) --
 
 builder.Services.AddSingleton<PointHistoryProjection>();
 builder.Services.AddSingleton<IPointHistoryReadStore>(sp =>
@@ -233,7 +225,7 @@ builder.Services.AddSingleton<RunescapeAccountHistoryProjection>();
 builder.Services.AddSingleton<IRunescapeAccountHistoryReadStore>(sp =>
     sp.GetRequiredService<RunescapeAccountHistoryProjection>());
 
-// -- In-memory event dispatcher --
+// -- Synchronous event dispatcher --
 // Important: dispatcher and ProjectionRunner both receive the exact same singleton
 // projection instances that the read-store interfaces resolve to.
 
@@ -246,7 +238,7 @@ static object[] GetProjectionInstances(IServiceProvider sp) => new object[]
 };
 
 builder.Services.AddSingleton<IEventDispatcher>(sp =>
-    new InMemEventDispatcher(GetProjectionInstances(sp)));
+    new SynchronousEventDispatcher(GetProjectionInstances(sp)));
 
 builder.Services.AddScoped<IProjectionCheckpointStore, PostgresProjectionCheckpointStore>();
 
@@ -317,6 +309,23 @@ using (var scope = app.Services.CreateScope())
 {
     var runner = scope.ServiceProvider.GetRequiredService<ProjectionRunner>();
     await runner.RunAsync();
+}
+
+// First-Owner bootstrap for a fresh database (any environment). Runs after projection replay so
+// the existence check and the dispatched events see current state. Never log the password.
+if (ownerBootstrap is not null)
+{
+    using var scope = app.Services.CreateScope();
+    var bootstrapper = scope.ServiceProvider.GetRequiredService<OwnerBootstrapper>();
+
+    if (await bootstrapper.BootstrapAsync(ownerBootstrap))
+        app.Logger.LogInformation(
+            "Bootstrapped Owner user {UserId} with username {Username}; password must be changed at first login.",
+            ownerBootstrap.DiscordId, ownerBootstrap.Username);
+    else
+        app.Logger.LogInformation(
+            "Owner bootstrap skipped: user {UserId} already exists. The Bootstrap:* settings can be removed.",
+            ownerBootstrap.DiscordId);
 }
 
 if (app.Environment.IsDevelopment())

@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using RngHelpdesk.Api.Controllers;
 using RngHelpdesk.Api.DTOs;
 using RngHelpdesk.Contracts.Security;
+using RngHelpdesk.Contracts.Users.Commands;
 using RngHelpdesk.Contracts.Users.Queries;
 using RngHelpdesk.Domain.Users;
 
@@ -108,6 +109,21 @@ public class AuthControllerTests
         var result = await controller.Login(new LoginRequest { Username = "orphaned-user", Password = "correct-password" }, CancellationToken.None);
 
         Assert.IsType<BadRequestObjectResult>(result);
+    }
+
+    [Fact]
+    public async Task Login_DeactivatedUser_ReturnsForbidden()
+    {
+        var user = await _fixture.CreateAndDispatchUserAsync(TestUsers.DefaultActingUserId, TestUsers.ValidDiscordAccount());
+        await _fixture.CredentialStore.SeedCredentialsAsync(user.Id, "login-user", "correct-password");
+        await _fixture.CreateDeactivateUserHandler().Handle(new DeactivateUserRequest(TestUsers.DefaultActingUserId, user.Id));
+        var controller = CreateController();
+
+        var result = await controller.Login(new LoginRequest { Username = "login-user", Password = "correct-password" }, CancellationToken.None);
+
+        var forbidden = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(StatusCodes.Status403Forbidden, forbidden.StatusCode);
+        Assert.IsType<string>(forbidden.Value);
     }
 
     [Fact]

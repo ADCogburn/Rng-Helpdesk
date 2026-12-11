@@ -1,0 +1,152 @@
+# AGENTS.md
+
+Guidance for coding agents in this repository. `CLAUDE.md` only imports this file; keep all
+guidance here.
+
+## What this is
+
+RngHelpdesk tracks a RuneScape clan's Discord members, their linked RuneScape accounts, and a
+clan-points/rank system. `RngHelpdesk.Api` is a .NET 10 event-sourced CQRS backend; `web/` is the
+React frontend; `RngHelpdesk.DiscordBot` is a standalone microservice for resolving Discord
+usernames.
+
+## Commands
+
+```powershell
+dotnet build RngHelpdesk.slnx
+dotnet test RngHelpdesk.slnx
+dotnet run --project RngHelpdesk.Api         # needs Postgres, even in Development
+dotnet run --project RngHelpdesk.DiscordBot  # needs Discord:BotToken
+```
+
+Frontend commands are in `web/package.json`, run from `web/`.
+
+Read before you start:
+
+- Running the API for the first time, or any Postgres/connection error at startup →
+  [`docs/dev/local-setup.md`](docs/dev/local-setup.md)
+- Debugging in VS Code, or calling the API by hand with Bruno →
+  [`docs/dev/debugging.md`](docs/dev/debugging.md)
+- Writing tests, or running `RngHelpdesk.Infrastructure.Tests` (Docker/Podman) →
+  [`docs/dev/testing.md`](docs/dev/testing.md)
+- Working in `web/` → [`web/README.md`](web/README.md)
+
+## Branching model
+
+Feature branches come off `development`, and PRs target `development`. `master` is updated from
+`development` in batches and reflects production; never target it with a feature/fix PR.
+
+## Layering
+
+Strict one-directional Clean/Onion layering; inner layers never reference outer ones:
+
+```
+Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
+```
+
+`Api/Program.cs` is the composition root and the source of truth for what is wired.
+
+- `RngHelpdesk.DiscordBot` references nothing and nothing references it. The Api has a
+  `DiscordBot:BaseUrl` key and commented-out resolver wiring, but the integration is not connected.
+- `web/` is a standalone npm project, not in `RngHelpdesk.slnx`; `dotnet build`/`test` never touch it.
+- `RngHelpdesk.Handlers/` and `RngHelpdesk.DiscordBot.Tests/` are dead folders (stale `bin`/`obj`
+  only, no `.csproj`). Ignore them.
+
+## Event sourcing / CQRS
+
+- `User` is the only aggregate. Behavior methods validate invariants (throwing `DomainException`)
+  then `RaiseDomainEvent(...)`, which applies the event and queues it as uncommitted.
+- **No snapshotting**: every load replays the full stream via `User.Rehydrate`.
+- Domain events have a static `Create(...)` factory and a `[JsonConstructor]` ctor for
+  deserialization. `RunescapeAccountRenamedEvent` and `RunescapeAccountDelinkedEvent` lack the
+  attribute; that is an inconsistency, not a pattern to copy.
+- Role changes bypass the aggregate: `IUserRoleService.ChangeRoleAsync` appends a
+  `UserAppRoleChangedEvent` (an `IApplicationEvent`) straight to the event store.
+  `IApplicationEvent` is for administrative/cross-cutting events; `IDomainEvent` is for events that
+  change the aggregate's own invariants.
+- Command handlers: `repository.GetByIdAsync` → behavior method → `repository.SaveAsync(user)`
+  (returns new events) → `eventDispatcher.Dispatch(events)` (synchronous), wrapped in
+  `CommandHandler.ExecuteAsync(...)`, which turns exceptions into `CommandResult`
+  (`Success`/`Failure`/`NotFound`). `LinkRunescapeAccountHandler` is the only one that runs
+  FluentValidation inline.
+- Query handlers read a projection's read-store interface and map to a Contracts view, returning
+  `QueryResult<T>`.
+- Projections are singleton, dictionary-backed read models implementing `IProjectionState` plus one
+  `IProjectionHandler<TEvent>` per event. `SynchronousEventDispatcher` and `ProjectionRunner` must
+  receive the **same singleton instances** the read-store interfaces resolve to
+  (`GetProjectionInstances` in `Program.cs`). Keep that sharing when adding a projection.
+
+## Runtime reality
+
+- **Durable (Postgres)**: the event store, user repository, rank thresholds (read provider and
+  write repository), credentials (`identity.auth_users`), and projection checkpoints.
+  `PostgresEventStore`, `PostgresUserRepository` and the checkpoint store use raw SQL via
+  `NpgsqlDataSource` (ADR 0005); thresholds and credentials go through EF Core `AppDbContext`.
+  Everything that depends on `AppDbContext` is registered scoped.
+- **In memory, rebuilt on startup**: the four projections. This is the intended long-term design,
+  not a stopgap. At startup `ProjectionRunner` replays the event store into each projection from its
+  last checkpoint (or from 0 if the projection is empty) before requests are served; live requests
+  reach the same instances through `SynchronousEventDispatcher`.
+- A projection handler that throws during replay is caught and skipped, but the checkpoint still
+  advances, so a poison event is permanently missed by that one projection (no retry/dead-letter).
+- `RankResolver` is a singleton built from a threshold snapshot taken once at startup (before
+  `builder.Build()`). Threshold edits via `RankThresholdsController` don't affect rank resolution
+  until restart. `UpdateRankThresholdHandler` keeps each threshold strictly between its neighbours'.
+- Nothing calls `Database.Migrate()` at runtime; migrations are applied by hand
+  (see `docs/dev/local-setup.md`).
+- Development startup seeds an Owner user and `admin`/`password` credentials. Both halves are
+  idempotent.
+- Outside Development, `StartupConfiguration.Validate` (`Api/Startup/`) refuses to start if
+  `Jwt:Key` or `ConnectionStrings:RngHelpdeskDB` is missing or still the committed placeholder in
+  `appsettings.json`, or the key is under 32 bytes. Keep its placeholder constants in sync if those
+  committed values change.
+- First-Owner bootstrap (any environment): when `Bootstrap:OwnerDiscordId`, `Bootstrap:OwnerUsername`
+  and `Bootstrap:OwnerPassword` are all set, `OwnerBootstrapper` creates that user as `Owner` with
+  must-change-password credentials, once; if the user already exists it does nothing, so restarts
+  never reset the password. Setting only some of the keys fails startup. Never log the password.
+
+## API conventions
+
+- Controllers map `CommandResult`/`QueryResult` to `Ok`/`NotFound`/`BadRequest`/`NoContent`, either
+  with a `switch` on `ResultStatus` or an `if (!result.Success)` check. Match the style already in
+  the controller you are editing.
+- Auth policies (`Security/AuthPolicies.cs`): `AdminPlus` (Administrator/SuperAdministrator/Owner),
+  `OwnerOnly`, `DiscordBotOnly` (`client_type` claim). Use `User.GetUserId()`
+  (`Api/Helpers/ClaimsPrincipalExtensions`) for the acting user's id.
+- JWT: tokens expire after 8 hours, and expiry is enforced everywhere except Development
+  (`StartupConfiguration.JwtValidationParameters`), where long-lived local sessions are deliberate.
+  Login returns 401 for bad credentials and 403 for a deactivated member; the login page relies on
+  that split to show the right message. Tokens carry `NameIdentifier`, `Name` (credential username, used
+  by `change-password`) and `Role`. The UI gets authorization state from `GET auth/me`, never by
+  decoding the token.
+- Wire format: every `ulong` (user ids, Discord snowflakes) is a JSON **string**
+  (`UInt64StringJsonConverter`), because snowflakes exceed JS `Number.MAX_SAFE_INTEGER`; reads accept
+  strings or numbers. Enums are strings. Tests and Bruno bodies use string ids. See ADR 0007.
+- `PublicController` is `[AllowAnonymous]` and must expose only RSN/rank/points aggregates: no ids,
+  no Discord data (ADR 0007).
+- CORS: the `DevCors` policy reads `Cors:AllowedOrigins`; empty (the committed default) allows no
+  origin, never `AllowAnyOrigin`. The web dev server goes through the Vite proxy and needs no CORS.
+- FluentValidation runs globally via auto-validation; validators live under `Api/Validators/`.
+
+## Contracts naming
+
+Not perfectly consistent; match the style of the folder you are in rather than fixing it globally.
+
+- Commands mix `*Request` (classes or records) and `*Command` (records).
+- Queries are `*Query` with a paired `*Response`.
+- `*View` types are `sealed record`; `*Item` types are `sealed class`.
+- A few files omit their namespace declaration. That is pre-existing, not a convention.
+
+## Maintaining this file
+
+Agents trust this file as the source of truth, so a stale claim actively misleads. When a PR
+changes something described here (wires or removes a class, renames something referenced, changes
+a convention), update the relevant section in the same PR. State current behaviour only; history
+belongs in git and `docs/adr/`. Keep task-specific procedure in `docs/` behind a pointer.
+
+## Agent skills
+
+- Issue tracker: GitHub Issues for `ADCogburn/Rng-Helpdesk` via `gh`. See
+  `docs/agents/issue-tracker.md`.
+- Domain docs: single-context layout, `CONTEXT.md` + `docs/adr/` at the repo root. See
+  `docs/agents/domain.md`.
