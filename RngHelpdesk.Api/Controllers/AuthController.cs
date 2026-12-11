@@ -62,6 +62,12 @@ public sealed class AuthController(
         if (user is null)
             return BadRequest("User not found - contact an administrator.");
 
+        // 403, not 401: the credentials were correct, so this is "you may not sign in", not "who
+        // are you". The login page relies on the distinct status to say "deactivated" rather than
+        // "incorrect password".
+        if (!user.IsActive)
+            return StatusCode(StatusCodes.Status403Forbidden, "This account is deactivated - contact an administrator.");
+
         var claims = new[]
         {
             new Claim(ClaimTypes.NameIdentifier, authenticatedUser.UserId.ToString()),

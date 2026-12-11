@@ -96,6 +96,14 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   (see `docs/dev/local-setup.md`).
 - Development startup seeds an Owner user and `admin`/`password` credentials. Both halves are
   idempotent.
+- Outside Development, `StartupConfiguration.Validate` (`Api/Startup/`) refuses to start if
+  `Jwt:Key` or `ConnectionStrings:RngHelpdeskDB` is missing or still the committed placeholder in
+  `appsettings.json`, or the key is under 32 bytes. Keep its placeholder constants in sync if those
+  committed values change.
+- First-Owner bootstrap (any environment): when `Bootstrap:OwnerDiscordId`, `Bootstrap:OwnerUsername`
+  and `Bootstrap:OwnerPassword` are all set, `OwnerBootstrapper` creates that user as `Owner` with
+  must-change-password credentials, once; if the user already exists it does nothing, so restarts
+  never reset the password. Setting only some of the keys fails startup. Never log the password.
 
 ## API conventions
 
@@ -105,8 +113,10 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
 - Auth policies (`Security/AuthPolicies.cs`): `AdminPlus` (Administrator/SuperAdministrator/Owner),
   `OwnerOnly`, `DiscordBotOnly` (`client_type` claim). Use `User.GetUserId()`
   (`Api/Helpers/ClaimsPrincipalExtensions`) for the acting user's id.
-- JWT: `ValidateLifetime = false` in `Program.cs` is marked `// dev only` and deliberate; leave it
-  unless the task is to change it. Tokens carry `NameIdentifier`, `Name` (credential username, used
+- JWT: tokens expire after 8 hours, and expiry is enforced everywhere except Development
+  (`StartupConfiguration.JwtValidationParameters`), where long-lived local sessions are deliberate.
+  Login returns 401 for bad credentials and 403 for a deactivated member; the login page relies on
+  that split to show the right message. Tokens carry `NameIdentifier`, `Name` (credential username, used
   by `change-password`) and `Role`. The UI gets authorization state from `GET auth/me`, never by
   decoding the token.
 - Wire format: every `ulong` (user ids, Discord snowflakes) is a JSON **string**

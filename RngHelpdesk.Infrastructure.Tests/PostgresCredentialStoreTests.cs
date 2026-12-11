@@ -73,6 +73,20 @@ public sealed class PostgresCredentialStoreTests : IClassFixture<MigrationFixtur
     }
 
     [Fact]
+    public async Task SeedCredentialsAsync_MustChangePasswordRequested_PersistsTheFlag()
+    {
+        await using var db = _fixture.CreateContext();
+        var store = new PostgresCredentialStore(db);
+        var userId = NewUserId();
+
+        await store.SeedCredentialsAsync(userId, $"bootstrap-{userId}", "seed-password", mustChangePassword: true);
+
+        var authenticated = await store.ValidateCredentialsAsync($"bootstrap-{userId}", "seed-password");
+        Assert.NotNull(authenticated);
+        Assert.True(authenticated!.MustChangePassword);
+    }
+
+    [Fact]
     public async Task SeedCredentialsAsync_CalledAgainForSameUser_OverwritesThePriorCredential()
     {
         await using var db = _fixture.CreateContext();

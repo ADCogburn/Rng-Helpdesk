@@ -28,13 +28,14 @@ public sealed class InMemoryCredentialStore : ICredentialStore
         ulong userId,
         string username,
         string password,
+        bool mustChangePassword = false,
         CancellationToken ct = default)
     {
         _credentials[userId] = new CredentialRecord(
             UserId: userId,
             Username: username,
             PasswordHash: BCrypt.Net.BCrypt.HashPassword(password),
-            MustChangePassword: false);
+            MustChangePassword: mustChangePassword);
 
         _usernameIndex[username] = userId;
 

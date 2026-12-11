@@ -37,6 +37,7 @@ public sealed class PostgresCredentialStore : ICredentialStore
         ulong userId,
         string username,
         string password,
+        bool mustChangePassword = false,
         CancellationToken ct = default)
     {
         var row = await _db.Set<AuthUserRow>().SingleOrDefaultAsync(x => x.UserId == (long)userId, ct);
@@ -48,14 +49,14 @@ public sealed class PostgresCredentialStore : ICredentialStore
                 Username = username,
                 UserId = (long)userId,
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
-                MustChangePassword = false
+                MustChangePassword = mustChangePassword
             });
         }
         else
         {
             row.Username = username;
             row.PasswordHash = BCrypt.Net.BCrypt.HashPassword(password);
-            row.MustChangePassword = false;
+            row.MustChangePassword = mustChangePassword;
         }
 
         await _db.SaveChangesAsync(ct);
