@@ -8,7 +8,7 @@ import {
 } from '@/api/hooks/admin'
 import { useAddPoints, useRemovePoints } from '@/api/hooks/users'
 import { errorMessage } from '@/api/errors'
-import type { GetUserResponse } from '@/api/types'
+import type { AppRole, GetUserResponse } from '@/api/types'
 import {
   Button,
   Card,
@@ -21,6 +21,7 @@ import {
 } from '@/components/ui'
 import { formatNumber } from '@/lib/format'
 import { canDemote, canPromote, SELF_ACTION_HINT, validatePointsForm } from './rules'
+import { SignInNameCard } from './SignInNameCard'
 
 type PointsMode = 'add' | 'remove'
 
@@ -237,11 +238,22 @@ export function AccountActions({ user, viewerId }: { user: GetUserResponse; view
   )
 }
 
-export function OverviewTab({ user, viewerId }: { user: GetUserResponse; viewerId?: string }) {
+export function OverviewTab({
+  user,
+  viewerId,
+  viewerRole,
+}: {
+  user: GetUserResponse
+  viewerId?: string
+  viewerRole?: AppRole
+}) {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <PointsForm user={user} />
-      <AccountActions user={user} viewerId={viewerId} />
+      <div className="flex flex-col gap-6">
+        <AccountActions user={user} viewerId={viewerId} />
+        <SignInNameCard user={user} viewerRole={viewerRole} />
+      </div>
     </div>
   )
 }

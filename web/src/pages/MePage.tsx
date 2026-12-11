@@ -5,6 +5,7 @@ import {
   ProfileHeader,
   RankProgressCard,
   RunescapeAccountsCard,
+  SignInNameCard,
 } from '@/components/me'
 import { PageHeader } from '@/components/ui'
 
@@ -20,6 +21,7 @@ export function Component() {
         <RankProgressCard clanPoints={user.clanPoints} rank={user.rank} />
         <RunescapeAccountsCard accounts={user.runescapeAccounts} />
       </div>
+      <SignInNameCard />
       <AccountActions />
     </main>
   )

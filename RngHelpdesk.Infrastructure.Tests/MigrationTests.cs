@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using RngHelpdesk.Infrastructure.Persistence.Contexts;
 using Testcontainers.PostgreSql;
@@ -64,6 +64,7 @@ public sealed class MigrationTests : IClassFixture<MigrationFixture>
                 "eventstore.event_store",
                 "eventstore.event_streams",
                 "identity.auth_users",
+                "identity.sign_in_name_changes",
                 "points.rank_thresholds",
                 "projections.projection_checkpoints"
             },

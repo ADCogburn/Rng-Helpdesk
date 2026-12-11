@@ -24,7 +24,7 @@ function renderPanel(onAddAnother = vi.fn()) {
 }
 
 describe('CreatedMemberPanel', () => {
-  it('shows the generated username and temporary password', () => {
+  it('shows the generated sign-in name and temporary password', () => {
     renderPanel()
     expect(screen.getByText('member_42')).toBeInTheDocument()
     expect(screen.getByText('Tmp-Passw0rd!')).toBeInTheDocument()
@@ -39,9 +39,9 @@ describe('CreatedMemberPanel', () => {
   it('copies each value to the clipboard', async () => {
     const user = userEvent.setup()
     renderPanel()
-    await user.click(screen.getByRole('button', { name: 'Copy username' }))
+    await user.click(screen.getByRole('button', { name: 'Copy sign-in name' }))
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Copy username' })).toHaveTextContent('Copied'),
+      expect(screen.getByRole('button', { name: 'Copy sign-in name' })).toHaveTextContent('Copied'),
     )
     expect(await navigator.clipboard.readText()).toBe('member_42')
 

@@ -1,5 +1,6 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using RngHelpdesk.Api.Controllers;
+using RngHelpdesk.Api.DTOs;
 using RngHelpdesk.Contracts.Models.Users.Dtos;
 using RngHelpdesk.Contracts.Security;
 using RngHelpdesk.Contracts.Users.Commands;
@@ -16,7 +17,9 @@ public class AdminControllerTests
             _fixture.CreateChangeUserRoleHandler(),
             _fixture.CreateCreateUserHandler(),
             _fixture.CreateDeactivateUserHandler(),
-            _fixture.CreateReactivateUserHandler());
+            _fixture.CreateReactivateUserHandler(),
+            _fixture.CreateChangeMemberSignInNameHandler(),
+            _fixture.CreateGetMemberSignInNameHandler());
 
         ControllerTestHelpers.SetActingUser(controller, TestUsers.DefaultActingUserId);
         return controller;
@@ -166,5 +169,69 @@ public class AdminControllerTests
 
         var badRequest = Assert.IsType<BadRequestObjectResult>(result);
         Assert.Equal("User not found.", badRequest.Value);
+    }
+
+    // -- Sign-in name --
+
+    /// <summary>Creates a member with credentials; promotes them when a staff role is given.</summary>
+    private async Task<ulong> CreateMemberWithCredentialsAsync(ulong id, AppRole role, string signInName)
+    {
+        await _fixture.CreateAndDispatchUserAsync(TestUsers.DefaultActingUserId, TestUsers.ValidDiscordAccount(id, $"discord{id}"));
+
+        if (role != AppRole.Member)
+            _fixture.EventDispatcher.Dispatch(await _fixture.UserRoleService.ChangeRoleAsync(id, id, AppRole.Member, role));
+
+        await _fixture.CredentialStore.SeedCredentialsAsync(id, signInName, "correct-password");
+        return id;
+    }
+
+    [Fact]
+    public async Task ChangeSignInName_TargetRankedBelow_ReturnsNoContentAndRecordsHistory()
+    {
+        await CreateMemberWithCredentialsAsync(TestUsers.DefaultActingUserId, AppRole.Administrator, "staff");
+        var target = await CreateMemberWithCredentialsAsync(200, AppRole.Member, "oldname");
+        var controller = CreateController();
+
+        var result = await controller.ChangeSignInName(target, new SignInNameDto { SignInName = "NewName" }, CancellationToken.None);
+
+        Assert.IsType<NoContentResult>(result);
+        var get = await controller.GetSignInName(target, CancellationToken.None);
+        var response = Assert.IsType<GetMemberSignInNameResponse>(Assert.IsType<OkObjectResult>(get.Result).Value);
+        Assert.Equal("NewName", response.SignInName);
+        var change = Assert.Single(response.History);
+        Assert.Equal(("oldname", "NewName", TestUsers.DefaultActingUserId), (change.OldSignInName, change.NewSignInName, change.ChangedByUserId));
+    }
+
+    [Fact]
+    public async Task ChangeSignInName_TargetSameRank_ReturnsBadRequest()
+    {
+        await CreateMemberWithCredentialsAsync(TestUsers.DefaultActingUserId, AppRole.Administrator, "staff");
+        var target = await CreateMemberWithCredentialsAsync(200, AppRole.Administrator, "otherstaff");
+        var controller = CreateController();
+
+        var result = await controller.ChangeSignInName(target, new SignInNameDto { SignInName = "NewName" }, CancellationToken.None);
+
+        Assert.IsType<BadRequestObjectResult>(result);
+    }
+
+    [Fact]
+    public async Task ChangeSignInName_UnknownMember_ReturnsNotFound()
+    {
+        await CreateMemberWithCredentialsAsync(TestUsers.DefaultActingUserId, AppRole.Owner, "staff");
+        var controller = CreateController();
+
+        var result = await controller.ChangeSignInName(999, new SignInNameDto { SignInName = "NewName" }, CancellationToken.None);
+
+        Assert.IsType<NotFoundObjectResult>(result);
+    }
+
+    [Fact]
+    public async Task GetSignInName_UnknownMember_ReturnsNotFound()
+    {
+        var controller = CreateController();
+
+        var result = await controller.GetSignInName(999, CancellationToken.None);
+
+        Assert.IsType<NotFoundObjectResult>(result.Result);
     }
 }

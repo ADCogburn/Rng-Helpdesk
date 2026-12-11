@@ -93,7 +93,8 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
 ## Runtime reality
 
 - **Durable (Postgres)**: the event store, user repository, rank thresholds (read provider and
-  write repository), credentials (`identity.auth_users`), and projection checkpoints.
+  write repository), credentials (`identity.auth_users`, keyed by member id) with their sign-in name
+  history (`identity.sign_in_name_changes`), and projection checkpoints.
   `PostgresEventStore`, `PostgresUserRepository` and the checkpoint store use raw SQL via
   `NpgsqlDataSource` (ADR 0005); thresholds and credentials go through EF Core `AppDbContext`.
   Everything that depends on `AppDbContext` is registered scoped.
@@ -129,10 +130,15 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   (`Api/Helpers/ClaimsPrincipalExtensions`) for the acting user's id.
 - JWT: tokens expire after 8 hours, and expiry is enforced everywhere except Development
   (`StartupConfiguration.JwtValidationParameters`), where long-lived local sessions are deliberate.
-  Login returns 401 for bad credentials and 403 for a deactivated member; the login page relies on
-  that split to show the right message. Tokens carry `NameIdentifier`, `Name` (credential username, used
-  by `change-password`) and `Role`. The UI gets authorization state from `GET auth/me`, never by
-  decoding the token.
+  Login returns 401 for bad credentials, 403 for a deactivated member, and 410 when the password is
+  right for a member who gave that sign-in name up in the last 30 days; the login page relies on
+  that split to show the right message. Tokens carry only `NameIdentifier` and `Role`: the sign-in
+  name can change while a token is live, so anything needing it looks it up by member id. The UI
+  gets authorization state from `GET auth/me`, never by decoding the token.
+- Sign-in names live only in the credential store, never in the event stream (ADR 0008). Members
+  change their own (`PUT auth/sign-in-name`, password required); staff change those of members
+  ranked strictly below them (`PUT admin/{id}/sign-in-name`). Format rules are
+  `SignInNameRules` (mirrored in `web/src/auth/signInNameRules.ts`); uniqueness ignores case.
 - Wire format: every `ulong` (user ids, Discord snowflakes) is a JSON **string**
   (`UInt64StringJsonConverter`), because snowflakes exceed JS `Number.MAX_SAFE_INTEGER`; reads accept
   strings or numbers. Enums are strings. Tests and Bruno bodies use string ids. See ADR 0007.

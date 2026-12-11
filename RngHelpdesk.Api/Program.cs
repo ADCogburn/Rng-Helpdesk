@@ -1,4 +1,4 @@
-using FluentValidation;
+﻿using FluentValidation;
 using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +30,7 @@ using RngHelpdesk.Operations.Admin;
 using RngHelpdesk.Operations.Common;
 using RngHelpdesk.Operations.Points;
 using RngHelpdesk.Operations.Public;
+using RngHelpdesk.Operations.Security;
 using RngHelpdesk.Operations.Services;
 using RngHelpdesk.Operations.Users;
 using RngHelpdesk.Operations.Users.RunescapeAccounts;
@@ -175,6 +176,9 @@ builder.Services.AddScoped<IQueryHandler<GetUserByRunescapeUsernameQuery, GetUse
 builder.Services.AddScoped<IQueryHandler<GetUsersByHistoricalRunescapeUsernameQuery, GetUsersResponse>, GetUsersHandler>();
 builder.Services.AddScoped<IQueryHandler<GetUserLifecycleHistoryQuery, GetUserLifecycleHistoryResponse>, GetUserLifecycleHistoryHandler>();
 builder.Services.AddScoped<ICommandHandler<CreateUserRequest, CreateUserResponse>, CreateUserHandler>();
+builder.Services.AddScoped<ICommandHandler<ChangeOwnSignInNameCommand>, ChangeOwnSignInNameHandler>();
+builder.Services.AddScoped<ICommandHandler<ChangeMemberSignInNameCommand>, ChangeMemberSignInNameHandler>();
+builder.Services.AddScoped<IQueryHandler<GetMemberSignInNameQuery, GetMemberSignInNameResponse>, GetMemberSignInNameHandler>();
 
 builder.Services.AddScoped<IQueryHandler<GetRunescapeAccountsQuery, GetRunescapeAccountsResponse>, GetRunescapeAccountHandler>();
 builder.Services.AddScoped<IQueryHandler<GetPreviousRunescapeAccountsQuery, GetRunescapeAccountsResponse>, GetPreviousRunescapeAccountsHandler>();

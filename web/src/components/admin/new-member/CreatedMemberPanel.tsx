@@ -65,7 +65,7 @@ export function CreatedMemberPanel({ result, onAddAnother }: CreatedMemberPanelP
       </div>
 
       <dl className="space-y-3">
-        <CredentialRow label="Username" value={result.username} />
+        <CredentialRow label="Sign-in name" value={result.username} />
         <CredentialRow label="Temporary password" value={result.temporaryPassword} />
       </dl>
 

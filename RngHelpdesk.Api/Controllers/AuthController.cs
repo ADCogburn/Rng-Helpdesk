@@ -1,11 +1,13 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using RngHelpdesk.Api.DTOs;
+using RngHelpdesk.Contracts.Common;
 using RngHelpdesk.Contracts.Security;
 using RngHelpdesk.Contracts.Users.Queries;
 using RngHelpdesk.Infrastructure.Security;
 using RngHelpdesk.Infrastructure.Users;
+using RngHelpdesk.Operations.Common;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -17,7 +19,8 @@ namespace RngHelpdesk.Api.Controllers;
 public sealed class AuthController(
     ICredentialStore credentialStore,
     IConfiguration config,
-    IUserSummaryReadStore userSummaryReadStore) : ControllerBase
+    IUserSummaryReadStore userSummaryReadStore,
+    ICommandHandler<ChangeOwnSignInNameCommand> changeOwnSignInNameHandler) : ControllerBase
 {
     [Authorize]
     [HttpGet("me")]
@@ -55,7 +58,17 @@ public sealed class AuthController(
             cancellationToken);
 
         if (authenticatedUser is null)
+        {
+            // 410, not 401: the password is right for a member who gave this sign-in name up
+            // recently. The login page relies on the distinct status to say so; the new name is
+            // never revealed.
+            var since = DateTimeOffset.UtcNow - SignInNameRules.ChangedRecentlyWindow;
+
+            if (await credentialStore.WasSignInNameChangedSinceAsync(request.Username, request.Password, since, cancellationToken))
+                return StatusCode(StatusCodes.Status410Gone, "This sign-in name has been changed recently, please try the new one.");
+
             return Unauthorized();
+        }
 
         var user = await userSummaryReadStore.GetByIdAsync(authenticatedUser.UserId, cancellationToken);
 
@@ -70,8 +83,9 @@ public sealed class AuthController(
 
         var claims = new[]
         {
+            // No sign-in name claim: it can change while the token is live, so anything that
+            // needs it looks it up by member id.
             new Claim(ClaimTypes.NameIdentifier, authenticatedUser.UserId.ToString()),
-            new Claim(ClaimTypes.Name, authenticatedUser.Username),
             new Claim(ClaimTypes.Role, user.AppRole.ToString())
 
             // Later:
@@ -104,21 +118,55 @@ public sealed class AuthController(
     [HttpPost("change-password")]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto request, CancellationToken cancellationToken)
     {
-        var username = User.FindFirst(ClaimTypes.Name)?.Value;
-
-        if (!ulong.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId) || string.IsNullOrEmpty(username))
+        if (!ulong.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
             return Unauthorized();
 
-        var authenticatedUser = await credentialStore.ValidateCredentialsAsync(
-            username,
-            request.CurrentPassword,
-            cancellationToken);
-
-        if (authenticatedUser is null || authenticatedUser.UserId != userId)
+        if (!await credentialStore.VerifyPasswordAsync(userId, request.CurrentPassword, cancellationToken))
             return BadRequest("Current password is incorrect.");
 
         await credentialStore.ChangePasswordAsync(userId, request.NewPassword, cancellationToken);
 
         return NoContent();
+    }
+
+    /// <summary>
+    /// The signed-in member's own sign-in name. Private: only the member and staff see it.
+    /// </summary>
+    [Authorize]
+    [HttpGet("sign-in-name")]
+    public async Task<ActionResult<SignInNameDto>> GetSignInName(CancellationToken cancellationToken)
+    {
+        if (!ulong.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+            return Unauthorized();
+
+        var signInName = await credentialStore.GetSignInNameAsync(userId, cancellationToken);
+
+        if (signInName is null)
+            return NotFound();
+
+        return Ok(new SignInNameDto { SignInName = signInName });
+    }
+
+    /// <summary>
+    /// Changes the signed-in member's own sign-in name; they must re-enter their password.
+    /// Existing sessions stay signed in.
+    /// </summary>
+    [Authorize]
+    [HttpPut("sign-in-name")]
+    public async Task<IActionResult> ChangeSignInName([FromBody] ChangeSignInNameDto request, CancellationToken cancellationToken)
+    {
+        if (!ulong.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
+            return Unauthorized();
+
+        var result = await changeOwnSignInNameHandler.Handle(
+            new ChangeOwnSignInNameCommand(userId, request.CurrentPassword, request.NewSignInName),
+            cancellationToken);
+
+        return result.Status switch
+        {
+            ResultStatus.Success => NoContent(),
+            ResultStatus.NotFound => NotFound(result.Error),
+            _ => BadRequest(result.Error)
+        };
     }
 }
