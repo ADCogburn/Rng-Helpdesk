@@ -1,4 +1,4 @@
-﻿namespace RngHelpdesk.Infrastructure.Common;
+namespace RngHelpdesk.Domain.Common;
 
 public sealed class AggregateNotFoundException : Exception
 {
