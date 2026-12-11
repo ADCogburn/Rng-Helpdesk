@@ -1,0 +1,16 @@
+{
+  "name": "rnghelpdesk-cloudflare",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:web": "npm --prefix ../../web ci && npm --prefix ../../web run build",
+    "types": "wrangler types",
+    "typecheck": "wrangler types && tsc --noEmit",
+    "check": "npm run build:web && wrangler deploy --dry-run",
+    "deploy": "npm run build:web && wrangler deploy"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "wrangler": "^4.0.0"
+  }
+}

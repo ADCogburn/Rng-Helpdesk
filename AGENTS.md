@@ -30,11 +30,25 @@ Read before you start:
 - Writing tests, or running `RngHelpdesk.Infrastructure.Tests` (Docker/Podman) →
   [`docs/dev/testing.md`](docs/dev/testing.md)
 - Working in `web/` → [`web/README.md`](web/README.md)
+- Deploying, or changing `Dockerfile`, `deploy/cloudflare/` or anything the API reads from
+  configuration at startup → [`docs/dev/deploy-cloudflare.md`](docs/dev/deploy-cloudflare.md)
 
 ## Branching model
 
 Feature branches come off `development`, and PRs target `development`. `master` is updated from
-`development` in batches and reflects production; never target it with a feature/fix PR.
+`development` in batches and reflects production; never target it with a feature/fix PR. A push
+to `master` deploys to Cloudflare (`.github/workflows/deploy-cloudflare.yml`).
+
+## Production
+
+One Cloudflare Worker (`deploy/cloudflare/`) serves `web/dist` and forwards `/api/*`, prefix
+stripped, to a single `RngHelpdesk.Api` container built from the root `Dockerfile`; Postgres is
+external. The Worker routes every request to one Durable Object, so exactly one API instance runs,
+which the in-memory projections require. Keep it that way. The container sleeps when idle and
+cold-starts on the next request; the Worker waits on `GET /health`, which answers only after
+projection replay. Configuration reaches the container as environment variables when it starts
+(`ApiContainer.containerEnv` in `deploy/cloudflare/src/index.ts`): a new required config key
+needs a Worker secret and an entry there.
 
 ## Layering
 
@@ -92,8 +106,8 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
 - `RankResolver` is a singleton built from a threshold snapshot taken once at startup (before
   `builder.Build()`). Threshold edits via `RankThresholdsController` don't affect rank resolution
   until restart. `UpdateRankThresholdHandler` keeps each threshold strictly between its neighbours'.
-- Nothing calls `Database.Migrate()` at runtime; migrations are applied by hand
-  (see `docs/dev/local-setup.md`).
+- Nothing calls `Database.Migrate()` at runtime; migrations are applied by hand, locally
+  (`docs/dev/local-setup.md`) and in production (`docs/dev/deploy-cloudflare.md`).
 - Development startup seeds an Owner user and `admin`/`password` credentials. Both halves are
   idempotent.
 - Outside Development, `StartupConfiguration.Validate` (`Api/Startup/`) refuses to start if

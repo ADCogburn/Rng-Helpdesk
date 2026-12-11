@@ -86,6 +86,11 @@ builder.Services
             StartupConfiguration.JwtValidationParameters(builder.Configuration, builder.Environment);
     });
 
+// Liveness/readiness for hosts that start the API on demand (the Cloudflare Worker polls it before
+// forwarding traffic). It only answers once projection replay below has finished, because the
+// server starts listening at app.Run().
+builder.Services.AddHealthChecks();
+
 // Empty Cors:AllowedOrigins means no origin is allowed (never AllowAnyOrigin).
 var allowedCorsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 
@@ -386,5 +391,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthChecks("/health").AllowAnonymous();
 
 app.Run();

@@ -2,12 +2,12 @@
 export const clan = {
   name: 'RNG',
   tagline:
-    'A Old School RuneScape clan built on good company, grinding together and a little luck.',
-  discordInviteUrl: 'https://discord.gg/your-invite-here',
+    'An Old School RuneScape clan built on good company, spooning and grinding together and a little luck.',
+  discordInviteUrl: 'https://discord.gg/h7BpeRUkF',
   about: {
     heading: 'About the clan',
     intro:
-      'We are a friendly Old School RuneScape community. Whether you are chasing your first raid or your hundredth, there is always someone online to join you.',
+      'We are a friendly Old School RuneScape community. Whether you are chasing your first raid or your hundredth, hunting your first pet or 1000th clog, this is the place for you.',
     features: [
       {
         icon: 'users',
