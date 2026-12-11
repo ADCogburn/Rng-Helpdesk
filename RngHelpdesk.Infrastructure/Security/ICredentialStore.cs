@@ -11,6 +11,7 @@ public interface ICredentialStore
         ulong userId,
         string username,
         string password,
+        bool mustChangePassword = false,
         CancellationToken ct = default);
 
     Task<AuthenticatedUser?> ValidateCredentialsAsync(
