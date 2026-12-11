@@ -14,7 +14,7 @@ npm test         # vitest run (jsdom)
 npm run format   # prettier --write .
 ```
 
-The API must be running (`dotnet run --project RngHelpdesk.Api`, see root CLAUDE.md) for real data.
+The API must be running (`dotnet run --project RngHelpdesk.Api`, see root AGENTS.md) for real data.
 Dev login: `admin` / `password`.
 
 ## Layout

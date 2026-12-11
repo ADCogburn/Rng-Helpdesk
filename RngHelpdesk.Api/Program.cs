@@ -151,7 +151,7 @@ builder.Services.AddScoped<IRankThresholdProvider, PostgresRankThresholdProvider
 // Write side for rank thresholds (issue #17), kept separate from the read-only provider above --
 // same scoped/AppDbContext lifetime. Note this does NOT refresh the RankResolver singleton below,
 // which is built once from a startup snapshot; an admin edit here won't affect rank resolution
-// until the next restart (see CLAUDE.md's Runtime reality section).
+// until the next restart (see AGENTS.md's Runtime reality section).
 builder.Services.AddScoped<IRankThresholdRepository, PostgresRankThresholdRepository>();
 
 // RankResolver is a singleton built once at startup from a point-in-time snapshot of
