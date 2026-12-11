@@ -4,6 +4,8 @@ Tracks the members of a RuneScape clan's Discord community: who they are on Disc
 
 ## Language
 
+### Members
+
 **Member**:
 A person in the clan, identified by their Discord account, who can have RSNs linked and earn clan points.
 _Avoid_: User, player
@@ -15,7 +17,7 @@ _Avoid_: Deleted, banned, removed member
 ### RSNs
 
 **RSN**:
-A RuneScape account a member plays under, known by its in-game name; a member can have several.
+A RuneScape account a member plays under, known by its in-game name; a member can have several. An RSN keeps its identity across a rename, even though its name is all that's stored.
 _Avoid_: RuneScape account, username, character, alt
 
 **Link**:
@@ -41,7 +43,7 @@ _Avoid_: Role, app role, tier
 A rank earned by reaching its rank threshold in clan points, from Bronze up to Zenyte.
 
 **Staff rank**:
-A rank assigned to run the clan — Administrator, Deputy Owner or Owner — that overrides the member's point rank regardless of their clan points.
+A rank assigned to run the clan — Administrator, Deputy Owner or Owner — that overrides the member's point rank regardless of their clan points. A staff rank also grants access to the admin console.
 _Avoid_: SuperAdministrator, admin role
 
 **Rank threshold**:
