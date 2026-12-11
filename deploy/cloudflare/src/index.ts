@@ -14,6 +14,9 @@ const CONTAINER_NAME = 'api'
 // Startup = .NET boot + full event replay into the projections; the API only listens after that.
 const READY_ATTEMPTS = 300
 const READY_PROBE_INTERVAL_MS = 200
+const STOP_ATTEMPTS = 50
+// Storage key for the Worker version that started the running container. See replaceIfOutdated.
+const STARTED_BY_VERSION_KEY = 'containerStartedByVersion'
 
 export class ApiContainer extends DurableObject<Env> {
   private starting: Promise<void> | undefined
@@ -67,6 +70,7 @@ export class ApiContainer extends DurableObject<Env> {
 
   private async startAndWaitUntilReady(): Promise<void> {
     const container = this.ctx.container!
+    await this.replaceIfOutdated()
     if (!container.running) {
       container.start({
         image: container.images.base,
@@ -75,6 +79,7 @@ export class ApiContainer extends DurableObject<Env> {
         enableInternet: true,
         env: this.containerEnv(),
       })
+      await this.ctx.storage.put(STARTED_BY_VERSION_KEY, this.env.CF_VERSION_METADATA.id)
     }
     this.observeExit()
     await container.setInactivityTimeout(this.idleTimeoutMs())
@@ -95,6 +100,34 @@ export class ApiContainer extends DurableObject<Env> {
       await scheduler.wait(READY_PROBE_INTERVAL_MS)
     }
     throw new Error(`API container did not become ready on port ${API_PORT}`)
+  }
+
+  /**
+   * A deploy restarts this Durable Object with the new Worker code, but a container that is
+   * already running keeps going on the image and environment it was started with. Without this,
+   * it would serve the old API until it next went idle, which steady traffic can put off
+   * indefinitely. So stop a container that an earlier Worker version started; the caller then
+   * starts the current image. Every new Worker version counts, `wrangler secret put` included,
+   * since secrets also only reach the container at start.
+   */
+  private async replaceIfOutdated(): Promise<void> {
+    const container = this.ctx.container!
+    if (!container.running) return
+
+    const startedBy = await this.ctx.storage.get<string>(STARTED_BY_VERSION_KEY)
+    const current = this.env.CF_VERSION_METADATA.id
+    if (startedBy === current) return
+
+    console.log(
+      `Replacing the API container started by Worker version ${startedBy ?? 'unknown'} with one for ${current}`,
+    )
+    await container.destroy()
+    // Let the old container's monitor settle so observeExit attaches to the new one, and make
+    // sure it is really gone before the caller decides whether to start one.
+    await this.monitoring
+    for (let attempt = 0; container.running && attempt < STOP_ATTEMPTS; attempt++)
+      await scheduler.wait(READY_PROBE_INTERVAL_MS)
+    if (container.running) throw new Error('The outdated API container did not stop')
   }
 
   private observeExit(): void {
