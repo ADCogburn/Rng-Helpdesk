@@ -306,7 +306,7 @@ public class AuthControllerTests
             new ChangeSignInNameDto { CurrentPassword = "correct-password", NewSignInName = "stegas" },
             CancellationToken.None);
 
-        Assert.Equal("That username is already taken.", Assert.IsType<BadRequestObjectResult>(result).Value);
+        Assert.Equal("That sign-in name is already taken.", Assert.IsType<BadRequestObjectResult>(result).Value);
     }
 
     // -- "Changed recently" --
@@ -321,7 +321,7 @@ public class AuthControllerTests
 
         var gone = Assert.IsType<ObjectResult>(result);
         Assert.Equal(StatusCodes.Status410Gone, gone.StatusCode);
-        Assert.Equal("This username has been changed recently, please try the new one.", gone.Value);
+        Assert.Equal("This sign-in name has been changed recently, please try the new one.", gone.Value);
     }
 
     [Fact]

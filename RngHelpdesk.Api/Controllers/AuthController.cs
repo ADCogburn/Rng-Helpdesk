@@ -65,7 +65,7 @@ public sealed class AuthController(
             var since = DateTimeOffset.UtcNow - SignInNameRules.ChangedRecentlyWindow;
 
             if (await credentialStore.WasSignInNameChangedSinceAsync(request.Username, request.Password, since, cancellationToken))
-                return StatusCode(StatusCodes.Status410Gone, "This username has been changed recently, please try the new one.");
+                return StatusCode(StatusCodes.Status410Gone, "This sign-in name has been changed recently, please try the new one.");
 
             return Unauthorized();
         }

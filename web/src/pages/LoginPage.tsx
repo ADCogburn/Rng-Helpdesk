@@ -74,7 +74,7 @@ export function Component() {
                 {loginFailureMessage[failure]}
               </div>
             )}
-            <FormField label="Username" required>
+            <FormField label="Sign-in name" required>
               {(control) => (
                 <Input
                   {...control}

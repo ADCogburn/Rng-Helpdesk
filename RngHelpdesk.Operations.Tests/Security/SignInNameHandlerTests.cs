@@ -68,7 +68,7 @@ public class SignInNameHandlerTests
         var result = await CreateOwnHandler().Handle(new ChangeOwnSignInNameCommand(id, Password, "WA T"));
 
         Assert.Equal(ResultStatus.Failure, result.Status);
-        Assert.Equal("That username is already taken.", result.Error);
+        Assert.Equal("That sign-in name is already taken.", result.Error);
     }
 
     [Fact]

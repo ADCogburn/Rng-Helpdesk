@@ -46,22 +46,22 @@ describe('SignInNameCard', () => {
   }
 
   async function submit(newName: string, password: string) {
-    await userEvent.click(await screen.findByRole('button', { name: 'Change username' }))
-    if (newName) await userEvent.type(screen.getByLabelText(/New username/), newName)
+    await userEvent.click(await screen.findByRole('button', { name: 'Change sign-in name' }))
+    if (newName) await userEvent.type(screen.getByLabelText(/New sign-in name/), newName)
     if (password) await userEvent.type(screen.getByLabelText(/Current password/), password)
-    await userEvent.click(screen.getByRole('button', { name: 'Save username' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save sign-in name' }))
   }
 
-  it('shows the current username', async () => {
+  it('shows the current sign-in name', async () => {
     renderCard()
     expect(await screen.findByTestId('sign-in-name')).toHaveTextContent('proto')
   })
 
-  it('changes the username with the current password', async () => {
+  it('changes the sign-in name with the current password', async () => {
     renderCard()
     await submit(' ProtoHusky ', 'right')
     expect(await screen.findByTestId('sign-in-name')).toHaveTextContent('ProtoHusky')
-    expect(screen.queryByLabelText(/New username/)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/New sign-in name/)).not.toBeInTheDocument()
   })
 
   it("shows the API's error for a wrong password", async () => {

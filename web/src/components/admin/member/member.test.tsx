@@ -167,27 +167,27 @@ describe('member detail page', () => {
     ]
     renderPage('/admin/members/5')
     expect(await screen.findByTestId('member-sign-in-name')).toHaveTextContent('login5')
-    expect(screen.getByRole('button', { name: 'Change username' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Change sign-in name' })).toBeInTheDocument()
     expect(screen.getByText(/by owner/)).toBeInTheDocument()
   })
 
-  it('hides the username change form for a member of the same rank', async () => {
+  it('hides the sign-in name change form for a member of the same rank', async () => {
     viewer = member('99', 'Administrator')
     target = member('5', 'Administrator')
     renderPage('/admin/members/5')
     expect(await screen.findByTestId('member-sign-in-name')).toHaveTextContent('login5')
-    expect(screen.queryByRole('button', { name: 'Change username' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Change sign-in name' })).not.toBeInTheDocument()
     expect(
-      screen.getByText(/only change the username of members ranked below you/),
+      screen.getByText(/only change the sign-in name of members ranked below you/),
     ).toBeInTheDocument()
   })
 
-  it('checks the new username before calling the API', async () => {
+  it('checks the new sign-in name before calling the API', async () => {
     target = member('5')
     renderPage('/admin/members/5')
     await screen.findByTestId('member-sign-in-name')
-    await userEvent.type(screen.getByLabelText('New username'), 'no!')
-    await userEvent.click(screen.getByRole('button', { name: 'Change username' }))
+    await userEvent.type(screen.getByLabelText('New sign-in name'), 'no!')
+    await userEvent.click(screen.getByRole('button', { name: 'Change sign-in name' }))
     expect(await screen.findByText(/Use only letters/)).toBeInTheDocument()
   })
 

@@ -6,7 +6,7 @@ namespace RngHelpdesk.Operations.Security;
 /// <summary>The format check and store call shared by the member and staff sign-in name handlers.</summary>
 internal static class SignInNameChanger
 {
-    public const string TakenMessage = "That username is already taken.";
+    public const string TakenMessage = "That sign-in name is already taken.";
 
     public static async Task<CommandResult> ChangeAsync(
         ICredentialStore credentialStore,

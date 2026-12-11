@@ -11,7 +11,7 @@ import { Button, Card, CardHeader, FormField, Input, Skeleton, useToast } from '
 import { formatDateTime } from '@/lib/format'
 
 /**
- * A member's username (sign-in name) and its history, for staff. Staff can change it for members
+ * A member's sign-in name and its history, for staff. Staff can change it for members
  * ranked below them; the member's password is left alone.
  */
 export function SignInNameCard({
@@ -36,7 +36,7 @@ export function SignInNameCard({
     const next = name.trim()
     change.mutate(next, {
       onSuccess: () => {
-        toast.success(`Username changed to ${next}.`)
+        toast.success(`Sign-in name changed to ${next}.`)
         setName('')
       },
       onError: (e) => setError(errorMessage(e)),
@@ -46,13 +46,15 @@ export function SignInNameCard({
   return (
     <Card>
       <CardHeader
-        title="Username"
+        title="Sign-in name"
         description="What this member types to sign in. Never shown publicly."
       />
       {q.isPending ? (
         <Skeleton className="h-10" />
       ) : q.isError ? (
-        <p className="text-muted text-sm">{errorMessage(q.error, "Couldn't load the username.")}</p>
+        <p className="text-muted text-sm">
+          {errorMessage(q.error, "Couldn't load the sign-in name.")}
+        </p>
       ) : (
         <>
           <p className="font-medium" data-testid="member-sign-in-name">
@@ -60,21 +62,21 @@ export function SignInNameCard({
           </p>
           {canChange ? (
             <form noValidate onSubmit={onSubmit} className="mt-4 flex flex-col gap-3">
-              <FormField label="New username" error={error} hint={SIGN_IN_NAME_HINT}>
+              <FormField label="New sign-in name" error={error} hint={SIGN_IN_NAME_HINT}>
                 {(c) => <Input {...c} value={name} onChange={(e) => setName(e.target.value)} />}
               </FormField>
               <div>
                 <Button type="submit" variant="secondary" loading={change.isPending}>
-                  Change username
+                  Change sign-in name
                 </Button>
               </div>
               <p className="text-muted text-xs">
-                Their password stays the same. Let them know the new username.
+                Their password stays the same. Let them know the new sign-in name.
               </p>
             </form>
           ) : (
             <p className="text-muted mt-3 text-sm">
-              You can only change the username of members ranked below you.
+              You can only change the sign-in name of members ranked below you.
             </p>
           )}
           {q.data.history.length > 0 && (

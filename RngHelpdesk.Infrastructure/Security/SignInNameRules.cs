@@ -26,13 +26,13 @@ public static partial class SignInNameRules
         var trimmed = signInName?.Trim() ?? string.Empty;
 
         if (trimmed.Length == 0)
-            return "Username is required.";
+            return "Sign-in name is required.";
 
         if (trimmed.Length is < MinLength or > MaxLength)
-            return $"Username must be {MinLength}-{MaxLength} characters.";
+            return $"Sign-in name must be {MinLength}-{MaxLength} characters.";
 
         if (!AllowedCharacters().IsMatch(trimmed))
-            return "Username can only use letters, numbers, spaces, underscores, hyphens and full stops.";
+            return "Sign-in name can only use letters, numbers, spaces, underscores, hyphens and full stops.";
 
         return null;
     }

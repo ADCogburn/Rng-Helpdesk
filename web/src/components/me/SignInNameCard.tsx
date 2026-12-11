@@ -5,7 +5,7 @@ import { useChangeSignInName, useSignInName } from '@/api/hooks/auth'
 import { SIGN_IN_NAME_HINT, validateSignInName } from '@/auth/signInNameRules'
 import { Button, Card, CardHeader, FormField, Input, Skeleton, useToast } from '@/components/ui'
 
-/** The member's own username (sign-in name). Private: only they and staff can see it. */
+/** The member's own sign-in name. Private: only they and staff can see it. */
 export function SignInNameCard() {
   const toast = useToast()
   const current = useSignInName()
@@ -36,23 +36,23 @@ export function SignInNameCard() {
     try {
       await change.mutateAsync({ currentPassword: password, newSignInName: name.trim() })
     } catch (error) {
-      setServerError(errorMessage(error, 'Could not change your username.'))
+      setServerError(errorMessage(error, 'Could not change your sign-in name.'))
       return
     }
-    toast.success(`Your username is now ${name.trim()}.`)
+    toast.success(`Your sign-in name is now ${name.trim()}.`)
     close()
   }
 
   return (
     <Card>
       <CardHeader
-        title="Username"
+        title="Sign-in name"
         description="What you type to sign in. Only you and clan staff can see it."
       />
       {current.isPending ? (
         <Skeleton className="h-10" />
       ) : current.isError ? (
-        <p className="text-muted text-sm">Couldn&apos;t load your username.</p>
+        <p className="text-muted text-sm">Couldn&apos;t load your sign-in name.</p>
       ) : (
         <div className="border-line bg-bg/40 flex items-center gap-3 rounded-lg border px-3 py-2.5">
           <AtSign aria-hidden className="text-primary size-4 shrink-0" />
@@ -71,7 +71,7 @@ export function SignInNameCard() {
               {serverError}
             </div>
           )}
-          <FormField label="New username" required error={errors.name} hint={SIGN_IN_NAME_HINT}>
+          <FormField label="New sign-in name" required error={errors.name} hint={SIGN_IN_NAME_HINT}>
             {(control) => (
               <Input
                 {...control}
@@ -95,7 +95,7 @@ export function SignInNameCard() {
           </FormField>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" loading={change.isPending}>
-              Save username
+              Save sign-in name
             </Button>
             <Button variant="ghost" onClick={close}>
               Cancel
@@ -109,7 +109,7 @@ export function SignInNameCard() {
           disabled={!current.isSuccess}
           onClick={() => setEditing(true)}
         >
-          Change username
+          Change sign-in name
         </Button>
       )}
     </Card>

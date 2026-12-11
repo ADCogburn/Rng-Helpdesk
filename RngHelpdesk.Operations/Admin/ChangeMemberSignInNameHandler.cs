@@ -17,7 +17,7 @@ public sealed class ChangeMemberSignInNameHandler(
     ICredentialStore credentialStore,
     IUserSummaryReadStore userSummaryReadStore) : ICommandHandler<ChangeMemberSignInNameCommand>
 {
-    public const string RankMessage = "You can only change the username of members ranked below you.";
+    public const string RankMessage = "You can only change the sign-in name of members ranked below you.";
 
     public async Task<CommandResult> Handle(ChangeMemberSignInNameCommand command, CancellationToken cancellationToken = default)
     {
