@@ -37,7 +37,9 @@ Npgsql doesn't accept URLs; convert it to keyword form:
 Host=ep-xxx.region.aws.neon.tech;Database=neondb;Username=user;Password=pass;SSL Mode=Require
 ```
 
-Use the **direct** (non-pooled) host, without `-pooler` in it, for migrations.
+Use the **direct** (non-pooled) host. If Neon gives you a pooled one (`ep-xxx-pooler.region…`),
+delete `-pooler` from the host name: that's the direct endpoint of the same database.
+Migrations take an advisory lock that the pooler's transaction mode can't hold.
 
 ### 3. Apply migrations
 Nothing migrates at runtime. From the repo root, with the connection string from step 2:
