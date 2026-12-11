@@ -1,0 +1,131 @@
+# Deploying to Cloudflare
+
+Production runs as one Cloudflare Worker (`deploy/cloudflare/`) plus a Postgres database hosted
+outside Cloudflare (Neon is assumed below; any Postgres works).
+
+```
+browser ──► Worker "rnghelpdesk"
+              ├─ /api/*  ──► strips /api ──► Durable Object "api" ──► RngHelpdesk.Api container (:8080)
+              └─ else    ──► web/dist static assets (index.html fallback for client routes)
+RngHelpdesk.Api container ──► Postgres (Neon) over the internet
+```
+
+- The Worker serves the web build and forwards `/api/*` with the prefix stripped, the same rewrite
+  as the Vite dev proxy. One domain, so no CORS configuration.
+- The API image is built from the root `Dockerfile`. Exactly **one** container runs: every
+  request goes to the Durable Object named `api`. Don't change that: the API's projections are
+  in memory, so a second instance would serve stale data.
+- The container starts on the first `/api` request and sleeps after `CONTAINER_IDLE_MINUTES`
+  (`wrangler.jsonc`, default 30) without traffic. A cold start is .NET boot plus full event
+  replay; the Worker waits on `GET /health` before forwarding.
+- TLS ends at Cloudflare. The Worker sends `X-Forwarded-Proto: https`, and the image sets
+  `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, so `UseHttpsRedirection` doesn't redirect.
+- Deploys run in GitHub Actions (`.github/workflows/deploy-cloudflare.yml`): a push to `master`
+  deploys; pull requests that touch the API, web app or deploy files get a dry run.
+
+## One-time setup
+
+### 1. Accounts
+- Cloudflare account on the **Workers Paid** plan (Containers have no free tier).
+- Neon project with a database. Pick a US or EU region near your members.
+
+### 2. Database connection string
+Neon shows a URL like `postgresql://user:pass@ep-xxx.region.aws.neon.tech/neondb?sslmode=require`.
+Npgsql doesn't accept URLs; convert it to keyword form:
+
+```
+Host=ep-xxx.region.aws.neon.tech;Database=neondb;Username=user;Password=pass;SSL Mode=Require
+```
+
+Use the **direct** (non-pooled) host, without `-pooler` in it, for migrations.
+
+### 3. Apply migrations
+Nothing migrates at runtime. From the repo root, with the connection string from step 2:
+
+```powershell
+dotnet ef database update --project RngHelpdesk.Infrastructure --startup-project RngHelpdesk.Api `
+  --connection "<connection string>"
+```
+
+This also seeds the rank thresholds. Repeat it whenever a PR adds a migration, **before** that
+PR's code reaches `master`.
+
+### 4. GitHub secrets for the deploy workflow
+In the repo's **Settings → Secrets and variables → Actions**, add:
+
+- `CLOUDFLARE_ACCOUNT_ID`: from the Cloudflare dashboard (Workers & Pages overview, right side).
+- `CLOUDFLARE_API_TOKEN`: create one under **My Profile → API Tokens** from the
+  "Edit Cloudflare Workers" template. If the deploy fails with a permissions error about
+  containers or the image registry, add **Containers: Edit** to the token.
+
+### 5. First deploy
+Merge to `master`, or run the workflow by hand (**Actions → Deploy to Cloudflare → Run
+workflow**). The first container rollout can take a few minutes to start answering.
+
+### 6. Worker secrets
+From `deploy/cloudflare/` (`npm ci` once), log in and set the secrets. Wrangler prompts for each
+value, so it never lands in shell history:
+
+```powershell
+npx wrangler login
+npx wrangler secret put JWT_KEY
+npx wrangler secret put DB_CONNECTION_STRING
+```
+
+Generate the JWT key (at least 32 bytes) with:
+
+```powershell
+[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+```
+
+To create the first Owner, also set all three bootstrap secrets (see `OwnerBootstrapper`):
+
+```powershell
+npx wrangler secret put BOOTSTRAP_OWNER_DISCORD_ID   # your Discord user ID (snowflake)
+npx wrangler secret put BOOTSTRAP_OWNER_USERNAME
+npx wrangler secret put BOOTSTRAP_OWNER_PASSWORD     # temporary; you must change it at first login
+```
+
+Load the site and log in once so the container starts and creates the Owner, then delete the
+bootstrap secrets: `npx wrangler secret delete BOOTSTRAP_OWNER_PASSWORD` (and the other two).
+The bootstrap never overwrites an existing user, so leaving them is safe but pointless.
+
+### 7. Custom domain (optional)
+Dashboard → **Workers & Pages → rnghelpdesk → Settings → Domains & Routes → Add → Custom domain**.
+Without one, the site is at `https://rnghelpdesk.<your-subdomain>.workers.dev`.
+
+## Day to day
+
+- **Deploy:** merge `development` into `master`. Apply any new migrations first (step 3).
+- **Secrets and settings only reach the container when it starts.** After changing a secret or a
+  rank threshold, the running container keeps its old values until it sleeps (no traffic for
+  `CONTAINER_IDLE_MINUTES`) or the next deploy.
+- **Logs:** dashboard → **Workers & Pages → rnghelpdesk → Observability** for the Worker, and the
+  **Containers** page for the API's output.
+- **Roll back the Worker:** `npx wrangler rollback` in `deploy/cloudflare/`. Database changes are
+  not rolled back.
+
+## Deploying from your own machine
+
+Possible, but Wrangler builds the image with the Docker CLI and buildx (it passes `--load` and
+`--provenance=false`). **Podman doesn't accept those flags**, so use Docker Desktop:
+
+```powershell
+cd deploy/cloudflare
+npm ci
+npm run deploy      # builds web/, then wrangler deploy
+```
+
+`npm run check` does the same as a dry run, and `npm run typecheck` checks the Worker only.
+
+## Testing the image locally
+
+```powershell
+podman build -t rnghelpdesk-api:local .
+podman run --rm -p 58080:8080 -e "Jwt__Key=<32+ chars>" `
+  -e "ConnectionStrings__RngHelpdeskDB=Host=host.containers.internal;Database=rnghelpdesk_dev;Username=rnghelpdesk_app;Password=rnghelpdesk_dev_password" `
+  rnghelpdesk-api:local
+```
+
+Then `GET http://localhost:58080/health` should return `Healthy`. Send `X-Forwarded-Proto: https`
+on other requests, as the Worker does.

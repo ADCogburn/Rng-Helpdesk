@@ -1,0 +1,16 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/appsettings.Development.json
+**/*.user
+.git/
+.vs/
+.vscode/
+web/
+deploy/
+docs/
+scripts/
+bruno/
+*.Tests/
+RngHelpdesk.DiscordBot/
+RngHelpdesk.Handlers/
