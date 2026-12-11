@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Npgsql;
+using RngHelpdesk.Api.Errors;
 using RngHelpdesk.Api.Security;
 using RngHelpdesk.Api.Serialization;
 using RngHelpdesk.Api.Startup;
@@ -257,7 +258,14 @@ builder.Services.AddScoped<ProjectionRunner>(sp =>
         sp.GetRequiredService<IEventStore>(),
         sp.GetRequiredService<EventTypeRegistry>(),
         sp.GetRequiredService<IProjectionCheckpointStore>(),
-        GetProjectionInstances(sp)));
+        GetProjectionInstances(sp),
+        sp.GetRequiredService<ILogger<ProjectionRunner>>()));
+
+// -- Error handling --
+// Unhandled exceptions are logged by the exception handler middleware and answered as a 500
+// problem response; a lost concurrent write is answered 409 instead.
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ConcurrencyConflictExceptionHandler>();
 
 // Register the mapped Domain Events -> String names for permanent linkage, even if the classes change over time.
 var registry = EventStoreRegistration.CreateRegistry();
@@ -387,6 +395,8 @@ if (app.Environment.IsDevelopment())
         username: "admin",
         password: "password");
 }
+
+app.UseExceptionHandler();
 
 app.UseHttpsRedirection();
 

@@ -1,6 +1,7 @@
 using RngHelpdesk.Contracts.Common;
 using RngHelpdesk.Contracts.Security;
 using RngHelpdesk.Contracts.Users.Commands;
+using RngHelpdesk.Infrastructure.Persistence.EventStore;
 using RngHelpdesk.Operations.Admin;
 
 namespace RngHelpdesk.Operations.Tests.Admin;
@@ -50,17 +51,15 @@ public class ChangeUserRoleHandlerTests
     }
 
     [Fact]
-    public async Task Handle_UserRoleServiceThrows_ReturnsFailureInsteadOfPropagating()
+    public async Task Handle_ConcurrencyConflict_PropagatesForTheApiToAnswer409()
     {
         var user = await _fixture.CreateAndDispatchUserAsync(TestUsers.DefaultActingUserId, TestUsers.ValidDiscordAccount());
         var handler = new ChangeUserRoleHandler(
-            new ThrowingUserRoleService(new InvalidOperationException("Concurrency conflict: Expected version 0, but current version is 1.")),
+            new ThrowingUserRoleService(new ConcurrencyConflictException("User", user.Id, expectedVersion: 0)),
             _fixture.UserSummaryProjection,
             _fixture.EventDispatcher);
 
-        var result = await handler.Handle(new ChangeUserRoleCommand(TestUsers.DefaultActingUserId, user.Id, AppRole.Administrator));
-
-        Assert.Equal(ResultStatus.Failure, result.Status);
-        Assert.Equal("Concurrency conflict: Expected version 0, but current version is 1.", result.Error);
+        await Assert.ThrowsAsync<ConcurrencyConflictException>(
+            () => handler.Handle(new ChangeUserRoleCommand(TestUsers.DefaultActingUserId, user.Id, AppRole.Administrator)));
     }
 }

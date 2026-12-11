@@ -83,8 +83,12 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   change the aggregate's own invariants.
 - Command handlers: `repository.GetByIdAsync` → behavior method → `repository.SaveAsync(user)`
   (returns new events) → `eventDispatcher.Dispatch(events)` (synchronous), wrapped in
-  `CommandHandler.ExecuteAsync(...)`, which turns exceptions into `CommandResult`
-  (`Success`/`Failure`/`NotFound`). `LinkRunescapeAccountHandler` is the only one that runs
+  `CommandHandler.ExecuteAsync(...)`, which turns expected rejections into `CommandResult`
+  (`DomainException`/`ArgumentException` → `Failure`, `AggregateNotFoundException` → `NotFound`).
+  Any other exception propagates to `UseExceptionHandler` in `Program.cs`, which logs it and
+  answers a 500 problem response; `ConcurrencyConflictException` is answered 409 instead
+  (`Api/Errors/ConcurrencyConflictExceptionHandler`). Don't widen the catch to hide faults as
+  400s. `LinkRunescapeAccountHandler` is the only one that runs
   FluentValidation inline.
 - Query handlers read a projection's read-store interface and map to a Contracts view, returning
   `QueryResult<T>`.
@@ -105,8 +109,9 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   not a stopgap. At startup `ProjectionRunner` replays the event store into each projection from its
   last checkpoint (or from 0 if the projection is empty) before requests are served; live requests
   reach the same instances through `SynchronousEventDispatcher`.
-- A projection handler that throws during replay is caught and skipped, but the checkpoint still
-  advances, so a poison event is permanently missed by that one projection (no retry/dead-letter).
+- A projection handler that throws during replay is caught, logged at `Error` (projection, event
+  type, global position) and skipped, but the checkpoint still advances, so a poison event is
+  permanently missed by that one projection (no retry/dead-letter).
 - `RankResolver` is a singleton built from a threshold snapshot taken once at startup (before
   `builder.Build()`). Threshold edits via `RankThresholdsController` don't affect rank resolution
   until restart. `UpdateRankThresholdHandler` keeps each threshold strictly between its neighbours'.

@@ -69,8 +69,7 @@ public sealed class InMemoryEventStore : IEventStore
 
             if (currentVersion != expectedVersion)
             {
-                throw new InvalidOperationException(
-                    $"Concurrency conflict: Expected version {expectedVersion}, but current version is {currentVersion}.");
+                throw new ConcurrencyConflictException(streamType, streamId, expectedVersion);
             }
 
             foreach (var e in events)

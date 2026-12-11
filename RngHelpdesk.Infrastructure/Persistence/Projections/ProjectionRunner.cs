@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using RngHelpdesk.Domain.Common;
 using RngHelpdesk.Infrastructure.Common; // where IProjectionHandler<T> lives
 using RngHelpdesk.Infrastructure.Persistence.EventStore;
@@ -12,6 +14,7 @@ public sealed class ProjectionRunner
     private readonly EventTypeRegistry _registry;
     private readonly IProjectionCheckpointStore _checkpoints;
     private readonly IEnumerable<object> _projectionInstances;
+    private readonly ILogger<ProjectionRunner> _logger;
 
     private readonly ConcurrentDictionary<Type, List<(object instance, MethodInfo method, string projectionName)>> _dispatchMap = new();
 
@@ -19,12 +22,14 @@ public sealed class ProjectionRunner
         IEventStore eventStore,
         EventTypeRegistry registry,
         IProjectionCheckpointStore checkpoints,
-        IEnumerable<object> projectionInstances)
+        IEnumerable<object> projectionInstances,
+        ILogger<ProjectionRunner>? logger = null)
     {
         _eventStore = eventStore;
         _registry = registry;
         _checkpoints = checkpoints;
         _projectionInstances = projectionInstances;
+        _logger = logger ?? NullLogger<ProjectionRunner>.Instance;
 
         BuildDispatchMap();
     }
@@ -66,8 +71,18 @@ public sealed class ProjectionRunner
                         // Calls projection.Project((TEvent)deserializedEvent)
                         method.Invoke(instance, new object[] { deserializedEvent });
                     }
-                    catch (Exception)
+                    catch (Exception ex)
                     {
+                        // Unwrap the reflection wrapper so the log shows the handler's own exception.
+                        var cause = ex is TargetInvocationException { InnerException: { } inner } ? inner : ex;
+
+                        // The checkpoint still advances past this event, so the projection misses
+                        // it for good; this log line is the only record that it happened.
+                        _logger.LogError(
+                            cause,
+                            "Projection {Projection} failed on event {EventType} at global position {GlobalPosition}; the event is skipped for this projection.",
+                            projectionName, stored.EventType, stored.GlobalPosition);
+
                         // Isolate one broken projection handler from the rest of replay -- an
                         // unhandled throw here would otherwise propagate out of RunAsync and abort
                         // the outer foreach, so every projection queued after this one in
