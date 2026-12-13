@@ -51,8 +51,10 @@ fight a signature mismatch.
 - Every live Operations handler and its test wiring changes again — a second signature-shape change
   (after ADR 0001) driven by what it now calls into. Mechanical but wide: ~15 handlers, 5 read-store
   interfaces + implementations, `IUserRepository`, `ICredentialStore`, `IRankThresholdProvider`.
-- `DeactivateUserHandler`/`ReactivateUserHandler` remain excluded, consistent with ADR 0001's
-  existing carve-out for those two.
-- `PostgresUserRepository`/`PostgresRankThresholdProvider` are left implementing the *old* sync
-  interfaces and won't compile if ever uncommented/registered — whoever picks up the Postgres wiring
-  issue needs to update them to the new async shape first.
+- `DeactivateUserHandler`/`ReactivateUserHandler` were excluded here, consistent with ADR 0001's
+  carve-out. They were implemented in #76 directly against the async repository
+  (`GetByIdAsync`/`SaveAsync`) and `CommandHandler.ExecuteAsync`, resolving the carve-out.
+- `PostgresUserRepository`/`PostgresRankThresholdProvider` were left implementing the *old* sync
+  interfaces. [ADR 0003](0003-postgres-persistence-layer.md) rewrote them against the async
+  interfaces rather than repairing them, and they are now registered in `Program.cs`, so this
+  deferred consequence is fully resolved.
