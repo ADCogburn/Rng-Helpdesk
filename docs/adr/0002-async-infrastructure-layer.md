@@ -4,53 +4,22 @@ status: accepted
 
 # Async infrastructure layer
 
-The `Infrastructure` layer (`IUserRepository`, the read-store interfaces, `ICredentialStore`,
-`IRankThresholdProvider`) was synchronous, even though `IEventStore` and the
-`ICommandHandler`/`IQueryHandler` interfaces ([ADR 0001](0001-command-query-handler-interfaces.md))
-were already async, so handler bodies wrapped sync work in `Task.FromResult(...)`. Durable
-Postgres-backed infrastructure (issue #8) would have had to force async calls through those sync
-signatures with `.GetAwaiter().GetResult()`.
-
-**Now:** the whole layer is async. Every repository, read-store, credential-store and
-rank-threshold method is `Async`-suffixed and takes a `CancellationToken`, and handlers `await`
-them inside `CommandHandler.ExecuteAsync`. Only event dispatch and projection handlers stay sync
-(see Decisions). The Postgres implementations are built on these async interfaces
-([ADR 0003](0003-postgres-persistence-layer.md)).
+The `Infrastructure` layer is async end to end: repositories, read-store interfaces,
+`ICredentialStore`, `IRankThresholdProvider`, `IEventStore`, and the command/query handlers
+([ADR 0001](0001-command-query-handler-interfaces.md)). Everything talks to Postgres, so a sync
+signature would force blocking calls (`.GetAwaiter().GetResult()`) onto async database APIs.
 
 ## Decisions
 
-- New async methods take the `Async` suffix (`GetByIdAsync`, `SaveAsync`, `CreateTemporaryCredentialsAsync`,
-  `GetThresholdsAsync`, etc.), matching `IEventStore`/`IUserRoleService.ChangeRoleAsync` rather than
-  the bare-name convention `ICommandHandler`/`IQueryHandler.Handle` uses.
-- Every new async signature takes `CancellationToken ct = default`, and handler bodies pass through
-  the token `Handle(...)` already receives — matching `IEventStore`'s existing pattern, so cancellation
-  doesn't force a second breaking signature change once it matters against a real database.
-- `out`-param methods (`TryGetById`, `TryGetUserIdsByHistoricalRunescapeUsername`, etc.) become
-  nullable-returning async methods (e.g. `Task<UserSummaryReadModel?> GetByIdAsync(...)`), since `out`
-  parameters aren't legal on `async` methods.
-- `IEventDispatcher.Dispatch` and `IProjectionHandler.Project` stay synchronous — they only ever
-  mutate in-memory projection dictionaries, even once the event store and checkpoint store are
-  Postgres-backed.
-- `CommandHandler.Execute`/`Execute<T>` (sync) are deleted once every handler body is converted to
-  `ExecuteAsync`/`ExecuteAsync<T>`, so a future handler can't reach for the sync path and reintroduce
-  a blocking call.
-
-## Considered options
-
-- **Tuple return** `Task<(bool Found, T? Value)>` instead of a nullable return — rejected. A nullable
-  return reads like EF Core's `FindAsync`/`FirstOrDefaultAsync`, and no caller needs to tell "found a
-  null-valued record" from "not found."
-
-## Consequences
-
-- Every live Operations handler and its test wiring changes again — a second signature-shape change
-  (after ADR 0001) driven by what it now calls into. Mechanical but wide: ~15 handlers, 5 read-store
-  interfaces + implementations, `IUserRepository`, `ICredentialStore`, `IRankThresholdProvider`.
-- `DeactivateUserHandler`/`ReactivateUserHandler` were skipped by this conversion, as they were by
-  ADR 0001: at the time they were empty, commented-out shells with nothing to convert. Issue #76
-  later wrote them from scratch against the async repository (`GetByIdAsync`/`SaveAsync`) and
-  `CommandHandler.ExecuteAsync`, so they follow this ADR with no separate migration.
-- `PostgresUserRepository`/`PostgresRankThresholdProvider` were left implementing the *old* sync
-  interfaces. [ADR 0003](0003-postgres-persistence-layer.md) rewrote them against the async
-  interfaces rather than repairing them, and they are now registered in `Program.cs`, so this
-  deferred consequence is fully resolved.
+- Async methods take the `Async` suffix and a trailing `CancellationToken ct = default`; handlers
+  pass through the token their `Handle(...)` receives.
+- "Not found" is a nullable return (`Task<UserSummaryReadModel?> GetByIdAsync(...)`), not an `out`
+  parameter (illegal on `async` methods) and not a `(bool Found, T? Value)` tuple. No caller needs to
+  tell "found a null-valued record" from "not found".
+- **`IEventDispatcher.Dispatch` and `IProjectionHandler.Project` stay synchronous.** Projections are
+  in-memory dictionaries rebuilt on startup, so these methods only mutate memory and never await
+  I/O. Keep them sync: making them async would add no concurrency benefit and would complicate the
+  ordered, single-instance projection replay. Anything that does I/O belongs in the repository or
+  event store, not in a projection handler.
+- Handlers use `CommandHandler.ExecuteAsync`; there is no sync `Execute`, so a new handler can't
+  reintroduce a blocking call.
