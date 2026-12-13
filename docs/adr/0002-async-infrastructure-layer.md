@@ -4,15 +4,18 @@ status: accepted
 
 # Async infrastructure layer
 
-MVP's `Infrastructure` layer (`IUserRepository`, the read-store interfaces, `ICredentialStore`,
-`IRankThresholdProvider`) is synchronous, even though `IEventStore` and the
+The `Infrastructure` layer (`IUserRepository`, the read-store interfaces, `ICredentialStore`,
+`IRankThresholdProvider`) was synchronous, even though `IEventStore` and the
 `ICommandHandler`/`IQueryHandler` interfaces ([ADR 0001](0001-command-query-handler-interfaces.md))
-are already async — handler bodies just wrap sync work in `Task.FromResult(...)`. The dormant
-`PostgresUserRepository`/`PostgresRankThresholdProvider` already demonstrate the anti-pattern this
-decision exists to prevent: forcing async EF/event-store calls through today's sync interfaces via
-`.GetAwaiter().GetResult()`. We're porting the rest of `Infrastructure` to be genuinely async ahead
-of implementing durable Postgres-backed infrastructure (issue #8), so that work doesn't also have to
-fight a signature mismatch.
+were already async, so handler bodies wrapped sync work in `Task.FromResult(...)`. Durable
+Postgres-backed infrastructure (issue #8) would have had to force async calls through those sync
+signatures with `.GetAwaiter().GetResult()`.
+
+**Now:** the whole layer is async. Every repository, read-store, credential-store and
+rank-threshold method is `Async`-suffixed and takes a `CancellationToken`, and handlers `await`
+them inside `CommandHandler.ExecuteAsync`. Only event dispatch and projection handlers stay sync
+(see Decisions). The Postgres implementations are built on these async interfaces
+([ADR 0003](0003-postgres-persistence-layer.md)).
 
 ## Decisions
 
@@ -51,9 +54,10 @@ fight a signature mismatch.
 - Every live Operations handler and its test wiring changes again — a second signature-shape change
   (after ADR 0001) driven by what it now calls into. Mechanical but wide: ~15 handlers, 5 read-store
   interfaces + implementations, `IUserRepository`, `ICredentialStore`, `IRankThresholdProvider`.
-- `DeactivateUserHandler`/`ReactivateUserHandler` were excluded here, consistent with ADR 0001's
-  carve-out. They were implemented in #76 directly against the async repository
-  (`GetByIdAsync`/`SaveAsync`) and `CommandHandler.ExecuteAsync`, resolving the carve-out.
+- `DeactivateUserHandler`/`ReactivateUserHandler` were skipped by this conversion, as they were by
+  ADR 0001: at the time they were empty, commented-out shells with nothing to convert. Issue #76
+  later wrote them from scratch against the async repository (`GetByIdAsync`/`SaveAsync`) and
+  `CommandHandler.ExecuteAsync`, so they follow this ADR with no separate migration.
 - `PostgresUserRepository`/`PostgresRankThresholdProvider` were left implementing the *old* sync
   interfaces. [ADR 0003](0003-postgres-persistence-layer.md) rewrote them against the async
   interfaces rather than repairing them, and they are now registered in `Program.cs`, so this
