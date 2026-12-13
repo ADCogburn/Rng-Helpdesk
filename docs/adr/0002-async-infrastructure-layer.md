@@ -37,17 +37,9 @@ them inside `CommandHandler.ExecuteAsync`. Only event dispatch and projection ha
 
 ## Considered options
 
-- **Tuple return** `Task<(bool Found, T? Value)>` instead of a nullable return — rejected. It stays
-  closer to today's `out bool` call sites, but a nullable return is more idiomatic against how EF
-  Core's `FindAsync`/`FirstOrDefaultAsync` already read, and no caller needs to distinguish "found a
+- **Tuple return** `Task<(bool Found, T? Value)>` instead of a nullable return — rejected. A nullable
+  return reads like EF Core's `FindAsync`/`FirstOrDefaultAsync`, and no caller needs to tell "found a
   null-valued record" from "not found."
-- **Splitting into multiple stories** (repository, then read-stores, then credential/rank-provider) —
-  rejected. The change applies one consistent pattern uniformly across the layer; splitting it would
-  leave the codebase partially-sync/partially-async between PRs and force handlers that touch
-  multiple stores to be revisited more than once.
-- **Updating the dormant `PostgresUserRepository`/`PostgresRankThresholdProvider` in the same change**
-  — rejected, deferred to the separate future "wire up Postgres" work. They aren't registered in DI
-  today, so fixing their signatures now adds no compile-time benefit and widens this change's diff.
 
 ## Consequences
 
