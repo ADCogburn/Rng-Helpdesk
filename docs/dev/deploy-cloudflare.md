@@ -62,12 +62,10 @@ In the repo's **Settings → Secrets and variables → Actions**, add:
     **Containers → Write**; add it if missing, since the deploy uploads the API image.
   - **Zone policy** (pencil): All zones, or your domain's zone.
 
-### 5. First deploy
-Merge to `master`, or run the workflow by hand (**Actions → Deploy to Cloudflare → Run
-workflow**). The first container rollout can take a few minutes to start answering.
-
-### 6. Worker secrets
-From `deploy/cloudflare/` (`npm ci` once), log in and set the secrets. Wrangler prompts for each
+### 5. Worker secrets
+Set these before the first deploy: `wrangler deploy` refuses to run while a required secret is
+missing (`secrets.required` in `wrangler.jsonc`), and setting a secret on a Worker that does not
+exist yet creates a draft Worker to hold it. From `deploy/cloudflare/` (`npm ci` once), log in and set the secrets. Wrangler prompts for each
 value, so it never lands in shell history:
 
 ```powershell
@@ -90,13 +88,18 @@ npx wrangler secret put BOOTSTRAP_OWNER_USERNAME
 npx wrangler secret put BOOTSTRAP_OWNER_PASSWORD     # temporary; you must change it at first login
 ```
 
-Load the site and log in once so the container starts and creates the Owner, then delete the
+After the first deploy (step 6), load the site and log in once so the container starts and creates the Owner, then delete the
 bootstrap secrets: `npx wrangler secret delete BOOTSTRAP_OWNER_PASSWORD` (and the other two).
 The bootstrap never overwrites an existing user, so leaving them is safe but pointless.
 
+### 6. First deploy
+Merge to `master`, or run the workflow by hand (**Actions → Deploy to Cloudflare → Run
+workflow**). The first container rollout can take a few minutes to start answering.
+
 ### 7. Custom domain (optional)
 Dashboard → **Workers & Pages → rnghelpdesk → Settings → Domains & Routes → Add → Custom domain**.
-Without one, the site is at `https://rnghelpdesk.<your-subdomain>.workers.dev`.
+`workers_dev` and `preview_urls` are off in `wrangler.jsonc`, so the custom domain is the only
+address; the site is unreachable until one is attached.
 
 ## Day to day
 
