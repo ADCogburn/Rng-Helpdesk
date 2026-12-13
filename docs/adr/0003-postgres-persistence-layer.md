@@ -101,3 +101,20 @@ to carry it as dead code behind comments.
 - CLAUDE.md's "Runtime reality: everything is in-memory today" section and its "read it before
   rewriting it" instruction both go stale the moment this lands — tracked as a follow-up issue,
   not fixed here.
+
+## Where this diverged (reviewed Dec 2026)
+
+The decisions above are kept as written; these are the places the code went another way.
+
+- **Migrations are never applied at runtime.** Nothing calls `Database.Migrate()`, in Development
+  or elsewhere; the "runs automatically in `Development`" decision was not implemented. Migrations
+  are applied by hand with `dotnet ef database update`, locally and in production. See
+  `docs/dev/local-setup.md` and `docs/dev/deploy-cloudflare.md`.
+- **Rank thresholds live in Postgres.** `InMemoryRankThresholdProvider` seeded the initial values but
+  is not the permanent source of truth: thresholds are read from `points.rank_thresholds` and are
+  editable through `RankThresholdsController`. `RankResolver` only picks up edits on restart.
+- **CLAUDE.md follow-ups are done.** The "everything is in-memory" framing was rewritten (now
+  `AGENTS.md`, "Runtime reality") and the repair-vs-rewrite guidance was reviewed in #67.
+- **Secrets are in `dotnet user-secrets`** and the exposed Postgres password was handled in #43
+  (closed). The Discord bot token is still tracked separately in #52.
+- **Development runs against Postgres**, started from the root `docker-compose.yml`.
