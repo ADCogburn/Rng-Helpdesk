@@ -6,6 +6,10 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "upload_source_maps": true,
+  // Only the custom domain serves the site: no <name>.<subdomain>.workers.dev address and no
+  // per-version preview URLs.
+  "workers_dev": false,
+  "preview_urls": false,
   "observability": { "enabled": true },
 
   // Built by `npm run build:web` (web/dist). Everything but /api/* is served from here directly,
