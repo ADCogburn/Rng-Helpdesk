@@ -66,8 +66,6 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
 - `RngHelpdesk.DiscordBot` references nothing and nothing references it. The Api has a
   `DiscordBot:BaseUrl` key and commented-out resolver wiring, but the integration is not connected.
 - `web/` is a standalone npm project, not in `RngHelpdesk.slnx`; `dotnet build`/`test` never touch it.
-- `RngHelpdesk.Handlers/` and `RngHelpdesk.DiscordBot.Tests/` are dead folders (stale `bin`/`obj`
-  only, no `.csproj`). Ignore them.
 
 ## Event sourcing / CQRS
 
@@ -81,10 +79,12 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   `UserAppRoleChangedEvent` (an `IApplicationEvent`) straight to the event store.
   `IApplicationEvent` is for administrative/cross-cutting events; `IDomainEvent` is for events that
   change the aggregate's own invariants.
+- Handlers implement `ICommandHandler` or `IQueryHandler` (ADR 0001), are async and take a
+  `CancellationToken`; copy an existing one.
 - Command handlers: `repository.GetByIdAsync` → behavior method → `repository.SaveAsync(user)`
   (returns new events) → `eventDispatcher.Dispatch(events)` (synchronous), wrapped in
   `CommandHandler.ExecuteAsync(...)`, which turns exceptions into `CommandResult`
-  (`Success`/`Failure`/`NotFound`). `LinkRunescapeAccountHandler` is the only one that runs
+  (`Success`/`Failure`/`NotFound`) and logs every exception except not-found. `LinkRunescapeAccountHandler` is the only one that runs
   FluentValidation inline.
 - Query handlers read a projection's read-store interface and map to a Contracts view, returning
   `QueryResult<T>`.
@@ -105,7 +105,7 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   not a stopgap. At startup `ProjectionRunner` replays the event store into each projection from its
   last checkpoint (or from 0 if the projection is empty) before requests are served; live requests
   reach the same instances through `SynchronousEventDispatcher`.
-- A projection handler that throws during replay is caught and skipped, but the checkpoint still
+- A projection handler that throws during replay is caught, logged and skipped, but the checkpoint still
   advances, so a poison event is permanently missed by that one projection (no retry/dead-letter).
 - `RankResolver` is a singleton built from a threshold snapshot taken once at startup (before
   `builder.Build()`). Threshold edits via `RankThresholdsController` don't affect rank resolution
