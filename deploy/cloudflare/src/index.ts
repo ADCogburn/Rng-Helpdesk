@@ -68,6 +68,8 @@ export class ApiContainer extends DurableObject<Env> {
     const env: Record<string, string> = {
       Jwt__Key: this.env.JWT_KEY,
       ConnectionStrings__RngHelpdeskDB: this.env.DB_CONNECTION_STRING,
+      // One JSON object per line, so each log entry stays a single searchable record in Cloudflare.
+      Logging__Console__FormatterName: 'json',
     }
     // First-Owner bootstrap: the API requires all three keys or none, so pass them as a set.
     const { BOOTSTRAP_OWNER_DISCORD_ID, BOOTSTRAP_OWNER_USERNAME, BOOTSTRAP_OWNER_PASSWORD } =

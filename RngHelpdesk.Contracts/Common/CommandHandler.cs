@@ -8,6 +8,12 @@ namespace RngHelpdesk.Contracts.Common;
 /// </summary>
 public static class CommandHandler
 {
+    /// <summary>
+    /// Called with every unexpected exception before it becomes a <c>CommandResult.Fail</c>, so the
+    /// composition root can log it. Not called for <see cref="AggregateNotFoundException"/>.
+    /// </summary>
+    public static Action<Exception>? OnUnexpectedException { get; set; }
+
     public static async Task<CommandResult> ExecuteAsync(Func<Task> action)
     {
         try
@@ -22,6 +28,7 @@ public static class CommandHandler
         }
         catch (Exception ex)
         {
+            OnUnexpectedException?.Invoke(ex);
             return CommandResult.Fail(ex.Message);
         }
     }
@@ -39,6 +46,7 @@ public static class CommandHandler
         }
         catch (Exception ex)
         {
+            OnUnexpectedException?.Invoke(ex);
             return CommandResult<T>.Fail(ex.Message);
         }
     }
