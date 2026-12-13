@@ -116,7 +116,8 @@ address; the site is unreachable until one is attached.
   keeps the thresholds it loaded until it sleeps (no traffic for `CONTAINER_IDLE_MINUTES`) or the
   next deploy.
 - **Logs:** dashboard → **Workers & Pages → rnghelpdesk → Observability** for the Worker, and the
-  **Containers** page for the API's output.
+  **Containers** page for the API's output (kept 7 days). The API logs one JSON line per entry;
+  unexpected command exceptions and skipped projection events are logged at `Error`.
 - **Roll back the Worker:** `npx wrangler rollback` in `deploy/cloudflare/`. Database changes are
   not rolled back.
 

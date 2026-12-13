@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -8,6 +8,7 @@ using RngHelpdesk.Api.Security;
 using RngHelpdesk.Api.Serialization;
 using RngHelpdesk.Api.Startup;
 using RngHelpdesk.Api.Validators.Users;
+using RngHelpdesk.Contracts.Common;
 using RngHelpdesk.Contracts.Common.Ranks;
 using RngHelpdesk.Contracts.Common.Ranks.Commands;
 using RngHelpdesk.Contracts.Common.Ranks.Queries;
@@ -257,7 +258,10 @@ builder.Services.AddScoped<ProjectionRunner>(sp =>
         sp.GetRequiredService<IEventStore>(),
         sp.GetRequiredService<EventTypeRegistry>(),
         sp.GetRequiredService<IProjectionCheckpointStore>(),
-        GetProjectionInstances(sp)));
+        GetProjectionInstances(sp),
+        (projection, position, ex) => sp.GetRequiredService<ILoggerFactory>()
+            .CreateLogger<ProjectionRunner>()
+            .LogError(ex, "Projection {Projection} failed on event at global position {Position}; the event is skipped for it", projection, position)));
 
 // Register the mapped Domain Events -> String names for permanent linkage, even if the classes change over time.
 var registry = EventStoreRegistration.CreateRegistry();
@@ -311,6 +315,10 @@ builder.Services.AddSingleton(registry);
 // --- END TEMP ---
 
 var app = builder.Build();
+
+// Unexpected command failures become a 400 CommandResult; log them so real faults reach Cloudflare.
+var commandLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("RngHelpdesk.Commands");
+CommandHandler.OnUnexpectedException = ex => commandLogger.LogError(ex, "Unexpected exception in command handler");
 
 // Rebuild the in-memory projections from Postgres event history before serving any requests --
 // each projection replays from its own last checkpoint (or from 0 if its dictionary came up

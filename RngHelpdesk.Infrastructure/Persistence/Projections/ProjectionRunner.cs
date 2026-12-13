@@ -12,6 +12,7 @@ public sealed class ProjectionRunner
     private readonly EventTypeRegistry _registry;
     private readonly IProjectionCheckpointStore _checkpoints;
     private readonly IEnumerable<object> _projectionInstances;
+    private readonly Action<string, long, Exception>? _onHandlerError;
 
     private readonly ConcurrentDictionary<Type, List<(object instance, MethodInfo method, string projectionName)>> _dispatchMap = new();
 
@@ -19,8 +20,10 @@ public sealed class ProjectionRunner
         IEventStore eventStore,
         EventTypeRegistry registry,
         IProjectionCheckpointStore checkpoints,
-        IEnumerable<object> projectionInstances)
+        IEnumerable<object> projectionInstances,
+        Action<string, long, Exception>? onHandlerError = null)
     {
+        _onHandlerError = onHandlerError;
         _eventStore = eventStore;
         _registry = registry;
         _checkpoints = checkpoints;
@@ -66,8 +69,9 @@ public sealed class ProjectionRunner
                         // Calls projection.Project((TEvent)deserializedEvent)
                         method.Invoke(instance, new object[] { deserializedEvent });
                     }
-                    catch (Exception)
+                    catch (Exception ex)
                     {
+                        _onHandlerError?.Invoke(projectionName, stored.GlobalPosition, ex);
                         // Isolate one broken projection handler from the rest of replay -- an
                         // unhandled throw here would otherwise propagate out of RunAsync and abort
                         // the outer foreach, so every projection queued after this one in
