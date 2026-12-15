@@ -183,9 +183,11 @@ export function DinkWebhooksTab() {
         onRetry={() => routing.refetch()}
       />
     )
+  // An API still on the previous release answers without `primary`; show it as not set, not a blank page.
+  const primary = routing.data.primary ?? { hasWebhook: false, webhookMasked: '' }
   return (
     <div>
-      <PrimaryCard primary={routing.data.primary} />
+      <PrimaryCard primary={primary} />
       <Card>
         <p className="text-muted mb-2 text-sm">
           Leave a type on Primary, or give it its own webhook to override it. Drop switches a type
@@ -193,7 +195,7 @@ export function DinkWebhooksTab() {
         </p>
         <ul>
           {routing.data.types.map((t) => (
-            <TypeRow key={t.type} item={t} hasPrimary={routing.data.primary.hasWebhook} />
+            <TypeRow key={t.type} item={t} hasPrimary={primary.hasWebhook} />
           ))}
         </ul>
       </Card>
