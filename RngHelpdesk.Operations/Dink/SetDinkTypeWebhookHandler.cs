@@ -23,6 +23,6 @@ public sealed class SetDinkTypeWebhookHandler(IDinkRoutingStore store, IUserSumm
         if (url.Length > 0 && !DiscordWebhookUrl.IsValid(url))
             return CommandResult.Fail("The webhook must be a https://discord.com/api/webhooks/... URL.");
 
-        return await CommandHandler.ExecuteAsync(() => store.SetWebhookAsync(type.Key, url, cancellationToken));
+        return await CommandHandler.ExecuteAsync(() => store.SetTypeAsync(type.Key, url, command.Drop, cancellationToken));
     }
 }

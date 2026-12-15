@@ -86,6 +86,20 @@ namespace RngHelpdesk.Infrastructure.Migrations
                     b.ToTable("dink_config", "dink");
                 });
 
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.DinkPrimaryWebhookRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("WebhookUrl")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("primary_webhook", "dink");
+                });
+
             modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.DinkRequestLogRow", b =>
                 {
                     b.Property<long>("Id")
@@ -157,6 +171,9 @@ namespace RngHelpdesk.Infrastructure.Migrations
                     b.Property<string>("Type")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
+
+                    b.Property<bool>("Drop")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("WebhookUrl")
                         .IsRequired()

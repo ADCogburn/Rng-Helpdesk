@@ -34,7 +34,8 @@ public class DinkRoutingHandlerTests
         var ui = _fixture.UserSummaryProjection;
         var results = new[]
         {
-            (await new SetDinkTypeWebhookHandler(_store, ui).Handle(new SetDinkTypeWebhookCommand("CHAT", Hook, actor))).Success,
+            (await new SetDinkTypeWebhookHandler(_store, ui).Handle(new SetDinkTypeWebhookCommand("CHAT", Hook, false, actor))).Success,
+            (await new SetDinkPrimaryWebhookHandler(_store, ui).Handle(new SetDinkPrimaryWebhookCommand(Hook, actor))).Success,
             (await new RotateDinkTokenHandler(_store, ui).Handle(new RotateDinkTokenCommand(actor))).Success,
             (await new GetDinkRoutingHandler(_store, ui).Handle(new GetDinkRoutingQuery(actor))).Success,
             (await new GetDinkTokenStatusHandler(_store, ui).Handle(new GetDinkTokenStatusQuery(actor))).Success,
@@ -68,7 +69,7 @@ public class DinkRoutingHandlerTests
         var actor = await CreateStaffAsync(1, AppRole.Owner);
 
         var result = await new SetDinkTypeWebhookHandler(_store, _fixture.UserSummaryProjection)
-            .Handle(new SetDinkTypeWebhookCommand("CHAT", url, actor));
+            .Handle(new SetDinkTypeWebhookCommand("CHAT", url, false, actor));
 
         Assert.False(result.Success);
     }
@@ -79,30 +80,57 @@ public class DinkRoutingHandlerTests
         var actor = await CreateStaffAsync(1, AppRole.Owner);
         var set = new SetDinkTypeWebhookHandler(_store, _fixture.UserSummaryProjection);
 
-        Assert.Equal(ResultStatus.NotFound, (await set.Handle(new SetDinkTypeWebhookCommand("bogus", Hook, actor))).Status);
+        Assert.Equal(ResultStatus.NotFound, (await set.Handle(new SetDinkTypeWebhookCommand("bogus", Hook, false, actor))).Status);
 
-        Assert.True((await set.Handle(new SetDinkTypeWebhookCommand("chat", Hook, actor))).Success);
-        Assert.Equal(Hook, (await _store.GetWebhooksAsync())["CHAT"]);
+        Assert.True((await set.Handle(new SetDinkTypeWebhookCommand("chat", Hook, false, actor))).Success);
+        Assert.Equal(new DinkTypeRoute(Hook, false), (await _store.GetAsync()).Types["CHAT"]);
 
-        Assert.True((await set.Handle(new SetDinkTypeWebhookCommand("CHAT", "  ", actor))).Success);
-        Assert.Equal("", (await _store.GetWebhooksAsync())["CHAT"]);
+        Assert.True((await set.Handle(new SetDinkTypeWebhookCommand("CHAT", "  ", true, actor))).Success);
+        Assert.Equal(new DinkTypeRoute("", true), (await _store.GetAsync()).Types["CHAT"]);
+
+        Assert.False((await set.Handle(new SetDinkTypeWebhookCommand("CHAT", "https://example.com/x", false, actor))).Success);
     }
 
     [Fact]
-    public async Task GetRouting_ListsEveryType_WithMaskedWebhooks()
+    public async Task SetPrimary_StoresAndClears_AndRejectsNonDiscordUrls()
     {
         var actor = await CreateStaffAsync(1, AppRole.Owner);
-        await _store.SetWebhookAsync("LOOT", Hook);
+        var set = new SetDinkPrimaryWebhookHandler(_store, _fixture.UserSummaryProjection);
 
-        var types = (await new GetDinkRoutingHandler(_store, _fixture.UserSummaryProjection)
-            .Handle(new GetDinkRoutingQuery(actor))).Value!.Types;
+        Assert.True((await set.Handle(new SetDinkPrimaryWebhookCommand(Hook, actor))).Success);
+        Assert.Equal(Hook, (await _store.GetAsync()).PrimaryWebhook);
 
-        Assert.Equal(DinkTypes.All.Select(t => t.Key), types.Select(t => t.Type));
-        var loot = types.Single(t => t.Type == "LOOT");
-        Assert.True(loot.HasWebhook);
+        Assert.False((await set.Handle(new SetDinkPrimaryWebhookCommand("https://example.com/x", actor))).Success);
+        Assert.Equal(Hook, (await _store.GetAsync()).PrimaryWebhook);
+
+        Assert.True((await set.Handle(new SetDinkPrimaryWebhookCommand(" ", actor))).Success);
+        Assert.Equal("", (await _store.GetAsync()).PrimaryWebhook);
+    }
+
+    [Fact]
+    public async Task GetRouting_ShowsPrimary_AndEveryTypeWithMaskedOverride()
+    {
+        var actor = await CreateStaffAsync(1, AppRole.Owner);
+        await _store.SetPrimaryAsync(Hook);
+        await _store.SetTypeAsync("LOOT", Hook, false);
+        await _store.SetTypeAsync("CHAT", "", true);
+
+        var response = (await new GetDinkRoutingHandler(_store, _fixture.UserSummaryProjection)
+            .Handle(new GetDinkRoutingQuery(actor))).Value!;
+
+        Assert.True(response.Primary.HasWebhook);
+        Assert.Equal("https://discord.com/api/webhooks/1/••••", response.Primary.WebhookMasked);
+        Assert.Equal(DinkTypes.All.Select(t => t.Key), response.Types.Select(t => t.Type));
+        var loot = response.Types.Single(t => t.Type == "LOOT");
+        Assert.True(loot.HasOverride);
         Assert.Equal("https://discord.com/api/webhooks/1/••••", loot.WebhookMasked);
         Assert.DoesNotContain("abc", loot.WebhookMasked);
-        Assert.All(types.Where(t => t.Type != "LOOT"), t => Assert.False(t.HasWebhook));
+        Assert.True(response.Types.Single(t => t.Type == "CHAT").Drop);
+        Assert.All(response.Types.Where(t => t.Type is not ("LOOT" or "CHAT")), t =>
+        {
+            Assert.False(t.HasOverride);
+            Assert.False(t.Drop);
+        });
     }
 
     [Fact]

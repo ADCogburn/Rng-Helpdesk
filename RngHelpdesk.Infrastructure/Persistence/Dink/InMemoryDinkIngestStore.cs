@@ -7,7 +7,8 @@ public sealed class InMemoryDinkIngestStore : IDinkTokenStore, IDinkAccountBindi
 {
     private string? _tokenHash;
     private readonly Dictionary<string, string> _bindings = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, string> _webhooks = new();
+    private string _primary = "";
+    private readonly Dictionary<string, DinkTypeRoute> _routes = new();
     private DateTimeOffset? _rotatedUtc;
 
     public List<DinkRequestLogEntry> Entries { get; } = [];
@@ -29,12 +30,18 @@ public sealed class InMemoryDinkIngestStore : IDinkTokenStore, IDinkAccountBindi
 
     public Task<DateTimeOffset?> GetRotatedUtcAsync(CancellationToken ct = default) => Task.FromResult(_rotatedUtc);
 
-    public Task<IReadOnlyDictionary<string, string>> GetWebhooksAsync(CancellationToken ct = default)
-        => Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>(_webhooks));
+    public Task<DinkRouting> GetAsync(CancellationToken ct = default)
+        => Task.FromResult(new DinkRouting(_primary, new Dictionary<string, DinkTypeRoute>(_routes)));
 
-    public Task SetWebhookAsync(string type, string webhookUrl, CancellationToken ct = default)
+    public Task SetPrimaryAsync(string webhookUrl, CancellationToken ct = default)
     {
-        _webhooks[type] = webhookUrl;
+        _primary = webhookUrl;
+        return Task.CompletedTask;
+    }
+
+    public Task SetTypeAsync(string type, string webhookUrl, bool drop, CancellationToken ct = default)
+    {
+        _routes[type] = new DinkTypeRoute(webhookUrl, drop);
         return Task.CompletedTask;
     }
 

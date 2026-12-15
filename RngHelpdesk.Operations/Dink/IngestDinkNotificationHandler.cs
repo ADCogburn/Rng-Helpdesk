@@ -10,7 +10,7 @@ namespace RngHelpdesk.Operations.Dink;
 
 /// <summary>
 /// Validates one Dink notification and relays it to Discord. Checks run in order: URL token, payload,
-/// RSN linked to an active member, rate limit, account hash. A type with no webhook is dropped. Every request is logged; a rejected one
+/// RSN linked to an active member, rate limit, account hash. A type resolves to its own webhook, else Primary; a type switched off, or with neither, is dropped. Every request is logged; a rejected one
 /// never reaches Discord.
 /// </summary>
 public sealed class IngestDinkNotificationHandler(
@@ -90,12 +90,13 @@ public sealed class IngestDinkNotificationHandler(
         if (!string.Equals(bound, hash, StringComparison.Ordinal))
             return (DinkIngestOutcome.HashMismatch, "dinkAccountHash does not match the one bound to this RSN.", null);
 
-        var webhooks = await routing.GetWebhooksAsync(ct);
+        var table = await routing.GetAsync(ct);
 
-        if (DinkTypes.Find(type) is not { } known
-            || !webhooks.TryGetValue(known.Key, out var webhook)
-            || string.IsNullOrWhiteSpace(webhook))
-            return (DinkIngestOutcome.Dropped, "Type has no webhook, so it is dropped.", "dropped");
+        if (DinkTypes.Find(type) is not { } known)
+            return (DinkIngestOutcome.Dropped, "Unknown type, so it is dropped.", "dropped");
+
+        if (table.Resolve(known.Key) is not { } webhook)
+            return (DinkIngestOutcome.Dropped, "Type is switched off or has no webhook (own or Primary), so it is dropped.", "dropped");
 
         var send = await RelayWithRetriesAsync(webhook, command, ct);
 

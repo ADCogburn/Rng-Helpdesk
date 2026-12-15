@@ -42,28 +42,58 @@ public static class DinkTypes
         => All.FirstOrDefault(t => string.Equals(t.Key, key?.Trim(), StringComparison.OrdinalIgnoreCase));
 }
 
-/// <summary>A type with its stored webhook URL. Blank means the type is dropped.</summary>
-public sealed record DinkTypeWebhook(string Type, string Label, string WebhookUrl);
+/// <summary>A type's stored override. A blank <see cref="WebhookUrl"/> means "use Primary"; <see cref="Drop"/> turns the type off.</summary>
+public sealed record DinkTypeRoute(string WebhookUrl, bool Drop);
 
-/// <summary>Per-type webhook URLs, keyed by <see cref="DinkType.Key"/>. Missing or blank means dropped.</summary>
+/// <summary>The Primary webhook plus per-type overrides.</summary>
+public sealed record DinkRouting(string PrimaryWebhook, IReadOnlyDictionary<string, DinkTypeRoute> Types)
+{
+    /// <summary>The webhook a type relays to, or null when it is dropped (switched off, or nothing to fall back on).</summary>
+    public string? Resolve(string type)
+    {
+        if (Types.TryGetValue(type, out var route))
+        {
+            if (route.Drop)
+                return null;
+
+            if (!string.IsNullOrWhiteSpace(route.WebhookUrl))
+                return route.WebhookUrl;
+        }
+
+        return string.IsNullOrWhiteSpace(PrimaryWebhook) ? null : PrimaryWebhook;
+    }
+}
+
+/// <summary>The Primary webhook and per-type overrides, keyed by <see cref="DinkType.Key"/>.</summary>
 public interface IDinkRoutingStore
 {
-    Task<IReadOnlyDictionary<string, string>> GetWebhooksAsync(CancellationToken ct = default);
+    Task<DinkRouting> GetAsync(CancellationToken ct = default);
 
-    /// <summary>Sets the type's webhook; an empty string clears it.</summary>
-    Task SetWebhookAsync(string type, string webhookUrl, CancellationToken ct = default);
+    /// <summary>Sets the Primary webhook; an empty string clears it.</summary>
+    Task SetPrimaryAsync(string webhookUrl, CancellationToken ct = default);
+
+    /// <summary>Sets a type's override; an empty URL means "use Primary", and <paramref name="drop"/> switches the type off.</summary>
+    Task SetTypeAsync(string type, string webhookUrl, bool drop, CancellationToken ct = default);
 }
 
 public sealed record GetDinkRoutingQuery(ulong ActingUserId = 0);
 
-/// <summary>Every type with its webhook masked (see <see cref="DinkTypeWebhookView"/>).</summary>
-public sealed record GetDinkRoutingResponse(IReadOnlyList<DinkTypeWebhookView> Types);
+/// <summary>The Primary webhook and every type with its override, webhooks masked.</summary>
+public sealed record GetDinkRoutingResponse(DinkPrimaryWebhookView Primary, IReadOnlyList<DinkTypeWebhookView> Types);
 
 /// <param name="WebhookMasked">The webhook with its secret part replaced, or empty when none is set.</param>
-public sealed record DinkTypeWebhookView(string Type, string Label, bool HasWebhook, string WebhookMasked);
+public sealed record DinkPrimaryWebhookView(bool HasWebhook, string WebhookMasked);
 
-/// <summary>Sets the type's webhook, or clears it (the type is then dropped) when blank.</summary>
-public sealed record SetDinkTypeWebhookCommand(string Type, string? WebhookUrl, ulong ActingUserId = 0);
+/// <param name="HasOverride">True when the type has its own webhook; false means it uses Primary.</param>
+/// <param name="Drop">True when the type is switched off (never relayed).</param>
+/// <param name="WebhookMasked">The override with its secret part replaced, or empty when none is set.</param>
+public sealed record DinkTypeWebhookView(string Type, string Label, bool HasOverride, string WebhookMasked, bool Drop);
+
+/// <summary>Sets the Primary webhook, or clears it when blank.</summary>
+public sealed record SetDinkPrimaryWebhookCommand(string? WebhookUrl, ulong ActingUserId = 0);
+
+/// <summary>Sets a type's override (blank = use Primary) and whether the type is dropped.</summary>
+public sealed record SetDinkTypeWebhookCommand(string Type, string? WebhookUrl, bool Drop = false, ulong ActingUserId = 0);
 
 public sealed record RotateDinkTokenCommand(ulong ActingUserId = 0);
 

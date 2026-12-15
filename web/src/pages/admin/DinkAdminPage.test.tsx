@@ -79,14 +79,22 @@ describe('DinkAdminPage', () => {
     )
   })
 
-  it('lists the webhook types and clears one', async () => {
+  it('shows Primary and overrides, and sends a type back to Primary', async () => {
     const fetchMock = vi.fn((url: string, init?: RequestInit) => {
       if (url.endsWith('/dink/config')) return Promise.resolve(json({}))
       if (init?.method === 'PUT') return Promise.resolve(new Response(null, { status: 204 }))
       return Promise.resolve(
         json({
+          primary: { hasWebhook: true, webhookMasked: 'https://…/primary' },
           types: [
-            { type: 'DEATH', label: 'Deaths', hasWebhook: true, webhookMasked: 'https://…/abcd' },
+            {
+              type: 'DEATH',
+              label: 'Deaths',
+              hasOverride: true,
+              webhookMasked: 'https://…/abcd',
+              drop: false,
+            },
+            { type: 'LOOT', label: 'Loot', hasOverride: false, webhookMasked: '', drop: false },
           ],
         }),
       )
@@ -96,11 +104,16 @@ describe('DinkAdminPage', () => {
 
     await userEvent.click(await screen.findByRole('tab', { name: 'Webhooks' }))
     expect(await screen.findByText('https://…/abcd')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(screen.getByText('https://…/primary')).toBeInTheDocument()
+    expect(screen.getByText('Uses Primary', { selector: 'span' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Use Primary' }))
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/dink/routing/types/DEATH',
-        expect.objectContaining({ method: 'PUT', body: JSON.stringify({ webhookUrl: '' }) }),
+        expect.objectContaining({
+          method: 'PUT',
+          body: JSON.stringify({ webhookUrl: '', drop: false }),
+        }),
       ),
     )
   })

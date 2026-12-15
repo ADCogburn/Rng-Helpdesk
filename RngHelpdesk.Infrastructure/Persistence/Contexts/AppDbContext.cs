@@ -153,6 +153,14 @@ public sealed class AppDbContext : DbContext
             e.Property(x => x.RotatedUtc).HasColumnType("timestamp with time zone");
         });
 
+        model.Entity<DinkPrimaryWebhookRow>(e =>
+        {
+            e.ToTable("primary_webhook", "dink");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.WebhookUrl).IsRequired();
+        });
+
         model.Entity<DinkTypeWebhookRow>(e =>
         {
             e.ToTable("type_webhooks", "dink");

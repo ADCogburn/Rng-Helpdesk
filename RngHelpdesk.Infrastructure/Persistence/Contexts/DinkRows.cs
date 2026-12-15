@@ -11,11 +11,21 @@ public sealed class DinkTokenRow
     public long RotatedBy { get; set; }
 }
 
-/// <summary>A type's webhook (a <see cref="DinkTypes"/> key); blank means the type is dropped.</summary>
+/// <summary>The single Primary webhook row (always <see cref="Id"/> 1). Blank means none.</summary>
+public sealed class DinkPrimaryWebhookRow
+{
+    public const int SingletonId = 1;
+
+    public int Id { get; set; } = SingletonId;
+    public string WebhookUrl { get; set; } = "";
+}
+
+/// <summary>A type's override (a <see cref="DinkTypes"/> key). Blank <see cref="WebhookUrl"/> uses Primary; <see cref="Drop"/> turns the type off.</summary>
 public sealed class DinkTypeWebhookRow
 {
     public string Type { get; set; } = default!;
     public string WebhookUrl { get; set; } = "";
+    public bool Drop { get; set; }
 }
 
 /// <summary>The <c>dinkAccountHash</c> bound to an RSN (stored lower-cased) on first use.</summary>

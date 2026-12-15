@@ -147,6 +147,14 @@ export function useSaveDinkConfig() {
 export interface DinkTypeWebhook {
   type: string
   label: string
+  /** True when the type has its own webhook; false means it uses Primary. */
+  hasOverride: boolean
+  webhookMasked: string
+  /** True when the type is switched off. */
+  drop: boolean
+}
+
+export interface DinkPrimaryWebhook {
   hasWebhook: boolean
   webhookMasked: string
 }
@@ -189,15 +197,25 @@ export interface DinkLogPage {
 export const useDinkRouting = () =>
   useQuery({
     queryKey: queryKeys.dinkRouting,
-    queryFn: () => api.get<{ types: DinkTypeWebhook[] }>('/dink/routing'),
+    queryFn: () =>
+      api.get<{ primary: DinkPrimaryWebhook; types: DinkTypeWebhook[] }>('/dink/routing'),
   })
 
-/** Sets a type's webhook; blank clears it, and the type is then dropped. */
+/** Sets a type's override: a blank webhook means "use Primary", and `drop` switches the type off. */
 export function useSetDinkWebhook() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ type, webhookUrl }: { type: string; webhookUrl: string }) =>
-      api.put(`/dink/routing/types/${enc(type)}`, { webhookUrl }),
+    mutationFn: ({ type, webhookUrl, drop }: { type: string; webhookUrl: string; drop: boolean }) =>
+      api.put(`/dink/routing/types/${enc(type)}`, { webhookUrl, drop }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.dinkRouting }),
+  })
+}
+
+/** Sets the Primary webhook; blank clears it. */
+export function useSetDinkPrimaryWebhook() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (webhookUrl: string) => api.put('/dink/routing/primary', { webhookUrl }),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.dinkRouting }),
   })
 }
