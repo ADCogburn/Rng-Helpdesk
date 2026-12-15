@@ -133,13 +133,10 @@ public class RankThresholdsControllerTests
         Assert.IsType<NotFoundObjectResult>(await controller.DeletePointRank(999, CancellationToken.None));
     }
 
-    [Theory]
-    [InlineData(nameof(RankThresholdsController.AddPointRank))]
-    [InlineData(nameof(RankThresholdsController.RenamePointRank))]
-    [InlineData(nameof(RankThresholdsController.DeletePointRank))]
-    public void ManagingPointRanks_RequiresTheOwnerOnlyPolicy(string action)
+    [Fact]
+    public void RankThresholds_RequireTheOwnerOnlyPolicy()
     {
-        var attribute = typeof(RankThresholdsController).GetMethod(action)!
+        var attribute = typeof(RankThresholdsController)
             .GetCustomAttributes(typeof(AuthorizeAttribute), inherit: true)
             .Cast<AuthorizeAttribute>()
             .Single();
