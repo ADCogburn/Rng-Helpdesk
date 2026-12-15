@@ -153,23 +153,12 @@ public sealed class AppDbContext : DbContext
             e.Property(x => x.RotatedUtc).HasColumnType("timestamp with time zone");
         });
 
-        model.Entity<DinkChannelRow>(e =>
+        model.Entity<DinkTypeWebhookRow>(e =>
         {
-            e.ToTable("channels", "dink");
-            e.HasKey(x => x.Id);
-            e.Property(x => x.Id).ValueGeneratedOnAdd();
-            e.Property(x => x.Name).IsRequired().HasMaxLength(50);
-            e.Property(x => x.WebhookUrl).IsRequired();
-            e.HasIndex(x => x.Name).IsUnique();
-            e.HasIndex(x => x.IsPrimary).IsUnique().HasFilter("\"IsPrimary\" = true");
-        });
-
-        model.Entity<DinkTypeRouteRow>(e =>
-        {
-            e.ToTable("type_routes", "dink");
+            e.ToTable("type_webhooks", "dink");
             e.HasKey(x => x.Type);
             e.Property(x => x.Type).HasMaxLength(50);
-            e.HasOne<DinkChannelRow>().WithMany().HasForeignKey(x => x.ChannelId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.WebhookUrl).IsRequired();
         });
 
         model.Entity<DinkAccountBindingRow>(e =>
@@ -187,8 +176,10 @@ public sealed class AppDbContext : DbContext
             e.Property(x => x.Id).ValueGeneratedOnAdd();
             e.Property(x => x.ReceivedUtc).HasColumnType("timestamp with time zone");
             e.Property(x => x.Reason).IsRequired();
+            e.Property(x => x.Outcome).IsRequired();
             e.Property(x => x.PayloadJson).HasColumnType("jsonb");
             e.HasIndex(x => x.ReceivedUtc);
+            e.HasIndex(x => x.Outcome);
         });
     }
 }

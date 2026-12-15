@@ -60,7 +60,7 @@ public sealed class DinkIngestController(
             DinkIngestOutcome.InvalidToken => NotFound(),
             DinkIngestOutcome.InvalidPayload => BadRequest(),
             DinkIngestOutcome.RateLimited => StatusCode(StatusCodes.Status429TooManyRequests),
-            DinkIngestOutcome.NoWebhook or DinkIngestOutcome.RelayFailed => StatusCode(StatusCodes.Status502BadGateway),
+            DinkIngestOutcome.RelayFailed => StatusCode(StatusCodes.Status502BadGateway),
             _ => Forbid()
         };
     }

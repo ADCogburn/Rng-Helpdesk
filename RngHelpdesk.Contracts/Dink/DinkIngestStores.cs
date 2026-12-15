@@ -7,6 +7,9 @@ public interface IDinkTokenStore
     Task<string?> GetHashAsync(CancellationToken ct = default);
 
     Task SetHashAsync(string hash, ulong rotatedBy, CancellationToken ct = default);
+
+    /// <summary>When the token was last rotated, or null when none has been issued.</summary>
+    Task<DateTimeOffset?> GetRotatedUtcAsync(CancellationToken ct = default);
 }
 
 /// <summary>Binds a RuneScape name to the first <c>dinkAccountHash</c> seen for it.</summary>
@@ -23,8 +26,13 @@ public interface IDinkAccountBindingStore
 public interface IDinkRequestLog
 {
     Task AppendAsync(DinkRequestLogEntry entry, CancellationToken ct = default);
+
+    /// <summary>Newest first. <paramref name="page"/> starts at 1.</summary>
+    Task<(IReadOnlyList<DinkLogItem> Items, int Total)> QueryAsync(
+        DinkLogFilter filter, int page, int pageSize, CancellationToken ct = default);
 }
 
+/// <param name="Outcome">The <c>DinkIngestOutcome</c> name.</param>
 /// <param name="PayloadJson">The payload as received, or null when it was not valid JSON. Never a screenshot.</param>
 /// <param name="DiscordOutcome">"relayed", "dropped", a failure description, or null when nothing was attempted.</param>
 public sealed record DinkRequestLogEntry(
@@ -33,6 +41,7 @@ public sealed record DinkRequestLogEntry(
     string? Rsn,
     string? AccountHash,
     bool Accepted,
+    string Outcome,
     string Reason,
     string? DiscordOutcome,
     string? PayloadJson);

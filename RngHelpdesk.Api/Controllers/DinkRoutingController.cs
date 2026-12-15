@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RngHelpdesk.Api.Helpers;
 using RngHelpdesk.Api.Security;
+using RngHelpdesk.Contracts.Common;
 using RngHelpdesk.Contracts.Dink;
 using RngHelpdesk.Operations.Common;
 
@@ -13,15 +14,14 @@ namespace RngHelpdesk.Api.Controllers;
 [Authorize(Policy = AuthPolicies.OwnerOnly)]
 public sealed class DinkRoutingController(
     IQueryHandler<GetDinkRoutingQuery, GetDinkRoutingResponse> getHandler,
-    ICommandHandler<SaveDinkChannelCommand> saveChannelHandler,
-    ICommandHandler<SetDinkTypeRouteCommand> setRouteHandler,
-    ICommandHandler<RemoveDinkTypeRouteCommand> removeRouteHandler,
+    ICommandHandler<SetDinkTypeWebhookCommand> setWebhookHandler,
+    IQueryHandler<GetDinkTokenStatusQuery, GetDinkTokenStatusResponse> tokenStatusHandler,
+    IQueryHandler<GetDinkLogQuery, GetDinkLogResponse> logHandler,
     ICommandHandler<RotateDinkTokenCommand, RotateDinkTokenResponse> rotateHandler) : ControllerBase
 {
-    public sealed record ChannelBody(string Name, string WebhookUrl);
+    public sealed record WebhookBody(string? WebhookUrl);
 
-    public sealed record TypeRouteBody(int? ChannelId, bool Drop);
-
+    /// <summary>Every Dink type with its masked webhook.</summary>
     [HttpGet("routing")]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
@@ -33,45 +33,41 @@ public sealed class DinkRoutingController(
         return Ok(result.Value);
     }
 
-    [HttpPost("routing/channels")]
-    public async Task<IActionResult> AddChannel([FromBody] ChannelBody body, CancellationToken cancellationToken)
-    {
-        var result = await saveChannelHandler.Handle(
-            new SaveDinkChannelCommand(null, body.Name, body.WebhookUrl, User.GetUserId()), cancellationToken);
-
-        return result.Success ? NoContent() : BadRequest(result.Error);
-    }
-
-    [HttpPut("routing/channels/{id:int}")]
-    public async Task<IActionResult> UpdateChannel(int id, [FromBody] ChannelBody body, CancellationToken cancellationToken)
-    {
-        var result = await saveChannelHandler.Handle(
-            new SaveDinkChannelCommand(id, body.Name, body.WebhookUrl, User.GetUserId()), cancellationToken);
-
-        return result.Success ? NoContent() : BadRequest(result.Error);
-    }
-
-    /// <summary>Routes the type to a channel, or drops it when <c>drop</c> is true.</summary>
+    /// <summary>Sets the type's webhook, or clears it (the type is then dropped) when blank.</summary>
     [HttpPut("routing/types/{type}")]
-    public async Task<IActionResult> SetTypeRoute(string type, [FromBody] TypeRouteBody body, CancellationToken cancellationToken)
+    public async Task<IActionResult> SetWebhook(string type, [FromBody] WebhookBody body, CancellationToken cancellationToken)
     {
-        if (body.Drop == body.ChannelId.HasValue)
-            return BadRequest("Give either a channelId or drop: true.");
+        var result = await setWebhookHandler.Handle(
+            new SetDinkTypeWebhookCommand(type, body.WebhookUrl, User.GetUserId()), cancellationToken);
 
-        var result = await setRouteHandler.Handle(
-            new SetDinkTypeRouteCommand(type, body.Drop ? null : body.ChannelId, User.GetUserId()), cancellationToken);
-
-        return result.Success ? NoContent() : BadRequest(result.Error);
+        return result.Status switch
+        {
+            ResultStatus.Success => NoContent(),
+            ResultStatus.NotFound => NotFound(result.Error),
+            _ => BadRequest(result.Error)
+        };
     }
 
-    /// <summary>Removes the type's entry, so it falls back to Primary.</summary>
-    [HttpDelete("routing/types/{type}")]
-    public async Task<IActionResult> RemoveTypeRoute(string type, CancellationToken cancellationToken)
+    [HttpGet("token")]
+    public async Task<IActionResult> TokenStatus(CancellationToken cancellationToken)
     {
-        var result = await removeRouteHandler.Handle(
-            new RemoveDinkTypeRouteCommand(type, User.GetUserId()), cancellationToken);
+        var result = await tokenStatusHandler.Handle(new GetDinkTokenStatusQuery(User.GetUserId()), cancellationToken);
 
-        return result.Success ? NoContent() : BadRequest(result.Error);
+        return result.Success ? Ok(result.Value) : BadRequest(result.Error);
+    }
+
+    /// <summary>Request log, newest first. <c>outcome</c> is a <c>DinkIngestOutcome</c> name; <c>accepted</c> is Relayed or Dropped.</summary>
+    [HttpGet("log")]
+    public async Task<IActionResult> Log(
+        [FromQuery] string? outcome, [FromQuery] string? type, [FromQuery] string? rsn,
+        [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken cancellationToken = default)
+    {
+        var result = await logHandler.Handle(
+            new GetDinkLogQuery(new DinkLogFilter(outcome, type, rsn, from, to), page, pageSize, User.GetUserId()),
+            cancellationToken);
+
+        return result.Success ? Ok(result.Value) : BadRequest(result.Error);
     }
 
     /// <summary>Issues a new ingest token and returns it once. The old token stops working at once.</summary>

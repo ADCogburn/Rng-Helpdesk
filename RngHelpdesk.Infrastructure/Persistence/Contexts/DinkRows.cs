@@ -11,19 +11,11 @@ public sealed class DinkTokenRow
     public long RotatedBy { get; set; }
 }
 
-public sealed class DinkChannelRow
-{
-    public int Id { get; set; }
-    public string Name { get; set; } = default!;
-    public string WebhookUrl { get; set; } = "";
-    public bool IsPrimary { get; set; }
-}
-
-/// <summary>A type's route; a null <see cref="ChannelId"/> drops the type.</summary>
-public sealed class DinkTypeRouteRow
+/// <summary>A type's webhook (a <see cref="DinkTypes"/> key); blank means the type is dropped.</summary>
+public sealed class DinkTypeWebhookRow
 {
     public string Type { get; set; } = default!;
-    public int? ChannelId { get; set; }
+    public string WebhookUrl { get; set; } = "";
 }
 
 /// <summary>The <c>dinkAccountHash</c> bound to an RSN (stored lower-cased) on first use.</summary>
@@ -42,6 +34,7 @@ public sealed class DinkRequestLogRow
     public string? Rsn { get; set; }
     public string? AccountHash { get; set; }
     public bool Accepted { get; set; }
+    public string Outcome { get; set; } = "";
     public string Reason { get; set; } = default!;
     public string? DiscordOutcome { get; set; }
     public string? PayloadJson { get; set; }

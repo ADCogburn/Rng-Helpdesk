@@ -12,4 +12,14 @@ public static class DiscordWebhookUrl
            && string.IsNullOrEmpty(uri.UserInfo)
            && Hosts.Contains(uri.Host, StringComparer.OrdinalIgnoreCase)
            && uri.AbsolutePath.StartsWith("/api/webhooks/", StringComparison.Ordinal);
+
+    /// <summary>Keeps the webhook id and hides its secret token: <c>https://discord.com/api/webhooks/123/••••</c>.</summary>
+    public static string Mask(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return "";
+
+        var parts = url.Trim().Split('/');
+        return parts.Length < 2 ? "••••" : string.Join('/', parts[..^1]) + "/••••";
+    }
 }
