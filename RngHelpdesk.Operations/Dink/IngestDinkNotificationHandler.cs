@@ -1,0 +1,211 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using RngHelpdesk.Contracts.Common;
+using RngHelpdesk.Contracts.Dink;
+using RngHelpdesk.Infrastructure.Users;
+using RngHelpdesk.Operations.Common;
+
+namespace RngHelpdesk.Operations.Dink;
+
+/// <summary>
+/// Validates one Dink notification and relays it to Discord. Checks run in order: URL token, payload,
+/// RSN linked to an active member, rate limit, account hash. Every request is logged; a rejected one
+/// never reaches Discord.
+/// </summary>
+public sealed class IngestDinkNotificationHandler(
+    IDinkTokenStore tokens,
+    IDinkAccountBindingStore bindings,
+    IDinkRoutingStore routing,
+    IDinkRequestLog log,
+    IDiscordWebhookClient discord,
+    IUserSummaryReadStore users,
+    DinkRsnRateLimiter rateLimiter,
+    TimeProvider clock,
+    IReadOnlyList<TimeSpan>? retryDelays = null)
+    : ICommandHandler<IngestDinkNotificationCommand, IngestDinkNotificationResponse>
+{
+    /// <summary>Waits before each retry after the first attempt, so a failed relay is tried 3 times.</summary>
+    public static readonly IReadOnlyList<TimeSpan> DefaultRetryDelays = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3)];
+
+    private readonly IReadOnlyList<TimeSpan> _retryDelays = retryDelays ?? DefaultRetryDelays;
+
+    public async Task<CommandResult<IngestDinkNotificationResponse>> Handle(
+        IngestDinkNotificationCommand command, CancellationToken cancellationToken = default)
+    {
+        string? type = null, rsn = null, hash = null;
+        string? storedPayload = null;
+        string? discordOutcome = null;
+        var outcome = DinkIngestOutcome.InvalidToken;
+        var reason = "";
+
+        try
+        {
+            if (!await TokenMatchesAsync(command.Token, cancellationToken))
+            {
+                (outcome, reason) = (DinkIngestOutcome.InvalidToken, "Invalid token.");
+            }
+            else if (!TryParsePayload(command.PayloadJson, out type, out rsn, out hash))
+            {
+                (outcome, reason) = (DinkIngestOutcome.InvalidPayload, "Payload is not JSON with type, playerName and dinkAccountHash.");
+            }
+            else
+            {
+                (outcome, reason, discordOutcome) = await ProcessAsync(command, type!, rsn!, hash!, cancellationToken);
+            }
+
+            storedPayload = IsJson(command.PayloadJson) ? command.PayloadJson : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            CommandHandler.OnUnexpectedException?.Invoke(ex);
+            outcome = DinkIngestOutcome.RelayFailed;
+            reason = "Unexpected error while handling the request.";
+        }
+
+        var accepted = outcome is DinkIngestOutcome.Relayed or DinkIngestOutcome.Dropped;
+
+        await AppendLogAsync(new DinkRequestLogEntry(
+            clock.GetUtcNow(), type, rsn, hash, accepted, reason, discordOutcome, storedPayload));
+
+        return CommandResult<IngestDinkNotificationResponse>.Ok(new IngestDinkNotificationResponse(outcome));
+    }
+
+    private async Task<(DinkIngestOutcome Outcome, string Reason, string? DiscordOutcome)> ProcessAsync(
+        IngestDinkNotificationCommand command, string type, string rsn, string hash, CancellationToken ct)
+    {
+        var user = await users.GetByRunescapeUsernameAsync(rsn, ct);
+
+        if (user is null)
+            return (DinkIngestOutcome.UnknownPlayer, "RSN is not linked to a member.", null);
+
+        if (!user.IsActive)
+            return (DinkIngestOutcome.InactiveMember, "Member is deactivated.", null);
+
+        if (!rateLimiter.TryAcquire(rsn))
+            return (DinkIngestOutcome.RateLimited, "Rate limit exceeded for this RSN.", null);
+
+        var bound = await bindings.BindIfUnseenAsync(rsn, hash, ct);
+
+        if (!string.Equals(bound, hash, StringComparison.Ordinal))
+            return (DinkIngestOutcome.HashMismatch, "dinkAccountHash does not match the one bound to this RSN.", null);
+
+        var table = await routing.GetAsync(ct);
+        var route = table.Types.FirstOrDefault(t => t.Type == type);
+
+        if (route is { ChannelId: null })
+            return (DinkIngestOutcome.Dropped, "Type is set to drop.", "dropped");
+
+        var channel = route is { ChannelId: { } id }
+            ? table.Channels.FirstOrDefault(c => c.Id == id)
+            : table.Channels.FirstOrDefault(c => c.IsPrimary);
+
+        if (channel is null || string.IsNullOrWhiteSpace(channel.WebhookUrl))
+            return (DinkIngestOutcome.NoWebhook, "No webhook is configured for the channel.", "no webhook");
+
+        var send = await RelayWithRetriesAsync(channel, command, ct);
+
+        return send.Success
+            ? (DinkIngestOutcome.Relayed, $"Relayed to {channel.Name}.", "relayed")
+            : (DinkIngestOutcome.RelayFailed, $"Relaying to {channel.Name} failed.", send.Error);
+    }
+
+    private async Task<DiscordSendResult> RelayWithRetriesAsync(
+        DinkChannel channel, IngestDinkNotificationCommand command, CancellationToken ct)
+    {
+        var result = DiscordSendResult.Fail("not attempted");
+
+        for (var attempt = 0; attempt <= _retryDelays.Count; attempt++)
+        {
+            if (attempt > 0)
+                await Task.Delay(_retryDelays[attempt - 1], ct);
+
+            result = await discord.SendAsync(
+                channel.WebhookUrl, command.PayloadJson!, command.Screenshot, command.ScreenshotFileName, ct);
+
+            if (result.Success)
+                return result;
+        }
+
+        return DiscordSendResult.Fail($"{result.Error} (after {_retryDelays.Count + 1} attempts)");
+    }
+
+    private async Task<bool> TokenMatchesAsync(string token, CancellationToken ct)
+    {
+        var stored = await tokens.GetHashAsync(ct);
+
+        if (stored is null || string.IsNullOrEmpty(token))
+            return false;
+
+        return CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(stored), Encoding.UTF8.GetBytes(DinkTokenHash.Compute(token)));
+    }
+
+    private static bool TryParsePayload(string? json, out string? type, out string? rsn, out string? hash)
+    {
+        type = rsn = hash = null;
+
+        if (string.IsNullOrWhiteSpace(json))
+            return false;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                return false;
+
+            type = ReadString(doc.RootElement, "type")?.Trim().ToUpperInvariant();
+            // Dink pads some names with non-breaking spaces.
+            rsn = ReadString(doc.RootElement, "playerName")?.Replace(' ', ' ').Trim();
+            hash = ReadString(doc.RootElement, "dinkAccountHash")?.Trim();
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+
+        return !string.IsNullOrEmpty(type) && !string.IsNullOrEmpty(rsn) && !string.IsNullOrEmpty(hash);
+    }
+
+    private static string? ReadString(JsonElement obj, string name)
+    {
+        if (!obj.TryGetProperty(name, out var value))
+            return null;
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString(),
+            JsonValueKind.Number => value.GetRawText(),
+            _ => null
+        };
+    }
+
+    private static bool IsJson(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return false;
+
+        try
+        {
+            using var _ = JsonDocument.Parse(json);
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private async Task AppendLogAsync(DinkRequestLogEntry entry)
+    {
+        try
+        {
+            await log.AppendAsync(entry);
+        }
+        catch (Exception ex)
+        {
+            CommandHandler.OnUnexpectedException?.Invoke(ex);
+        }
+    }
+}

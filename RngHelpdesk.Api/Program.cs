@@ -122,6 +122,21 @@ builder.Services.AddAuthorization(opt =>
         policy.RequireClaim("client_type", "discord_bot"));
 });
 
+// Per-IP limit on the anonymous Dink ingest endpoint (the per-RSN limit is in the handler).
+// ASPNETCORE_FORWARDEDHEADERS_ENABLED makes RemoteIpAddress the real client behind the Worker.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(RngHelpdesk.Api.Controllers.DinkIngestController.RateLimitPolicy, httpContext =>
+        System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 120,
+                Window = TimeSpan.FromMinutes(1)
+            }));
+});
+
 builder.Services.AddFluentValidationAutoValidation();
 builder.Services.AddValidatorsFromAssemblyContaining<LinkRunescapeAccountRequestValidator>();
 
@@ -156,6 +171,30 @@ builder.Services.AddScoped<IRankThresholdRepository, PostgresRankThresholdReposi
 builder.Services.AddScoped<IDinkConfigStore, PostgresDinkConfigStore>();
 builder.Services.AddScoped<IQueryHandler<GetDinkConfigQuery, GetDinkConfigResponse>, GetDinkConfigHandler>();
 builder.Services.AddScoped<ICommandHandler<SaveDinkConfigCommand>, SaveDinkConfigHandler>();
+builder.Services.AddScoped<IDinkTokenStore, PostgresDinkTokenStore>();
+builder.Services.AddScoped<IDinkRoutingStore, PostgresDinkRoutingStore>();
+builder.Services.AddScoped<IDinkAccountBindingStore, PostgresDinkAccountBindingStore>();
+builder.Services.AddScoped<IDinkRequestLog, PostgresDinkRequestLog>();
+builder.Services.AddHttpClient<IDiscordWebhookClient, HttpDiscordWebhookClient>(client =>
+    client.Timeout = TimeSpan.FromSeconds(15));
+// One API instance runs, so an in-memory per-RSN window is enough.
+builder.Services.AddSingleton<DinkRsnRateLimiter>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<ICommandHandler<IngestDinkNotificationCommand, IngestDinkNotificationResponse>>(sp =>
+    new IngestDinkNotificationHandler(
+        sp.GetRequiredService<IDinkTokenStore>(),
+        sp.GetRequiredService<IDinkAccountBindingStore>(),
+        sp.GetRequiredService<IDinkRoutingStore>(),
+        sp.GetRequiredService<IDinkRequestLog>(),
+        sp.GetRequiredService<IDiscordWebhookClient>(),
+        sp.GetRequiredService<IUserSummaryReadStore>(),
+        sp.GetRequiredService<DinkRsnRateLimiter>(),
+        sp.GetRequiredService<TimeProvider>()));
+builder.Services.AddScoped<IQueryHandler<GetDinkRoutingQuery, GetDinkRoutingResponse>, GetDinkRoutingHandler>();
+builder.Services.AddScoped<ICommandHandler<SaveDinkChannelCommand>, SaveDinkChannelHandler>();
+builder.Services.AddScoped<ICommandHandler<SetDinkTypeRouteCommand>, SetDinkTypeRouteHandler>();
+builder.Services.AddScoped<ICommandHandler<RemoveDinkTypeRouteCommand>, RemoveDinkTypeRouteHandler>();
+builder.Services.AddScoped<ICommandHandler<RotateDinkTokenCommand, RotateDinkTokenResponse>, RotateDinkTokenHandler>();
 builder.Services.AddScoped<IRankReloader, RankReloader>();
 
 // RankResolver is a singleton built once at startup from a point-in-time snapshot of
@@ -407,6 +446,7 @@ app.UseHttpsRedirection();
 
 app.UseCors("DevCors");
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

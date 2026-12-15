@@ -1,0 +1,218 @@
+using RngHelpdesk.Contracts.Dink;
+using RngHelpdesk.Domain.Users;
+using RngHelpdesk.Infrastructure.Persistence.Dink;
+using RngHelpdesk.Operations.Dink;
+
+namespace RngHelpdesk.Operations.Tests.Admin;
+
+public class DinkIngestHandlerTests
+{
+    private const string Token = "secret-token";
+    private const string Hook = "https://discord.com/api/webhooks/1/abc";
+
+    private readonly OperationsTestFixture _fixture = new();
+    private readonly InMemoryDinkIngestStore _store = new();
+    private readonly FakeDiscord _discord = new();
+    private DinkRsnRateLimiter _limiter = new();
+
+    private sealed class FakeDiscord : IDiscordWebhookClient
+    {
+        public List<(string Url, string Payload, byte[]? Screenshot)> Sent { get; } = [];
+        public int FailFirst { get; set; }
+
+        public Task<DiscordSendResult> SendAsync(string url, string payload, byte[]? shot, string? name, CancellationToken ct = default)
+        {
+            if (FailFirst > 0)
+            {
+                FailFirst--;
+                Sent.Add((url, payload, shot));
+                return Task.FromResult(DiscordSendResult.Fail("Discord answered 500"));
+            }
+
+            Sent.Add((url, payload, shot));
+            return Task.FromResult(DiscordSendResult.Ok());
+        }
+    }
+
+    private IngestDinkNotificationHandler Handler() => new(
+        _store, _store, _store, _store, _discord, _fixture.UserSummaryProjection, _limiter,
+        TimeProvider.System, retryDelays: [TimeSpan.Zero, TimeSpan.Zero]);
+
+    private async Task SetUpAsync(string rsn = "Zezima", string? primaryHook = Hook)
+    {
+        await _store.SetHashAsync(DinkTokenHash.Compute(Token), 1);
+        if (primaryHook is not null)
+            await _store.UpdateChannelAsync(1, "Primary", primaryHook);
+        await _fixture.CreateAndDispatchUserAsync(
+            TestUsers.DefaultActingUserId, new DiscordAccount(10, "discord10"), [new RunescapeAccount(rsn)]);
+    }
+
+    private static string Payload(string type = "LOOT", string rsn = "Zezima", string hash = "h1")
+        => $$"""{"type":"{{type}}","playerName":"{{rsn}}","dinkAccountHash":"{{hash}}","content":"hi"}""";
+
+    private Task<DinkIngestOutcome> IngestAsync(string? payload, string token = Token, byte[]? shot = null)
+        => Handler().Handle(new IngestDinkNotificationCommand(token, payload, shot, "image.png"))
+            .ContinueWith(t => t.Result.Value!.Outcome);
+
+    [Fact]
+    public async Task BadToken_IsRejectedAndLogged_NothingSent()
+    {
+        await SetUpAsync();
+
+        Assert.Equal(DinkIngestOutcome.InvalidToken, await IngestAsync(Payload(), token: "nope"));
+        Assert.Empty(_discord.Sent);
+        Assert.False(_store.Entries.Single().Accepted);
+    }
+
+    [Fact]
+    public async Task NoTokenIssued_RejectsEverything()
+    {
+        await _fixture.CreateAndDispatchUserAsync(TestUsers.DefaultActingUserId, new DiscordAccount(10, "d"), [new RunescapeAccount("Zezima")]);
+
+        Assert.Equal(DinkIngestOutcome.InvalidToken, await IngestAsync(Payload()));
+        Assert.Empty(_discord.Sent);
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("""{"type":"LOOT"}""")]
+    [InlineData("")]
+    public async Task BadPayload_IsRejectedAndLogged(string payload)
+    {
+        await SetUpAsync();
+
+        Assert.Equal(DinkIngestOutcome.InvalidPayload, await IngestAsync(payload));
+        Assert.Empty(_discord.Sent);
+        Assert.Single(_store.Entries);
+    }
+
+    [Fact]
+    public async Task UnlinkedRsn_IsRejected()
+    {
+        await SetUpAsync();
+
+        Assert.Equal(DinkIngestOutcome.UnknownPlayer, await IngestAsync(Payload(rsn: "Stranger")));
+        Assert.Empty(_discord.Sent);
+        Assert.Equal("Stranger", _store.Entries.Single().Rsn);
+    }
+
+    [Fact]
+    public async Task DeactivatedMember_IsRejected()
+    {
+        await SetUpAsync();
+        var summary = await _fixture.UserSummaryProjection.GetByRunescapeUsernameAsync("Zezima");
+        var user = await _fixture.UserRepository.GetByIdAsync(summary!.UserId);
+        user.Deactivate(TestUsers.DefaultActingUserId);
+        _fixture.EventDispatcher.Dispatch(await _fixture.UserRepository.SaveAsync(user));
+
+        Assert.Equal(DinkIngestOutcome.InactiveMember, await IngestAsync(Payload()));
+        Assert.Empty(_discord.Sent);
+    }
+
+    [Fact]
+    public async Task HashMismatch_IsRejected_AfterFirstUseBinds()
+    {
+        await SetUpAsync();
+
+        Assert.Equal(DinkIngestOutcome.Relayed, await IngestAsync(Payload(hash: "h1")));
+        Assert.Equal(DinkIngestOutcome.Relayed, await IngestAsync(Payload(hash: "h1")));
+        Assert.Equal(DinkIngestOutcome.HashMismatch, await IngestAsync(Payload(hash: "other")));
+        Assert.Equal(2, _discord.Sent.Count);
+    }
+
+    [Fact]
+    public async Task RsnMatchIgnoresCaseAndNonBreakingSpaces()
+    {
+        await SetUpAsync("Iron Man");
+
+        Assert.Equal(DinkIngestOutcome.Relayed, await IngestAsync(Payload(rsn: "iron man")));
+    }
+
+    [Fact]
+    public async Task Valid_RelaysOriginalPayloadAndScreenshot_ToPrimary()
+    {
+        await SetUpAsync();
+        var shot = new byte[] { 1, 2, 3 };
+        var payload = Payload();
+
+        Assert.Equal(DinkIngestOutcome.Relayed, await IngestAsync(payload, shot: shot));
+
+        var sent = Assert.Single(_discord.Sent);
+        Assert.Equal(Hook, sent.Url);
+        Assert.Equal(payload, sent.Payload);
+        Assert.Equal(shot, sent.Screenshot);
+        var entry = Assert.Single(_store.Entries);
+        Assert.True(entry.Accepted);
+        Assert.Equal(payload, entry.PayloadJson);
+        Assert.Equal("LOOT", entry.Type);
+    }
+
+    [Fact]
+    public async Task MappedType_GoesToItsChannel_AndUnmappedFallsBackToPrimary()
+    {
+        await SetUpAsync();
+        var deaths = await _store.AddChannelAsync("Deaths", "https://discord.com/api/webhooks/2/d");
+        await _store.SetTypeRouteAsync("DEATH", deaths);
+
+        await IngestAsync(Payload("DEATH"));
+        await IngestAsync(Payload("LEVEL"));
+
+        Assert.Equal("https://discord.com/api/webhooks/2/d", _discord.Sent[0].Url);
+        Assert.Equal(Hook, _discord.Sent[1].Url);
+    }
+
+    [Fact]
+    public async Task DroppedType_IsLoggedAsAccepted_ButNotSent()
+    {
+        await SetUpAsync();
+        await _store.SetTypeRouteAsync("CHAT", null);
+
+        Assert.Equal(DinkIngestOutcome.Dropped, await IngestAsync(Payload("CHAT")));
+        Assert.Empty(_discord.Sent);
+        Assert.Equal("dropped", _store.Entries.Single().DiscordOutcome);
+    }
+
+    [Fact]
+    public async Task ChannelWithoutWebhook_ReturnsNoWebhook()
+    {
+        await SetUpAsync(primaryHook: null);
+
+        Assert.Equal(DinkIngestOutcome.NoWebhook, await IngestAsync(Payload()));
+        Assert.Empty(_discord.Sent);
+    }
+
+    [Fact]
+    public async Task DiscordFailure_RetriesThenSucceeds()
+    {
+        await SetUpAsync();
+        _discord.FailFirst = 2;
+
+        Assert.Equal(DinkIngestOutcome.Relayed, await IngestAsync(Payload()));
+        Assert.Equal(3, _discord.Sent.Count);
+    }
+
+    [Fact]
+    public async Task DiscordFailure_ExhaustsRetries_LogsAndReportsFailure()
+    {
+        await SetUpAsync();
+        _discord.FailFirst = 10;
+
+        Assert.Equal(DinkIngestOutcome.RelayFailed, await IngestAsync(Payload()));
+        Assert.Equal(3, _discord.Sent.Count);
+        var entry = Assert.Single(_store.Entries);
+        Assert.False(entry.Accepted);
+        Assert.Contains("500", entry.DiscordOutcome);
+    }
+
+    [Fact]
+    public async Task RateLimit_AppliesPerRsn()
+    {
+        await SetUpAsync();
+        _limiter = new DinkRsnRateLimiter(limit: 2);
+
+        Assert.Equal(DinkIngestOutcome.Relayed, await IngestAsync(Payload()));
+        Assert.Equal(DinkIngestOutcome.Relayed, await IngestAsync(Payload()));
+        Assert.Equal(DinkIngestOutcome.RateLimited, await IngestAsync(Payload()));
+        Assert.Equal(2, _discord.Sent.Count);
+    }
+}
