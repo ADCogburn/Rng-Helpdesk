@@ -22,17 +22,17 @@ podman compose up -d                         # or `docker compose up -d`; starts
 dotnet user-secrets set ConnectionStrings:RngHelpdeskDB `
   "Host=localhost;Database=rnghelpdesk_dev;Username=rnghelpdesk_app;Password=rnghelpdesk_dev_password" `
   --project RngHelpdesk.Api
-dotnet ef database update --project RngHelpdesk.Infrastructure --startup-project RngHelpdesk.Api `
-  --connection "Host=localhost;Database=rnghelpdesk_dev;Username=rnghelpdesk_app;Password=rnghelpdesk_dev_password"
+dotnet ef database update --project RngHelpdesk.Infrastructure --startup-project RngHelpdesk.Api
 ```
 
 - **The migration step is manual.** Nothing calls `Database.Migrate()` at runtime, so a fresh
   database stays schema-less and startup throws `42P01: relation "..." does not exist` until you
   run `dotnet ef database update` yourself.
-- **`--connection` is required.** `AppDbContextFactory` (the `IDesignTimeDbContextFactory` the
-  `dotnet ef` CLI uses) is hardcoded to a passwordless `rnghelpdesk_design` placeholder database so
-  new migrations can be scaffolded without real credentials. It is not a target for
-  `database update`.
+- **`database update` targets the user-secrets database.** `AppDbContextFactory` (the
+  `IDesignTimeDbContextFactory` the `dotnet ef` CLI uses) reads `ConnectionStrings:RngHelpdeskDB`
+  from the Api's user-secrets, overridden by the `ConnectionStrings__RngHelpdeskDB` environment
+  variable, and `--connection` overrides both. With none set it falls back to a placeholder that is
+  enough for `migrations add` but is not a database (ADR 0009).
 
 This Postgres is persistent local dev state (named volume `rnghelpdesk-postgres-data`). It is
 separate from the throwaway per-test-class container `RngHelpdesk.Infrastructure.Tests` starts via
