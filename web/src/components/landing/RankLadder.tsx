@@ -6,6 +6,14 @@ import { formatNumber } from '@/lib/format'
 import { rankColorVar, rankKey, rankLabel } from '@/lib/ranks'
 import { SectionHeading } from './SectionHeading'
 
+const MAX_COLUMNS = 7
+
+/** Widest row count that splits `count` ranks into evenly filled rows (12 gives 2 rows of 6). */
+function balancedColumns(count: number): number {
+  const rows = Math.max(1, Math.ceil(count / MAX_COLUMNS))
+  return Math.max(1, Math.ceil(count / rows))
+}
+
 export function RankLadder() {
   const ranks = usePublicRanks()
   const overview = usePublicOverview()
@@ -39,7 +47,10 @@ export function RankLadder() {
     )
   } else {
     body = (
-      <ol className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-7">
+      <ol
+        className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-(--ladder-cols)"
+        style={{ ['--ladder-cols' as string]: balancedColumns(ranks.data.ranks.length) }}
+      >
         {ranks.data.ranks.map((r, i) => {
           const accent = rankColorVar(r.rank)
           const count = counts.get(rankKey(r.rank))
