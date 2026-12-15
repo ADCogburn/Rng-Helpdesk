@@ -123,7 +123,7 @@ Authenticated:
   - `/admin/members/new`: create form (Discord ID + username, 0..n RSNs) → success panel showing
     generated username + temporary password once, with copy buttons and a warning.
   - `/admin/ranks`: editable threshold table with inline monotonic validation and a note that
-    changes apply to rank resolution after an API restart.
+    changes apply immediately.
 
 Guarding a self-destructive action: block promote/demote/deactivate on your own user id in the UI.
 

@@ -29,14 +29,9 @@ internal sealed class ApiTestFixture
     public InMemUserRepository UserRepository { get; } = new();
     public InMemoryEventStore EventStore { get; } = new();
     public InMemoryCredentialStore CredentialStore { get; } = new();
-    public RankResolver RankResolver { get; } = new(new InMemoryRankThresholdProvider().GetThresholdsAsync().GetAwaiter().GetResult());
-
-    /// <summary>
-    /// Separate instance from the one used to build <see cref="RankResolver"/> above, mirroring
-    /// Program.cs's split between the frozen startup snapshot and the scoped provider used per
-    /// request -- edits made through this instance don't retroactively affect RankResolver.
-    /// </summary>
     public InMemoryRankThresholdProvider RankThresholdProvider { get; } = new();
+    public RankResolver RankResolver { get; }
+    public IRankReloader RankReloader { get; }
 
     public UserSummaryProjection UserSummaryProjection { get; }
     public PointHistoryProjection PointHistoryProjection { get; }
@@ -48,8 +43,10 @@ internal sealed class ApiTestFixture
 
     public ApiTestFixture()
     {
+        RankResolver = new RankResolver(RankThresholdProvider.GetThresholdsAsync().GetAwaiter().GetResult());
         UserSummaryProjection = new UserSummaryProjection(RankResolver);
         PointHistoryProjection = new PointHistoryProjection(RankResolver);
+        RankReloader = new RankReloader(RankThresholdProvider, RankResolver, [UserSummaryProjection, PointHistoryProjection]);
 
         EventDispatcher = new SynchronousEventDispatcher(new object[]
         {
@@ -107,11 +104,20 @@ internal sealed class ApiTestFixture
 
     // -- Ranks --
 
+    public AddPointRankHandler CreateAddPointRankHandler()
+        => new(RankThresholdProvider, RankThresholdProvider, RankReloader, UserSummaryProjection);
+
+    public RenamePointRankHandler CreateRenamePointRankHandler()
+        => new(RankThresholdProvider, RankThresholdProvider, RankReloader, UserSummaryProjection);
+
+    public DeletePointRankHandler CreateDeletePointRankHandler()
+        => new(RankThresholdProvider, RankThresholdProvider, RankReloader, UserSummaryProjection);
+
     public GetRankThresholdsHandler CreateGetRankThresholdsHandler()
         => new(RankThresholdProvider);
 
     public UpdateRankThresholdHandler CreateUpdateRankThresholdHandler()
-        => new(RankThresholdProvider, RankThresholdProvider, UserSummaryProjection);
+        => new(RankThresholdProvider, RankThresholdProvider, RankReloader, UserSummaryProjection);
 
     // -- Public --
 

@@ -10,6 +10,7 @@ namespace RngHelpdesk.Operations.Admin;
 public sealed class UpdateRankThresholdHandler(
     IRankThresholdProvider rankThresholdProvider,
     IRankThresholdRepository rankThresholdRepository,
+    IRankReloader rankReloader,
     IUserSummaryReadStore userSummaryReadStore) : ICommandHandler<UpdateRankThresholdCommand>
 {
     public async Task<CommandResult> Handle(UpdateRankThresholdCommand command, CancellationToken cancellationToken = default)
@@ -54,6 +55,7 @@ public sealed class UpdateRankThresholdHandler(
         return await CommandHandler.ExecuteAsync(async () =>
         {
             await rankThresholdRepository.UpdatePointsRequiredAsync(command.Rank, command.PointsRequired, cancellationToken);
+            await rankReloader.ReloadAsync(cancellationToken);
         });
     }
 }

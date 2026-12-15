@@ -107,9 +107,12 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   reach the same instances through `SynchronousEventDispatcher`.
 - A projection handler that throws during replay is caught, logged and skipped, but the checkpoint still
   advances, so a poison event is permanently missed by that one projection (no retry/dead-letter).
-- `RankResolver` is a singleton built from a threshold snapshot taken once at startup (before
-  `builder.Build()`). Threshold edits via `RankThresholdsController` don't affect rank resolution
-  until restart. `UpdateRankThresholdHandler` keeps point-rank thresholds unique and the lowest at 0; staff-rank guides are unconstrained.
+- `RankResolver` is a singleton seeded from a threshold snapshot taken once at startup (before
+  `builder.Build()`). Every threshold write (`RankThresholdsController`) ends with
+  `IRankReloader.ReloadAsync`, which refreshes the resolver from the database and has each
+  `IRankDependentProjection` (`UserSummaryProjection`, `PointHistoryProjection`) recompute its cached
+  ranks, so changes apply with no restart. A new projection that caches ranks must implement that
+  interface and be registered as one. `UpdateRankThresholdHandler` keeps point-rank thresholds unique and the lowest at 0; staff-rank guides are unconstrained.
 - Nothing calls `Database.Migrate()` at runtime; migrations are applied by hand, locally
   (`docs/dev/local-setup.md`) and in production (`docs/dev/deploy-cloudflare.md`).
 - Development startup seeds an Owner user and `admin`/`password` credentials. Both halves are
@@ -139,8 +142,11 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   to Owner) are fixed in code and also have a row (`IsStaff`), but `RankResolver` ignores those, so
   points never earn one. A rank travels as `RankRef(Id?, Name)`: point ranks by id, staff ranks with a
   null id; compare with `IsSameRank`, never by name. `PUT rankthresholds/{id}` edits a point rank,
-  `PUT rankthresholds/staff/{name}` a staff guide. Public
-  endpoints list point ranks only. `UpdateRankThresholdHandler` lets only Owner-level actors edit
+  `PUT rankthresholds/staff/{name}` a staff guide. Owner-level actors only (`OwnerOnly`, re-checked in
+  the handlers) add (`POST rankthresholds`), rename (`PUT rankthresholds/{id}/name`) and delete
+  (`DELETE rankthresholds/{id}`) point ranks: names are unique ignoring case, at most 50 characters,
+  and never a staff rank name; the lowest point rank cannot be deleted, and members of a deleted rank
+  resolve to the next lower one. Public endpoints list point ranks only. `UpdateRankThresholdHandler` lets only Owner-level actors edit
   a staff-rank threshold. `ChangeUserRoleHandler` lets only Owner-level actors change roles, via
   `PUT admin/{id}/role`; only a Site Administrator may assign or remove `SiteAdministrator`; the
   Owner role is never assigned there.

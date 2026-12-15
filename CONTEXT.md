@@ -52,7 +52,7 @@ The standing a member holds in the clan: either a point rank or a staff rank.
 _Avoid_: Role, app role, tier
 
 **Point rank**:
-A rank earned by reaching its rank threshold in clan points. Each has a stable id and an editable name, stored in the database, and ranks order by their points. Seeded as Bronze, Iron, Steel, Mithril, Adamant, Rune, Dragon, Sapphire, Emerald, Ruby, Diamond, Dragonstone (ids 1 to 12); Dragonstone is the top. No two point ranks share a threshold, and the lowest stays at 0.
+A rank earned by reaching its rank threshold in clan points. Each has a stable id and an editable name, stored in the database, and ranks order by their points. Seeded as Bronze, Iron, Steel, Mithril, Adamant, Rune, Dragon, Sapphire, Emerald, Ruby, Diamond, Dragonstone (ids 1 to 12); Dragonstone is the top. No two point ranks share a threshold, and the lowest stays at 0. Only the Owner and Site Administrator add, rename or delete point ranks, and a new one can sit anywhere on the ladder. The lowest cannot be deleted; when a rank is deleted its members hold the next lower rank. Names are unique ignoring case and never a staff rank name. Changes apply at once.
 
 **Staff rank**:
 A rank assigned to run the clan, never earned, that overrides the member's point rank. From lowest to highest: Administrator (bronze key), Onyx, Zenyte, Deputy Owner (silver key), Owner (gold key). Every staff rank gives the member **admin** status. Only the Owner assigns them. Staff keep earning clan points, and a member who loses a staff rank shows the point rank their points give them.
@@ -66,4 +66,4 @@ A hidden role with the same access as the Owner, shown to everyone, in every vie
 _Avoid_: Super admin
 
 **Rank threshold**:
-The number of clan points tied to a rank. For a point rank it is what a member needs to hold it. A staff rank has one too, but points never grant it: it is only a guide for when a member is ready for promotion. Any admin can change the thresholds of point ranks; only the Owner and Site Administrator can change those of staff ranks. Staff-rank guides are independent of point-rank thresholds.
+The number of clan points tied to a rank. For a point rank it is what a member needs to hold it. A staff rank has one too, but points never grant it: it is only a guide for when a member is ready for promotion. Any admin can change the thresholds of point ranks (but not add, rename or delete them); only the Owner and Site Administrator can change those of staff ranks. Staff-rank guides are independent of point-rank thresholds.

@@ -4,6 +4,8 @@ namespace RngHelpdesk.Infrastructure.Persistence.Points;
 
 public sealed class InMemoryRankThresholdProvider : IRankThresholdProvider, IRankThresholdRepository
 {
+    private int _nextId = 13;
+
     private readonly List<RankThreshold> _thresholds =
     [
         new(RankRef.Point(1, "Bronze"), 0),
@@ -38,6 +40,35 @@ public sealed class InMemoryRankThresholdProvider : IRankThresholdProvider, IRan
             throw new InvalidOperationException($"'{rank}' has no configurable point threshold.");
 
         _thresholds[index] = new RankThreshold(_thresholds[index].Rank, pointsRequired);
+
+        return Task.CompletedTask;
+    }
+
+    public Task<RankRef> AddPointRankAsync(string name, int pointsRequired, CancellationToken ct = default)
+    {
+        var rank = RankRef.Point(_nextId++, name);
+
+        _thresholds.Add(new RankThreshold(rank, pointsRequired));
+
+        return Task.FromResult(rank);
+    }
+
+    public Task RenamePointRankAsync(int id, string name, CancellationToken ct = default)
+    {
+        var index = _thresholds.FindIndex(t => !t.IsStaff && t.Rank.Id == id);
+
+        if (index < 0)
+            throw new InvalidOperationException($"Point rank {id} does not exist.");
+
+        _thresholds[index] = new RankThreshold(RankRef.Point(id, name), _thresholds[index].PointsRequired);
+
+        return Task.CompletedTask;
+    }
+
+    public Task DeletePointRankAsync(int id, CancellationToken ct = default)
+    {
+        if (_thresholds.RemoveAll(t => !t.IsStaff && t.Rank.Id == id) == 0)
+            throw new InvalidOperationException($"Point rank {id} does not exist.");
 
         return Task.CompletedTask;
     }

@@ -9,6 +9,7 @@ namespace RngHelpdesk.Infrastructure.Points;
 
 public sealed class PointHistoryProjection :
     IProjectionState,
+    IRankDependentProjection,
     IProjectionHandler<UserCreatedEvent>,
     IProjectionHandler<ClanPointsChangedEvent>,
     IProjectionHandler<UserAppRoleChangedEvent>,
@@ -19,7 +20,12 @@ public sealed class PointHistoryProjection :
         public int TotalPoints;
         public AppRole AppRole = AppRole.Member;
         public List<PointHistoryItem> History = new();
+
+        // What each History entry's ranks were derived from, so they can be derived again.
+        public List<RankInputs> Inputs = new();
     }
+
+    private readonly record struct RankInputs(AppRole RoleBefore, int PointsBefore, AppRole RoleAfter, int PointsAfter);
 
     private readonly Dictionary<ulong, UserPointState> _store = new();
     private readonly RankResolver _rankResolver;
@@ -60,6 +66,30 @@ public sealed class PointHistoryProjection :
         return _rankResolver.Resolve(state.AppRole, state.TotalPoints);
     }
 
+    public void RecomputeRanks()
+    {
+        lock (_lock)
+        {
+            foreach (var state in _store.Values)
+            {
+                for (var i = 0; i < state.History.Count; i++)
+                {
+                    var item = state.History[i];
+                    var inputs = state.Inputs[i];
+
+                    state.History[i] = new PointHistoryItem
+                    {
+                        Delta = item.Delta,
+                        Reason = item.Reason,
+                        OccurredAt = item.OccurredAt,
+                        RankBefore = item.RankBefore is null ? null : _rankResolver.Resolve(inputs.RoleBefore, inputs.PointsBefore),
+                        RankAfter = _rankResolver.Resolve(inputs.RoleAfter, inputs.PointsAfter)
+                    };
+                }
+            }
+        }
+    }
+
     #region Projections
 
     public void Project(UserCreatedEvent e)
@@ -86,7 +116,8 @@ public sealed class PointHistoryProjection :
                         RankBefore = null,
                         RankAfter = initialRank
                     }
-                }
+                },
+                Inputs = { new RankInputs(initialRole, 0, initialRole, 0) }
             };
         }
     }
@@ -99,6 +130,7 @@ public sealed class PointHistoryProjection :
                 return;
 
             var rankBefore = GetDisplayedRank(state);
+            var roleBefore = state.AppRole;
 
             state.AppRole = e.NewRole;
 
@@ -112,6 +144,7 @@ public sealed class PointHistoryProjection :
                 RankBefore = rankBefore,
                 RankAfter = rankAfter
             });
+            state.Inputs.Add(new RankInputs(roleBefore, state.TotalPoints, state.AppRole, state.TotalPoints));
         }
     }
 
@@ -123,6 +156,7 @@ public sealed class PointHistoryProjection :
                 return;
 
             var rankBefore = GetDisplayedRank(state);
+            var pointsBefore = state.TotalPoints;
 
             state.TotalPoints += e.Delta;
 
@@ -136,6 +170,7 @@ public sealed class PointHistoryProjection :
                 RankBefore = rankBefore,
                 RankAfter = rankAfter
             });
+            state.Inputs.Add(new RankInputs(state.AppRole, pointsBefore, state.AppRole, state.TotalPoints));
         }
     }
 

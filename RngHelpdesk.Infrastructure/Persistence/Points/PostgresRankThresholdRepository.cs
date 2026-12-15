@@ -23,4 +23,32 @@ public sealed class PostgresRankThresholdRepository : IRankThresholdRepository
 
         await _db.SaveChangesAsync(ct);
     }
+
+    public async Task<RankRef> AddPointRankAsync(string name, int pointsRequired, CancellationToken ct = default)
+    {
+        var row = new RankThresholdRow { Name = name, PointsRequired = pointsRequired, IsStaff = false };
+
+        _db.Set<RankThresholdRow>().Add(row);
+        await _db.SaveChangesAsync(ct);
+
+        return RankRef.Point(row.Id, row.Name);
+    }
+
+    public async Task RenamePointRankAsync(int id, string name, CancellationToken ct = default)
+    {
+        var row = await _db.Set<RankThresholdRow>().SingleAsync(x => !x.IsStaff && x.Id == id, ct);
+
+        row.Name = name;
+
+        await _db.SaveChangesAsync(ct);
+    }
+
+    public async Task DeletePointRankAsync(int id, CancellationToken ct = default)
+    {
+        var row = await _db.Set<RankThresholdRow>().SingleAsync(x => !x.IsStaff && x.Id == id, ct);
+
+        _db.Set<RankThresholdRow>().Remove(row);
+
+        await _db.SaveChangesAsync(ct);
+    }
 }
