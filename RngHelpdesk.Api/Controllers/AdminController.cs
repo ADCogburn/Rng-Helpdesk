@@ -64,6 +64,23 @@ public sealed class AdminController(
     }
 
     /// <summary>
+    /// Sets a member's staff rank (Administrator, Onyx, Zenyte or Deputy Owner), or Member to remove it.
+    /// Only the Owner can. Site Administrator can only be assigned by a Site Administrator.
+    /// </summary>
+    [HttpPut("{id:long}/role")]
+    public async Task<IActionResult> SetRole(ulong id, [FromBody] SetRoleDto request, CancellationToken cancellationToken)
+    {
+        var command = new ChangeUserRoleCommand(User.GetUserId(), id, request.Role);
+
+        var result = await changeUserRoleHandler.Handle(command, cancellationToken);
+
+        if (!result.Success)
+            return BadRequest(result.Error);
+
+        return NoContent();
+    }
+
+    /// <summary>
     /// Removes administrative privileges from a user.
     /// </summary>
     [HttpPost("{id:long}/demote")]

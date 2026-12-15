@@ -2,6 +2,7 @@ namespace RngHelpdesk.Contracts.Common.Ranks;
 
 public enum Rank
 {
+    // Point ranks: earned by clan points.
     Bronze,
     Iron,
     Steel,
@@ -14,10 +15,11 @@ public enum Rank
     Ruby,
     Diamond,
     Dragonstone,
+
+    // Staff ranks: assigned, lowest to highest.
+    Administrator,
     Onyx,
     Zenyte,
-
-    Administrator,
     DeputyOwner,
     Owner
 }

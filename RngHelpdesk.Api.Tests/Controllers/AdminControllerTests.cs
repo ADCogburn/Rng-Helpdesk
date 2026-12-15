@@ -26,6 +26,17 @@ public class AdminControllerTests
         return controller;
     }
 
+    /// <summary>Makes the acting user an Owner, who alone can change staff ranks.</summary>
+    private async Task SeedActingOwnerAsync()
+    {
+        var owner = await _fixture.CreateAndDispatchUserAsync(
+            TestUsers.DefaultActingUserId,
+            new Domain.Users.DiscordAccount(TestUsers.DefaultActingUserId, "owner"));
+
+        _fixture.EventDispatcher.Dispatch(await _fixture.UserRoleService.ChangeRoleAsync(
+            owner.Id, owner.Id, AppRole.Member, AppRole.Owner));
+    }
+
     [Fact]
     public async Task CreateUser_ValidRequest_ReturnsCreatedAtActionWithResponse()
     {
@@ -73,6 +84,7 @@ public class AdminControllerTests
     [Fact]
     public async Task AdminUser_TargetUserExists_ReturnsNoContentAndPromotesToAdministrator()
     {
+        await SeedActingOwnerAsync();
         var user = await _fixture.CreateAndDispatchUserAsync(TestUsers.DefaultActingUserId, TestUsers.ValidDiscordAccount());
         var controller = CreateController();
 
@@ -87,6 +99,7 @@ public class AdminControllerTests
     [Fact]
     public async Task AdminUser_TargetUserDoesNotExist_ReturnsBadRequestWithHandlerError()
     {
+        await SeedActingOwnerAsync();
         var controller = CreateController();
 
         var result = await controller.AdminUser(999, CancellationToken.None);
@@ -98,6 +111,7 @@ public class AdminControllerTests
     [Fact]
     public async Task DeAdminUser_TargetUserExists_ReturnsNoContentAndDemotesToMember()
     {
+        await SeedActingOwnerAsync();
         var user = await _fixture.CreateAndDispatchUserAsync(TestUsers.DefaultActingUserId, TestUsers.ValidDiscordAccount());
         await CreateController().AdminUser(user.Id, CancellationToken.None);
         var controller = CreateController();
@@ -113,6 +127,7 @@ public class AdminControllerTests
     [Fact]
     public async Task DeAdminUser_TargetUserDoesNotExist_ReturnsBadRequestWithHandlerError()
     {
+        await SeedActingOwnerAsync();
         var controller = CreateController();
 
         var result = await controller.DeAdminUser(999, CancellationToken.None);

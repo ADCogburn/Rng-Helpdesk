@@ -6,7 +6,7 @@ const thresholds: RankThreshold[] = [
   { rank: 'Bronze', pointsRequired: 0 },
   { rank: 'Iron', pointsRequired: 100 },
   { rank: 'Steel', pointsRequired: 300 },
-  { rank: 'Zenyte', pointsRequired: 1000 },
+  { rank: 'Dragonstone', pointsRequired: 1000 },
 ]
 
 describe('rankProgress', () => {
@@ -34,7 +34,7 @@ describe('rankProgress', () => {
   })
 
   it('treats the top point-based rank as max', () => {
-    expect(rankProgress(5000, 'Zenyte', thresholds)).toEqual({ status: 'max' })
+    expect(rankProgress(5000, 'Dragonstone', thresholds)).toEqual({ status: 'max' })
   })
 
   it('treats admin-tier ranks as role-based, not points-based', () => {

@@ -16,9 +16,9 @@ describe('validateSignInName', () => {
 describe('canChangeSignInNameOf', () => {
   it('allows only members ranked strictly below the viewer', () => {
     expect(canChangeSignInNameOf('Administrator', 'Member')).toBe(true)
-    expect(canChangeSignInNameOf('Owner', 'SuperAdministrator')).toBe(true)
+    expect(canChangeSignInNameOf('Owner', 'DeputyOwner')).toBe(true)
     expect(canChangeSignInNameOf('Administrator', 'Administrator')).toBe(false)
-    expect(canChangeSignInNameOf('SuperAdministrator', 'Owner')).toBe(false)
+    expect(canChangeSignInNameOf('DeputyOwner', 'Owner')).toBe(false)
     expect(canChangeSignInNameOf(undefined, 'Member')).toBe(false)
   })
 })

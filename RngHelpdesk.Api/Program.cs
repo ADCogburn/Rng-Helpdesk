@@ -110,14 +110,10 @@ builder.Services.AddCors(options =>
 builder.Services.AddAuthorization(opt =>
 {
     opt.AddPolicy(AuthPolicies.AdminPlus, policy =>
-        policy.RequireRole(
-            AppRole.Administrator.ToString(),
-            AppRole.SuperAdministrator.ToString(),
-            AppRole.Owner.ToString()));
+        policy.RequireRole(AppRoleExtensions.StaffRoleNames.ToArray()));
 
     opt.AddPolicy(AuthPolicies.OwnerOnly, policy =>
-        policy.RequireRole(
-            AppRole.Owner.ToString()));
+        policy.RequireRole(AppRoleExtensions.OwnerAccessRoleNames.ToArray()));
 
     opt.AddPolicy(AuthPolicies.DiscordBotOnly, policy =>
         policy.RequireClaim("client_type", "discord_bot"));

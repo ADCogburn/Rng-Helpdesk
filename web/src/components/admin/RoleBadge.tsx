@@ -5,8 +5,11 @@ import { roleLabel } from '@/lib/ranks'
 const tones: Record<AppRole, BadgeTone> = {
   Member: 'neutral',
   Administrator: 'info',
-  SuperAdministrator: 'warning',
+  Onyx: 'info',
+  Zenyte: 'info',
+  DeputyOwner: 'warning',
   Owner: 'primary',
+  SiteAdministrator: 'info',
 }
 
 export function RoleBadge({ role }: { role: AppRole }) {

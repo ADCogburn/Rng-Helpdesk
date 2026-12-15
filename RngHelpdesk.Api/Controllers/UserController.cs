@@ -32,7 +32,12 @@ public sealed class UsersController(
     public async Task<ActionResult<GetAllUsersResponse>> GetAllUsers(CancellationToken cancellationToken)
     {
         var result = await getAllUsersHandler.Handle(new GetAllUsersQuery(), cancellationToken);
-        return Ok(result.Value);
+
+        return Ok(new GetAllUsersResponse
+        {
+            TotalCount = result.Value!.TotalCount,
+            Users = result.Value.Users.Select(u => u.VisibleTo(User)).ToList()
+        });
     }
 
     /// <summary>
@@ -50,7 +55,7 @@ public sealed class UsersController(
         if (!result.Success)
             return NotFound(result.Error);
 
-        return Ok(result.Value);
+        return Ok(result.Value!.VisibleTo(User));
     }
 
     /// <summary>
@@ -68,7 +73,7 @@ public sealed class UsersController(
         if (!result.Success)
             return NotFound(result.Error);
 
-        return Ok(result.Value);
+        return Ok(result.Value!.VisibleTo(User));
     }
 
     /// <summary>
@@ -86,7 +91,7 @@ public sealed class UsersController(
         if (!result.Success)
             return NotFound(result.Error);
 
-        return Ok(result.Value);
+        return Ok(new GetUsersResponse(result.Value!.Users.Select(u => u.VisibleTo(User)).ToList()));
     }
 
     /// <summary>

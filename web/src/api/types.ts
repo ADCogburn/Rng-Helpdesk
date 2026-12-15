@@ -1,7 +1,8 @@
 ﻿// Mirrors the API contract in docs/ui/PLAN.md. Discord/user ids are strings on the wire
 // (they exceed Number.MAX_SAFE_INTEGER), enums serialize as strings.
 
-export type AppRole = 'Member' | 'Administrator' | 'SuperAdministrator' | 'Owner'
+export type AppRole =
+  'Member' | 'Administrator' | 'Onyx' | 'Zenyte' | 'DeputyOwner' | 'Owner' | 'SiteAdministrator'
 
 export const POINT_RANKS = [
   'Bronze',
@@ -16,10 +17,9 @@ export const POINT_RANKS = [
   'Ruby',
   'Diamond',
   'Dragonstone',
-  'Onyx',
-  'Zenyte',
 ] as const
-export const ROLE_RANKS = ['Administrator', 'DeputyOwner', 'Owner'] as const
+/** Staff ranks, lowest to highest. */
+export const ROLE_RANKS = ['Administrator', 'Onyx', 'Zenyte', 'DeputyOwner', 'Owner'] as const
 
 export type PointRank = (typeof POINT_RANKS)[number]
 export type RoleRank = (typeof ROLE_RANKS)[number]

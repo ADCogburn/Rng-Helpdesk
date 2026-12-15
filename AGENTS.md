@@ -128,8 +128,18 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
 - Controllers map `CommandResult`/`QueryResult` to `Ok`/`NotFound`/`BadRequest`/`NoContent`, either
   with a `switch` on `ResultStatus` or an `if (!result.Success)` check. Match the style already in
   the controller you are editing.
-- Auth policies (`Security/AuthPolicies.cs`): `AdminPlus` (Administrator/SuperAdministrator/Owner),
-  `OwnerOnly`, `DiscordBotOnly` (`client_type` claim). Use `User.GetUserId()`
+- Roles and ranks: `AppRole` values are persisted in stored events, so never renumber them; compare
+  roles with `AppRole.Authority()`, never by numeric order. Staff roles are Administrator, Onyx,
+  Zenyte, DeputyOwner (identical access) and Owner; `SiteAdministrator` is a hidden Owner-level
+  role. `RankHelper` shows it as `Rank.Administrator`; `AppRole.VisibleTo(viewer)` masks it as
+  Administrator for everyone but another Site Administrator (`/auth/me` is the one place a Site
+  Administrator sees their own role), and handlers treat it as non-existent to others. Point ranks
+  are the thresholds in the store (Bronze to Dragonstone); Onyx and Zenyte are staff ranks with no
+  threshold. `ChangeUserRoleHandler` lets only Owner-level actors change roles, via
+  `PUT admin/{id}/role`; only a Site Administrator may assign or remove `SiteAdministrator`; the
+  Owner role is never assigned there.
+- Auth policies (`Security/AuthPolicies.cs`): `AdminPlus` (every staff role),
+  `OwnerOnly` (Owner and Site Administrator), `DiscordBotOnly` (`client_type` claim). Use `User.GetUserId()`
   (`Api/Helpers/ClaimsPrincipalExtensions`) for the acting user's id.
 - JWT: tokens expire after 8 hours, and expiry is enforced everywhere except Development
   (`StartupConfiguration.JwtValidationParameters`), where long-lived local sessions are deliberate.

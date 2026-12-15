@@ -1,16 +1,11 @@
 ﻿import { Gem } from 'lucide-react'
 import { usePublicOverview, usePublicRanks } from '@/api/hooks/public'
-import { POINT_RANKS, type PointRank } from '@/api/types'
+import { POINT_RANKS } from '@/api/types'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatNumber } from '@/lib/format'
 import { rankColorVar, rankLabel } from '@/lib/ranks'
 import { SectionHeading } from './SectionHeading'
-
-/** Onyx is near-black and vanishes on the dark theme, so give it a visible stand-in. */
-function accentFor(rank: PointRank) {
-  return rank === 'Onyx' ? 'var(--color-muted)' : rankColorVar(rank)
-}
 
 export function RankLadder() {
   const ranks = usePublicRanks()
@@ -47,7 +42,7 @@ export function RankLadder() {
     body = (
       <ol className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-7">
         {ranks.data.ranks.map((r, i) => {
-          const accent = accentFor(r.rank)
+          const accent = rankColorVar(r.rank)
           const count = counts.get(r.rank)
           return (
             <li

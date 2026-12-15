@@ -17,11 +17,9 @@ public sealed class InMemoryRankThresholdProvider : IRankThresholdProvider, IRan
         new(Rank.Emerald, 750),
         new(Rank.Ruby, 1000),
         new(Rank.Diamond, 2000),
-        new(Rank.Dragonstone, 3000),
-        new(Rank.Onyx, 4000),
-        new(Rank.Zenyte, 5000)
+        new(Rank.Dragonstone, 3000)
 
-        // Admins don't require a specific threshold and the ranks are overriden when an Admin rank exists.
+        // Staff ranks have no threshold; they override the point rank while assigned.
     ];
 
     public Task<IReadOnlyList<RankThreshold>> GetThresholdsAsync(CancellationToken ct = default)

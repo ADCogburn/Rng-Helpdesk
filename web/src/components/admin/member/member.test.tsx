@@ -47,11 +47,11 @@ describe('rules', () => {
 
   it('applies role rules and the self check', () => {
     expect(canPromote('Member')).toBe(true)
-    expect(
-      ['Administrator', 'SuperAdministrator', 'Owner'].some((r) => canPromote(r as AppRole)),
-    ).toBe(false)
+    expect(['Administrator', 'DeputyOwner', 'Owner'].some((r) => canPromote(r as AppRole))).toBe(
+      false,
+    )
     expect(canDemote('Administrator')).toBe(true)
-    expect(['Member', 'SuperAdministrator', 'Owner'].some((r) => canDemote(r as AppRole))).toBe(
+    expect(['Member', 'Owner', 'SiteAdministrator'].some((r) => canDemote(r as AppRole))).toBe(
       false,
     )
     expect(isSelf('1', '1')).toBe(true)

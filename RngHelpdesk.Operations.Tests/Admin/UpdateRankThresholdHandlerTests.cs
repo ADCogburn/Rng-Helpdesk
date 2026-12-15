@@ -77,8 +77,8 @@ public class UpdateRankThresholdHandlerTests
     {
         var handler = CreateHandler();
 
-        // Zenyte has no next neighbor among configurable ranks.
-        var result = await handler.Handle(new UpdateRankThresholdCommand(Rank.Zenyte, 6000));
+        // Dragonstone has no next neighbor among configurable ranks.
+        var result = await handler.Handle(new UpdateRankThresholdCommand(Rank.Dragonstone, 6000));
 
         Assert.Equal(ResultStatus.Success, result.Status);
     }

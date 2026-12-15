@@ -22,7 +22,7 @@ export const clan = {
       {
         icon: 'trophy',
         title: 'Earn your rank',
-        body: 'Clan points for participation climb a 14-tier ladder from Bronze to Zenyte.',
+        body: 'Clan points for participation climb a 12-tier ladder from Bronze to Dragonstone.',
       },
       {
         icon: 'heart',

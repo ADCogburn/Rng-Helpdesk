@@ -90,7 +90,7 @@ describe('route guards', () => {
     expect(await screen.findByRole('heading', { name: 'Me' })).toBeInTheDocument()
   })
 
-  it.each(['Administrator', 'SuperAdministrator', 'Owner'])('lets %s into /admin', async (role) => {
+  it.each(['Administrator', 'DeputyOwner', 'Owner'])('lets %s into /admin', async (role) => {
     localStorage.setItem('rng-token', 't')
     mockMe(role)
     renderAt('/admin')

@@ -28,7 +28,11 @@ public sealed class ResetMemberPasswordHandler(
 
         var actor = await userSummaryReadStore.GetByIdAsync(command.ActingUserId, cancellationToken);
 
-        if (actor is null || actor.AppRole <= target.AppRole)
+        // The Site Administrator is hidden, so to anyone else that member does not exist.
+        if (actor is not null && target.AppRole == AppRole.SiteAdministrator && actor.AppRole != AppRole.SiteAdministrator)
+            return CommandResult<ResetMemberPasswordResponse>.NotFound("User not found.");
+
+        if (actor is null || actor.AppRole.Authority() <= target.AppRole.Authority())
             return CommandResult<ResetMemberPasswordResponse>.Fail(RankMessage);
 
         var temporaryPassword = await credentialStore.ResetPasswordAsync(command.TargetUserId, cancellationToken);

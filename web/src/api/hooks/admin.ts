@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../client'
 import { queryKeys } from '../queryKeys'
 import type {
+  AppRole,
   CreateUserRequest,
   CreateUserResponse,
   MemberSignInNameResponse,
@@ -32,6 +33,21 @@ export function useAdminAction(action: AdminAction) {
   return useMutation({
     mutationFn: (id: string) => api.post(`/admin/${enc(id)}/${action}`),
     onSuccess: (_data, id) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.users.detail(id) })
+      void qc.invalidateQueries({ queryKey: ['users', id] })
+      void qc.invalidateQueries({ queryKey: queryKeys.users.list })
+      void qc.invalidateQueries({ queryKey: ['public'] })
+    },
+  })
+}
+
+/** Sets a member's staff rank, or Member to remove it. Owner-level staff only. */
+export function useSetRole() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, role }: { id: string; role: AppRole }) =>
+      api.put(`/admin/${enc(id)}/role`, { role }),
+    onSuccess: (_data, { id }) => {
       void qc.invalidateQueries({ queryKey: queryKeys.users.detail(id) })
       void qc.invalidateQueries({ queryKey: ['users', id] })
       void qc.invalidateQueries({ queryKey: queryKeys.users.list })

@@ -1,4 +1,5 @@
 ﻿import type { AppRole, PointHistoryEvent } from '@/api/types'
+import { ASSIGNABLE_ROLES, hasOwnerAccess } from '@/auth/roles'
 
 /** RSN rule from docs/ui/PLAN.md. */
 export const RSN_PATTERN = /^(?! )[A-Za-z0-9 -]{1,12}(?<! )$/
@@ -34,8 +35,12 @@ export const isSelf = (viewerId: string | undefined, memberId: string) => viewer
 
 /** Only plain Members can be promoted. */
 export const canPromote = (role: AppRole) => role === 'Member'
-/** Only Administrators can be demoted; Owner/SuperAdministrator are never changed here. */
-export const canDemote = (role: AppRole) => role === 'Administrator'
+/** Any assigned admin tier can be demoted; Owner and Site Administrator are never changed here. */
+export const canDemote = (role: AppRole) => ASSIGNABLE_ROLES.includes(role)
+
+/** Only the Owner (or Site Administrator) can set a member's staff rank, and not their own. */
+export const canSetStaffRank = (viewer: AppRole | undefined, target: AppRole) =>
+  hasOwnerAccess(viewer) && (target === 'Member' || ASSIGNABLE_ROLES.includes(target))
 
 export const SELF_ACTION_HINT = "You can't do this to your own account."
 

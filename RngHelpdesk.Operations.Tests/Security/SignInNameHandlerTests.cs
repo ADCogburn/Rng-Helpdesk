@@ -112,8 +112,8 @@ public class SignInNameHandlerTests
 
     [Theory]
     [InlineData(AppRole.Administrator, AppRole.Member)]
-    [InlineData(AppRole.SuperAdministrator, AppRole.Administrator)]
-    [InlineData(AppRole.Owner, AppRole.SuperAdministrator)]
+    [InlineData(AppRole.DeputyOwner, AppRole.Administrator)]
+    [InlineData(AppRole.Owner, AppRole.DeputyOwner)]
     public async Task Member_TargetRankedBelowActor_ChangesNameWithoutPassword(AppRole actorRole, AppRole targetRole)
     {
         var actor = await CreateMemberAsync(100, actorRole, "staff");
@@ -129,7 +129,7 @@ public class SignInNameHandlerTests
     [Theory]
     [InlineData(AppRole.Administrator, AppRole.Administrator)]
     [InlineData(AppRole.Administrator, AppRole.Owner)]
-    [InlineData(AppRole.SuperAdministrator, AppRole.Owner)]
+    [InlineData(AppRole.DeputyOwner, AppRole.Owner)]
     public async Task Member_TargetNotRankedBelowActor_Fails(AppRole actorRole, AppRole targetRole)
     {
         var actor = await CreateMemberAsync(100, actorRole, "staff");
