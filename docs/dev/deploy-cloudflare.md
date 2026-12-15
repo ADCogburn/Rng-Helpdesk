@@ -49,6 +49,9 @@ dotnet ef database update --project RngHelpdesk.Infrastructure --startup-project
   --connection "<connection string>"
 ```
 
+Pass the production string with `--connection` or set it for that one command only. Never leave it
+exported or in user-secrets, or a later plain `database update` would target production.
+
 This also seeds the rank thresholds. Repeat it whenever a PR adds a migration, **before** that
 PR's code reaches `master`.
 
