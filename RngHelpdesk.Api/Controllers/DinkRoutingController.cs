@@ -15,13 +15,16 @@ namespace RngHelpdesk.Api.Controllers;
 public sealed class DinkRoutingController(
     IQueryHandler<GetDinkRoutingQuery, GetDinkRoutingResponse> getHandler,
     ICommandHandler<SetDinkTypeWebhookCommand> setWebhookHandler,
+    ICommandHandler<SetDinkPrimaryWebhookCommand> setPrimaryHandler,
     IQueryHandler<GetDinkTokenStatusQuery, GetDinkTokenStatusResponse> tokenStatusHandler,
     IQueryHandler<GetDinkLogQuery, GetDinkLogResponse> logHandler,
     ICommandHandler<RotateDinkTokenCommand, RotateDinkTokenResponse> rotateHandler) : ControllerBase
 {
     public sealed record WebhookBody(string? WebhookUrl);
 
-    /// <summary>Every Dink type with its masked webhook.</summary>
+    public sealed record TypeWebhookBody(string? WebhookUrl, bool Drop = false);
+
+    /// <summary>The Primary webhook and every Dink type with its masked override.</summary>
     [HttpGet("routing")]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
@@ -33,12 +36,22 @@ public sealed class DinkRoutingController(
         return Ok(result.Value);
     }
 
-    /// <summary>Sets the type's webhook, or clears it (the type is then dropped) when blank.</summary>
+    /// <summary>Sets the Primary webhook, or clears it when blank.</summary>
+    [HttpPut("routing/primary")]
+    public async Task<IActionResult> SetPrimary([FromBody] WebhookBody body, CancellationToken cancellationToken)
+    {
+        var result = await setPrimaryHandler.Handle(
+            new SetDinkPrimaryWebhookCommand(body.WebhookUrl, User.GetUserId()), cancellationToken);
+
+        return result.Success ? NoContent() : BadRequest(result.Error);
+    }
+
+    /// <summary>Sets a type's override (blank = use Primary) and whether the type is dropped.</summary>
     [HttpPut("routing/types/{type}")]
-    public async Task<IActionResult> SetWebhook(string type, [FromBody] WebhookBody body, CancellationToken cancellationToken)
+    public async Task<IActionResult> SetWebhook(string type, [FromBody] TypeWebhookBody body, CancellationToken cancellationToken)
     {
         var result = await setWebhookHandler.Handle(
-            new SetDinkTypeWebhookCommand(type, body.WebhookUrl, User.GetUserId()), cancellationToken);
+            new SetDinkTypeWebhookCommand(type, body.WebhookUrl, body.Drop, User.GetUserId()), cancellationToken);
 
         return result.Status switch
         {

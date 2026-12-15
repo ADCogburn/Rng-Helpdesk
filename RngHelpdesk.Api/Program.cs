@@ -192,6 +192,7 @@ builder.Services.AddScoped<ICommandHandler<IngestDinkNotificationCommand, Ingest
         sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddScoped<IQueryHandler<GetDinkRoutingQuery, GetDinkRoutingResponse>, GetDinkRoutingHandler>();
 builder.Services.AddScoped<ICommandHandler<SetDinkTypeWebhookCommand>, SetDinkTypeWebhookHandler>();
+builder.Services.AddScoped<ICommandHandler<SetDinkPrimaryWebhookCommand>, SetDinkPrimaryWebhookHandler>();
 builder.Services.AddScoped<IQueryHandler<GetDinkTokenStatusQuery, GetDinkTokenStatusResponse>, GetDinkTokenStatusHandler>();
 builder.Services.AddScoped<IQueryHandler<GetDinkLogQuery, GetDinkLogResponse>, GetDinkLogHandler>();
 builder.Services.AddScoped<ICommandHandler<RotateDinkTokenCommand, RotateDinkTokenResponse>, RotateDinkTokenHandler>();

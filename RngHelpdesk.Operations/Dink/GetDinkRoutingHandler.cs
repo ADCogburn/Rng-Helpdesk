@@ -13,14 +13,19 @@ public sealed class GetDinkRoutingHandler(IDinkRoutingStore store, IUserSummaryR
         if (!await DinkOwnerCheck.IsOwnerLevelAsync(users, query.ActingUserId, cancellationToken))
             return QueryResult<GetDinkRoutingResponse>.Fail(DinkOwnerCheck.OwnerOnlyError);
 
-        var webhooks = await store.GetWebhooksAsync(cancellationToken);
+        var routing = await store.GetAsync(cancellationToken);
+
+        var primary = new DinkPrimaryWebhookView(
+            !string.IsNullOrWhiteSpace(routing.PrimaryWebhook), DiscordWebhookUrl.Mask(routing.PrimaryWebhook));
 
         var types = DinkTypes.All.Select(t =>
         {
-            webhooks.TryGetValue(t.Key, out var url);
-            return new DinkTypeWebhookView(t.Key, t.Label, !string.IsNullOrWhiteSpace(url), DiscordWebhookUrl.Mask(url));
+            routing.Types.TryGetValue(t.Key, out var route);
+            var url = route?.WebhookUrl;
+            return new DinkTypeWebhookView(
+                t.Key, t.Label, !string.IsNullOrWhiteSpace(url), DiscordWebhookUrl.Mask(url), route?.Drop ?? false);
         }).ToList();
 
-        return QueryResult<GetDinkRoutingResponse>.Ok(new GetDinkRoutingResponse(types));
+        return QueryResult<GetDinkRoutingResponse>.Ok(new GetDinkRoutingResponse(primary, types));
     }
 }

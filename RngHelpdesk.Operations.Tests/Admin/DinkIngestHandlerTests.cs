@@ -42,7 +42,7 @@ public class DinkIngestHandlerTests
     {
         await _store.SetHashAsync(DinkTokenHash.Compute(Token), 1);
         if (primaryHook is not null)
-            await _store.SetWebhookAsync("LOOT", primaryHook);
+            await _store.SetPrimaryAsync(primaryHook);
         await _fixture.CreateAndDispatchUserAsync(
             TestUsers.DefaultActingUserId, new DiscordAccount(10, "discord10"), [new RunescapeAccount(rsn)]);
     }
@@ -148,24 +148,47 @@ public class DinkIngestHandlerTests
     }
 
     [Fact]
-    public async Task EachType_GoesToItsOwnWebhook()
+    public async Task TypeWithOverride_GoesToIt_OthersUsePrimary()
     {
         await SetUpAsync();
-        await _store.SetWebhookAsync("DEATH", "https://discord.com/api/webhooks/2/d");
+        await _store.SetTypeAsync("DEATH", "https://discord.com/api/webhooks/2/d", false);
+        await _store.SetTypeAsync("CHAT", "", false);
 
         await IngestAsync(Payload("DEATH"));
         await IngestAsync(Payload("LOOT"));
+        await IngestAsync(Payload("CHAT"));
 
         Assert.Equal("https://discord.com/api/webhooks/2/d", _discord.Sent[0].Url);
         Assert.Equal(Hook, _discord.Sent[1].Url);
+        Assert.Equal(Hook, _discord.Sent[2].Url);
+    }
+
+    [Fact]
+    public async Task DroppedType_IsNotSent_EvenWithAnOverride()
+    {
+        await SetUpAsync();
+        await _store.SetTypeAsync("DEATH", "https://discord.com/api/webhooks/2/d", true);
+
+        Assert.Equal(DinkIngestOutcome.Dropped, await IngestAsync(Payload("DEATH")));
+        Assert.Empty(_discord.Sent);
+    }
+
+    [Fact]
+    public async Task NoPrimaryAndNoOverride_IsDropped()
+    {
+        await SetUpAsync(primaryHook: null);
+
+        Assert.Equal(DinkIngestOutcome.Dropped, await IngestAsync(Payload("LOOT")));
+        Assert.Empty(_discord.Sent);
     }
 
     [Theory]
     [InlineData("CHAT")]
     [InlineData("NOT_A_DINK_TYPE")]
-    public async Task BlankOrUnknownType_IsLoggedAsAccepted_ButNotSent(string type)
+    public async Task DroppedOrUnknownType_IsLoggedAsAccepted_ButNotSent(string type)
     {
         await SetUpAsync();
+        await _store.SetTypeAsync("CHAT", "", true);
 
         Assert.Equal(DinkIngestOutcome.Dropped, await IngestAsync(Payload(type)));
         Assert.Empty(_discord.Sent);
