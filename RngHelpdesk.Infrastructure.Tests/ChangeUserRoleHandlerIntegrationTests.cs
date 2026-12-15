@@ -60,9 +60,18 @@ public sealed class ChangeUserRoleHandlerIntegrationTests : IClassFixture<Migrat
         var createdEvents = await repo.SaveAsync(user);
         dispatcher.Dispatch(createdEvents);
 
+        // Only an Owner-level actor can change roles.
+        var ownerId = NewStreamId();
+        var owner = User.Create(
+            actingUserId: 1,
+            discordAccount: new DiscordAccount(ownerId, "ChangeRoleIntegrationOwner"),
+            runescapeAccounts: []);
+        dispatcher.Dispatch(await repo.SaveAsync(owner));
+        dispatcher.Dispatch(await userRoleService.ChangeRoleAsync(ownerId, ownerId, AppRole.Member, AppRole.Owner));
+
         var handler = new ChangeUserRoleHandler(userRoleService, userSummaryProjection, dispatcher);
 
-        var result = await handler.Handle(new ChangeUserRoleCommand(ActingUserId: 1, TargetUserId: userId, AppRole.Administrator));
+        var result = await handler.Handle(new ChangeUserRoleCommand(ActingUserId: ownerId, TargetUserId: userId, AppRole.Administrator));
 
         Assert.Equal(ResultStatus.Success, result.Status);
 
