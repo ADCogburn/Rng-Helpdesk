@@ -59,11 +59,11 @@ A rank assigned to run the clan, never earned, that overrides the member's point
 _Avoid_: SuperAdministrator, admin role
 
 **Admin**:
-A status, not a rank: held by every member with a staff rank. The four tiers from Administrator to Deputy Owner have identical access to the admin console and differ only in who outranks whom; the Owner and Site Administrator can additionally assign staff ranks and edit staff-rank thresholds.
+A status, not a rank: held by every member with a staff rank. The four tiers from Administrator to Deputy Owner have identical access to the admin console and differ only in who outranks whom; the Owner and Site Administrator can additionally assign staff ranks, manage rank thresholds and manage Dink.
 
 **Site Administrator**:
 A hidden role with the same access as the Owner, shown to everyone, in every view, as an Administrator and never by its own name. Only a Site Administrator can see it, assign it or remove it; the Owner cannot. It is for the site's maintainers, not a clan rank.
 _Avoid_: Super admin
 
 **Rank threshold**:
-The number of clan points tied to a rank. For a point rank it is what a member needs to hold it. A staff rank has one too, but points never grant it: it is only a guide for when a member is ready for promotion. Any admin can change the thresholds of point ranks (but not add, rename or delete them); only the Owner and Site Administrator can change those of staff ranks. Staff-rank guides are independent of point-rank thresholds.
+The number of clan points tied to a rank. For a point rank it is what a member needs to hold it. A staff rank has one too, but points never grant it: it is only a guide for when a member is ready for promotion. Only the Owner and Site Administrator can view or change thresholds, add, rename or delete point ranks, and manage Dink; other admins keep user management. Staff-rank guides are independent of point-rank thresholds.

@@ -4,6 +4,6 @@ export const adminNav = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/admin/members', label: 'Members', icon: Users, end: false },
   { to: '/admin/members/new', label: 'Add member', icon: UserPlus, end: true },
-  { to: '/admin/ranks', label: 'Rank thresholds', icon: TrendingUp, end: false },
+  { to: '/admin/ranks', label: 'Rank thresholds', icon: TrendingUp, end: false, ownerOnly: true },
   { to: '/admin/dink', label: 'Dink admin', icon: FileJson, end: false, ownerOnly: true },
 ] as const
