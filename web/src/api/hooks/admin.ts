@@ -143,3 +143,83 @@ export function useSaveDinkConfig() {
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.dinkConfig }),
   })
 }
+
+export interface DinkTypeWebhook {
+  type: string
+  label: string
+  hasWebhook: boolean
+  webhookMasked: string
+}
+
+export interface DinkTokenStatus {
+  exists: boolean
+  rotatedUtc: string | null
+}
+
+export interface DinkLogItem {
+  id: number
+  receivedUtc: string
+  type: string | null
+  rsn: string | null
+  accepted: boolean
+  outcome: string
+  reason: string
+  discordOutcome: string | null
+  payloadJson: string | null
+}
+
+export interface DinkLogFilters {
+  outcome?: string
+  type?: string
+  rsn?: string
+  from?: string
+  to?: string
+  page?: number
+  pageSize?: number
+}
+
+export interface DinkLogPage {
+  items: DinkLogItem[]
+  page: number
+  pageSize: number
+  total: number
+}
+
+/** Every Dink type with its masked webhook (Owner-level staff). */
+export const useDinkRouting = () =>
+  useQuery({
+    queryKey: queryKeys.dinkRouting,
+    queryFn: () => api.get<{ types: DinkTypeWebhook[] }>('/dink/routing'),
+  })
+
+/** Sets a type's webhook; blank clears it, and the type is then dropped. */
+export function useSetDinkWebhook() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ type, webhookUrl }: { type: string; webhookUrl: string }) =>
+      api.put(`/dink/routing/types/${enc(type)}`, { webhookUrl }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.dinkRouting }),
+  })
+}
+
+export const useDinkTokenStatus = () =>
+  useQuery({
+    queryKey: queryKeys.dinkToken,
+    queryFn: () => api.get<DinkTokenStatus>('/dink/token'),
+  })
+
+/** Issues a new ingest token, returned once. The old one stops working at once. */
+export function useRotateDinkToken() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.post<{ token: string }>('/dink/token/rotate'),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.dinkToken }),
+  })
+}
+
+export const useDinkLog = (filters: DinkLogFilters) =>
+  useQuery({
+    queryKey: queryKeys.dinkLog(filters),
+    queryFn: () => api.get<DinkLogPage>('/dink/log', { query: { ...filters } }),
+    placeholderData: (prev) => prev,
+  })
