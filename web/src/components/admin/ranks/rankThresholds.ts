@@ -1,4 +1,4 @@
-import type { AdminRankThreshold, Rank } from '@/api/types'
+import { STAFF_RANKS, type AdminRankThreshold, type Rank } from '@/api/types'
 import { formatNumber } from '@/lib/format'
 import { isPointRank, rankKey, rankLabel } from '@/lib/ranks'
 
@@ -45,4 +45,49 @@ export function canSaveThreshold(
 ): boolean {
   const value = parseThresholdDraft(draft)
   return value !== null && value !== saved && validateThreshold(draft, rank, thresholds) === null
+}
+
+export const MAX_RANK_NAME_LENGTH = 50
+
+/** The point rank with the lowest threshold: it cannot be deleted. */
+export function lowestPointRank(thresholds: readonly AdminRankThreshold[]): Rank | null {
+  const points = thresholds.filter((t) => isPointRank(t.rank))
+  if (points.length === 0) return null
+  return points.reduce((low, t) => (t.pointsRequired < low.pointsRequired ? t : low)).rank
+}
+
+/** The point rank a deleted rank's members fall to: the next lower threshold. */
+export function nextLowerPointRank(
+  thresholds: readonly AdminRankThreshold[],
+  rank: Rank,
+): Rank | null {
+  const saved = thresholds.find((t) => rankKey(t.rank) === rankKey(rank))
+  if (!saved) return null
+  const lower = thresholds.filter(
+    (t) => isPointRank(t.rank) && t.pointsRequired < saved.pointsRequired,
+  )
+  if (lower.length === 0) return null
+  return lower.reduce((high, t) => (t.pointsRequired > high.pointsRequired ? t : high)).rank
+}
+
+/** Mirrors the server's name rules: required, at most 50 characters, unique ignoring case, never a staff rank name. */
+export function validateRankName(
+  draft: string,
+  thresholds: readonly AdminRankThreshold[],
+  ownRank?: Rank,
+): string | null {
+  const name = draft.trim()
+  if (!name) return 'Enter a name.'
+  if (name.length > MAX_RANK_NAME_LENGTH) return `Use ${MAX_RANK_NAME_LENGTH} characters or fewer.`
+  const squash = (text: string) => text.toLowerCase().replace(/\s+/g, '')
+  const staff = STAFF_RANKS.find((n) => squash(n) === squash(name))
+  if (staff) return `${rankLabel({ id: null, name: staff })} is a staff rank name.`
+  const clash = thresholds.find(
+    (t) =>
+      isPointRank(t.rank) &&
+      (!ownRank || rankKey(t.rank) !== rankKey(ownRank)) &&
+      t.rank.name.toLowerCase() === name.toLowerCase(),
+  )
+  if (clash) return `${rankLabel(clash.rank)} is already a rank name.`
+  return null
 }

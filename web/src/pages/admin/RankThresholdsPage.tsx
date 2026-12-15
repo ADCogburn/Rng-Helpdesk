@@ -1,6 +1,13 @@
-import { Info } from 'lucide-react'
+import { Plus } from 'lucide-react'
+import { useState } from 'react'
 import { errorMessage } from '@/api/errors'
-import { useRankThresholds, useUpdateRankThreshold } from '@/api/hooks/admin'
+import {
+  useAddPointRank,
+  useDeletePointRank,
+  useRankThresholds,
+  useRenamePointRank,
+  useUpdateRankThreshold,
+} from '@/api/hooks/admin'
 import type { Rank } from '@/api/types'
 import { useAuth } from '@/auth'
 import { hasOwnerAccess } from '@/auth/roles'
@@ -9,16 +16,32 @@ import {
   RankThresholdTable,
   RankThresholdTableSkeleton,
 } from '@/components/admin/ranks/RankThresholdTable'
-import { ErrorState, PageHeader, useToast } from '@/components/ui'
+import {
+  AddRankDialog,
+  DeleteRankDialog,
+  RenameRankDialog,
+} from '@/components/admin/ranks/RankDialogs'
+import { lowestPointRank } from '@/components/admin/ranks/rankThresholds'
+import { Button, ErrorState, PageHeader, useToast } from '@/components/ui'
 import { rankLabel } from '@/lib/ranks'
 
 export function Component() {
   const thresholds = useRankThresholds()
   const update = useUpdateRankThreshold()
+  const add = useAddPointRank()
+  const rename = useRenamePointRank()
+  const remove = useDeletePointRank()
   const toast = useToast()
+  const [adding, setAdding] = useState(false)
+  const [renaming, setRenaming] = useState<Rank | null>(null)
+  const [deleting, setDeleting] = useState<Rank | null>(null)
   const { user: viewer } = useAuth()
   // Any admin edits point ranks; staff-rank thresholds are Owner-level only.
   const canEdit = (rank: Rank) => isPointRank(rank) || hasOwnerAccess(viewer?.appRole)
+
+  // Adding, renaming and deleting point ranks is Owner and Site Administrator only.
+  const canManage = hasOwnerAccess(viewer?.appRole)
+  const list = thresholds.data?.thresholds ?? []
 
   const save = (rank: Rank, pointsRequired: number) =>
     update.mutate(
@@ -47,6 +70,9 @@ export function Component() {
         savingRank={update.isPending ? update.variables?.rank : undefined}
         onSave={save}
         canEdit={canEdit}
+        lowest={lowestPointRank(list)}
+        onRename={canManage ? setRenaming : undefined}
+        onDelete={canManage ? setDeleting : undefined}
       />
     )
   }
@@ -55,18 +81,87 @@ export function Component() {
     <>
       <PageHeader
         title="Rank thresholds"
-        description="Points a member needs to reach each point rank. No two point ranks share a threshold, and the lowest stays at 0. Administrator and above are assigned, never earned: their thresholds are a guide for promotion, and only the Owner can change them."
+        description="Points a member needs to reach each point rank. No two point ranks share a threshold, and the lowest stays at 0. Administrator and above are assigned, never earned: their thresholds are a guide for promotion, and only the Owner can change them. Changes apply right away."
       />
 
-      <div className="border-line bg-raised/60 text-muted mb-4 flex items-start gap-3 rounded-lg border p-3 text-sm">
-        <Info aria-hidden className="text-primary mt-0.5 size-4 shrink-0" />
-        <p>
-          Saved changes are stored right away, but rank resolution only uses them after the API
-          restarts.
-        </p>
-      </div>
+      {canManage && (
+        <div className="mb-4 flex justify-end">
+          <Button
+            onClick={() => {
+              add.reset()
+              setAdding(true)
+            }}
+          >
+            <Plus aria-hidden className="size-4" />
+            Add point rank
+          </Button>
+        </div>
+      )}
 
       {body}
+
+      {canManage && (
+        <>
+          <AddRankDialog
+            key={String(adding)}
+            open={adding}
+            thresholds={list}
+            loading={add.isPending}
+            serverError={add.isError ? errorMessage(add.error) : null}
+            onClose={() => setAdding(false)}
+            onSubmit={(name, pointsRequired) =>
+              add.mutate(
+                { name, pointsRequired },
+                {
+                  onSuccess: () => {
+                    setAdding(false)
+                    toast.success(`${name} added.`)
+                  },
+                },
+              )
+            }
+          />
+          <RenameRankDialog
+            rank={renaming}
+            thresholds={list}
+            loading={rename.isPending}
+            serverError={rename.isError ? errorMessage(rename.error) : null}
+            onClose={() => {
+              setRenaming(null)
+              rename.reset()
+            }}
+            onSubmit={(rank, name) =>
+              rename.mutate(
+                { id: rank.id as number, name },
+                {
+                  onSuccess: () => {
+                    setRenaming(null)
+                    toast.success(`${rankLabel(rank)} renamed to ${name}.`)
+                  },
+                },
+              )
+            }
+          />
+          <DeleteRankDialog
+            rank={deleting}
+            thresholds={list}
+            loading={remove.isPending}
+            serverError={remove.isError ? errorMessage(remove.error) : null}
+            onClose={() => {
+              setDeleting(null)
+              remove.reset()
+            }}
+            onConfirm={(rank) =>
+              remove.mutate(rank.id as number, {
+                onSuccess: () => {
+                  setDeleting(null)
+                  toast.success(`${rankLabel(rank)} deleted.`)
+                },
+              })
+            }
+          />
+        </>
+      )}
     </>
   )
 }

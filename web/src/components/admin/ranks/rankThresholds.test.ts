@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { AdminRankThreshold, Rank } from '@/api/types'
-import { canSaveThreshold, parseThresholdDraft, validateThreshold } from './rankThresholds'
+import {
+  canSaveThreshold,
+  lowestPointRank,
+  nextLowerPointRank,
+  parseThresholdDraft,
+  validateRankName,
+  validateThreshold,
+} from './rankThresholds'
 
 const point = (id: number, name: string): Rank => ({ id, name })
 const staff = (name: string): Rank => ({ id: null, name })
@@ -78,5 +85,31 @@ describe('canSaveThreshold', () => {
   it('does not allow an invalid value', () => {
     expect(canSaveThreshold('', 250, steel, thresholds)).toBe(false)
     expect(canSaveThreshold('100', 250, steel, thresholds)).toBe(false)
+  })
+})
+
+describe('lowestPointRank / nextLowerPointRank', () => {
+  it('finds the lowest point rank, ignoring staff ranks', () => {
+    expect(lowestPointRank(thresholds)).toEqual(bronze)
+  })
+  it('finds the next lower point rank', () => {
+    expect(nextLowerPointRank(thresholds, steel)).toEqual(iron)
+    expect(nextLowerPointRank(thresholds, bronze)).toBeNull()
+  })
+})
+
+describe('validateRankName', () => {
+  it('requires a name of at most 50 characters', () => {
+    expect(validateRankName('  ', thresholds)).not.toBeNull()
+    expect(validateRankName('x'.repeat(51), thresholds)).not.toBeNull()
+    expect(validateRankName('Platinum', thresholds)).toBeNull()
+  })
+  it('rejects duplicates ignoring case, but allows keeping a rank own name', () => {
+    expect(validateRankName('iron', thresholds)).not.toBeNull()
+    expect(validateRankName('iron', thresholds, iron)).toBeNull()
+  })
+  it('rejects staff rank names', () => {
+    expect(validateRankName('Deputy Owner', thresholds)).not.toBeNull()
+    expect(validateRankName('owner', thresholds)).not.toBeNull()
   })
 })

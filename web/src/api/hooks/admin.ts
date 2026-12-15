@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../client'
 import { queryKeys } from '../queryKeys'
 import type {
+  AddPointRankRequest,
+  RenamePointRankRequest,
   AppRole,
   CreateUserRequest,
   CreateUserResponse,
@@ -78,6 +80,31 @@ export function useUpdateRankThreshold() {
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.rankThresholds }),
   })
 }
+
+/** Adding, renaming or deleting a point rank changes names and ladders shown across the app. */
+function useRankLadderMutation<TVars>(mutationFn: (vars: TVars) => Promise<unknown>) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn,
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.rankThresholds }),
+        qc.invalidateQueries({ queryKey: ['public'] }),
+        qc.invalidateQueries({ queryKey: ['users'] }),
+      ]),
+  })
+}
+
+export const useAddPointRank = () =>
+  useRankLadderMutation((body: AddPointRankRequest) => api.post('/rankthresholds', body))
+
+export const useRenamePointRank = () =>
+  useRankLadderMutation(({ id, name }: { id: number } & RenamePointRankRequest) =>
+    api.put(`/rankthresholds/${id}/name`, { name }),
+  )
+
+export const useDeletePointRank = () =>
+  useRankLadderMutation((id: number) => api.delete(`/rankthresholds/${id}`))
 
 /** A member's sign-in name and its change history (staff only). */
 export const useMemberSignInName = (id: string) =>
