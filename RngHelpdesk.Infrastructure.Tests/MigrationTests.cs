@@ -96,11 +96,11 @@ public sealed class MigrationTests : IClassFixture<MigrationFixture>
             .OrderBy(x => x.SortOrder)
             .ToListAsync();
 
-        Assert.Equal(12, thresholds.Count);
+        Assert.Equal(17, thresholds.Count);
         Assert.Contains(thresholds, t => t.Rank == "Bronze" && t.PointsRequired == 0);
         Assert.Contains(thresholds, t => t.Rank == "Iron" && t.PointsRequired == 10);
         Assert.Contains(thresholds, t => t.Rank == "Dragonstone" && t.PointsRequired == 3000);
-        Assert.DoesNotContain(thresholds, t => t.Rank is "Onyx" or "Zenyte");
+        Assert.Contains(thresholds, t => t.Rank == "Onyx" && t.PointsRequired == 13000);
     }
 
     private async Task<List<string>> QueryAsync(string sql)

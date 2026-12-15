@@ -1,4 +1,4 @@
-import { Crown, Gem, Shield } from 'lucide-react'
+import { Gem, KeyRound } from 'lucide-react'
 import type { Rank } from '@/api/types'
 import { cn } from '@/lib/cn'
 import { rankColorVar, rankIconKind, rankLabel } from '@/lib/ranks'
@@ -18,7 +18,7 @@ const sizes = {
 }
 const iconSizes = { sm: 'size-3', md: 'size-3.5', lg: 'size-4' }
 
-const icons = { crown: Crown, shield: Shield, gem: Gem }
+const icons = { key: KeyRound, gem: Gem }
 
 export function RankBadge({ rank, size = 'md', hideIcon, className }: RankBadgeProps) {
   const Icon = icons[rankIconKind(rank)]

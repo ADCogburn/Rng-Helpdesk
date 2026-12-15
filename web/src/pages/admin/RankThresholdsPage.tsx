@@ -1,7 +1,10 @@
 import { Info } from 'lucide-react'
 import { errorMessage } from '@/api/errors'
 import { useRankThresholds, useUpdateRankThreshold } from '@/api/hooks/admin'
-import type { PointRank } from '@/api/types'
+import type { Rank } from '@/api/types'
+import { useAuth } from '@/auth'
+import { hasOwnerAccess } from '@/auth/roles'
+import { isPointRank } from '@/lib/ranks'
 import {
   RankThresholdTable,
   RankThresholdTableSkeleton,
@@ -13,12 +16,15 @@ export function Component() {
   const thresholds = useRankThresholds()
   const update = useUpdateRankThreshold()
   const toast = useToast()
+  const { user: viewer } = useAuth()
+  // Any admin edits point ranks; staff-rank thresholds are Owner-level only.
+  const canEdit = (rank: Rank) => isPointRank(rank) || hasOwnerAccess(viewer?.appRole)
 
-  const saved = new Map<PointRank, number>(
-    (thresholds.data?.thresholds ?? []).map((t): [PointRank, number] => [t.rank, t.pointsRequired]),
+  const saved = new Map<Rank, number>(
+    (thresholds.data?.thresholds ?? []).map((t): [Rank, number] => [t.rank, t.pointsRequired]),
   )
 
-  const save = (rank: PointRank, pointsRequired: number) =>
+  const save = (rank: Rank, pointsRequired: number) =>
     update.mutate(
       { rank, pointsRequired },
       {
@@ -44,6 +50,7 @@ export function Component() {
         saved={saved}
         savingRank={update.isPending ? update.variables?.rank : undefined}
         onSave={save}
+        canEdit={canEdit}
       />
     )
   }
@@ -52,7 +59,7 @@ export function Component() {
     <>
       <PageHeader
         title="Rank thresholds"
-        description="Points a member needs to reach each point-based rank. Bronze is the floor and Dragonstone the top."
+        description="Points a member needs to reach each point rank, Bronze to Dragonstone. Administrator and above are assigned, never earned: their thresholds are a guide for promotion, and only the Owner can change them."
       />
 
       <div className="border-line bg-raised/60 text-muted mb-4 flex items-start gap-3 rounded-lg border p-3 text-sm">

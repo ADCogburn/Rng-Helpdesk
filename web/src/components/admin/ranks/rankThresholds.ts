@@ -1,9 +1,9 @@
-import { POINT_RANKS, type PointRank } from '@/api/types'
+import { ALL_RANKS, type Rank } from '@/api/types'
 import { formatNumber } from '@/lib/format'
 import { rankLabel } from '@/lib/ranks'
 
 export interface ThresholdBound {
-  rank: PointRank
+  rank: Rank
   pointsRequired: number
 }
 
@@ -13,19 +13,16 @@ export interface ThresholdNeighbours {
   next?: ThresholdBound
 }
 
-export function neighboursOf(
-  rank: PointRank,
-  saved: ReadonlyMap<PointRank, number>,
-): ThresholdNeighbours {
-  const index = POINT_RANKS.indexOf(rank)
-  const bound = (r: PointRank | undefined): ThresholdBound | undefined => {
+export function neighboursOf(rank: Rank, saved: ReadonlyMap<Rank, number>): ThresholdNeighbours {
+  const index = ALL_RANKS.indexOf(rank)
+  const bound = (r: Rank | undefined): ThresholdBound | undefined => {
     if (!r) return undefined
     const pointsRequired = saved.get(r)
     return pointsRequired === undefined ? undefined : { rank: r, pointsRequired }
   }
   return {
-    previous: bound(POINT_RANKS[index - 1]),
-    next: bound(POINT_RANKS[index + 1]),
+    previous: bound(ALL_RANKS[index - 1]),
+    next: bound(ALL_RANKS[index + 1]),
   }
 }
 

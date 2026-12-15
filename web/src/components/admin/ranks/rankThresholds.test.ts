@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { PointRank } from '@/api/types'
+import type { PointRank, Rank } from '@/api/types'
 import {
   canSaveThreshold,
   neighboursOf,
@@ -36,6 +36,20 @@ describe('neighboursOf', () => {
     expect(neighboursOf('Diamond', saved)).toEqual({
       previous: undefined,
       next: { rank: 'Dragonstone', pointsRequired: 90000 },
+    })
+  })
+})
+
+describe('staff ranks', () => {
+  it('sit above Dragonstone in the same ordered chain', () => {
+    const all = new Map<Rank, number>([
+      ['Dragonstone', 3000],
+      ['Administrator', 9000],
+      ['Onyx', 13000],
+    ])
+    expect(neighboursOf('Administrator', all)).toEqual({
+      previous: { rank: 'Dragonstone', pointsRequired: 3000 },
+      next: { rank: 'Onyx', pointsRequired: 13000 },
     })
   })
 })

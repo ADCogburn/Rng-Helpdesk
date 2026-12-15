@@ -6,7 +6,7 @@ import type {
   CreateUserRequest,
   CreateUserResponse,
   MemberSignInNameResponse,
-  PointRank,
+  Rank,
   RankThresholdsResponse,
   ResetMemberPasswordResponse,
   UpdateRankThresholdRequest,
@@ -70,7 +70,7 @@ export const useRankThresholds = () =>
 export function useUpdateRankThreshold() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ rank, pointsRequired }: { rank: PointRank } & UpdateRankThresholdRequest) =>
+    mutationFn: ({ rank, pointsRequired }: { rank: Rank } & UpdateRankThresholdRequest) =>
       api.put(`/rankthresholds/${enc(rank)}`, { pointsRequired }),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.rankThresholds }),
   })

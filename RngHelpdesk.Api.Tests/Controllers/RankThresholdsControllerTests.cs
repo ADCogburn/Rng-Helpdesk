@@ -29,7 +29,7 @@ public class RankThresholdsControllerTests
 
         var ok = Assert.IsType<OkObjectResult>(result.Result);
         var response = Assert.IsType<GetRankThresholdsResponse>(ok.Value);
-        Assert.Equal(12, response.Thresholds.Count);
+        Assert.Equal(17, response.Thresholds.Count);
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public class RankThresholdsControllerTests
     {
         var controller = CreateController();
 
-        var result = await controller.UpdateRankThreshold(Rank.Owner, new UpdateRankThresholdDto { PointsRequired = 100 }, CancellationToken.None);
+        var result = await controller.UpdateRankThreshold((Rank)999, new UpdateRankThresholdDto { PointsRequired = 100 }, CancellationToken.None);
 
         var badRequest = Assert.IsType<BadRequestObjectResult>(result);
         Assert.Contains("has no configurable point threshold", (string)badRequest.Value!);

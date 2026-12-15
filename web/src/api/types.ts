@@ -19,11 +19,15 @@ export const POINT_RANKS = [
   'Dragonstone',
 ] as const
 /** Staff ranks, lowest to highest. */
+/** Every rank with a threshold, lowest to highest. */
 export const ROLE_RANKS = ['Administrator', 'Onyx', 'Zenyte', 'DeputyOwner', 'Owner'] as const
 
 export type PointRank = (typeof POINT_RANKS)[number]
 export type RoleRank = (typeof ROLE_RANKS)[number]
 export type Rank = PointRank | RoleRank
+
+/** Every rank with a threshold, lowest to highest. */
+export const ALL_RANKS: readonly Rank[] = [...POINT_RANKS, ...ROLE_RANKS]
 
 export interface DiscordAccount {
   discordId: string
@@ -156,8 +160,13 @@ export interface RankThreshold {
   rank: PointRank
   pointsRequired: number
 }
+/** Admin view: staff ranks carry a threshold too, as a promotion guide only. */
+export interface AdminRankThreshold {
+  rank: Rank
+  pointsRequired: number
+}
 export interface RankThresholdsResponse {
-  thresholds: RankThreshold[]
+  thresholds: AdminRankThreshold[]
 }
 export interface UpdateRankThresholdRequest {
   pointsRequired: number
