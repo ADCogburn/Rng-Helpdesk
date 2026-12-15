@@ -9,6 +9,7 @@ namespace RngHelpdesk.Infrastructure.Users;
 
 public sealed class UserSummaryProjection(RankResolver rankResolver) :
     IProjectionState,
+    IRankDependentProjection,
     IProjectionHandler<UserCreatedEvent>,
     IProjectionHandler<UserDeactivatedEvent>,
     IProjectionHandler<UserReactivatedEvent>,
@@ -90,6 +91,15 @@ public sealed class UserSummaryProjection(RankResolver rankResolver) :
         lock (_lock)
         {
             return Task.FromResult(_runescapeUsernameIndex.ContainsKey(rsn));
+        }
+    }
+
+    public void RecomputeRanks()
+    {
+        lock (_lock)
+        {
+            foreach (var (id, user) in _users.ToList())
+                _users[id] = user with { Rank = _rankResolver.Resolve(user.AppRole, user.ClanPoints) };
         }
     }
 

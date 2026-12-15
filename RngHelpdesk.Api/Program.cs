@@ -147,10 +147,10 @@ builder.Services.AddSingleton<IEventStore, PostgresEventStore>();
 builder.Services.AddScoped<IRankThresholdProvider, PostgresRankThresholdProvider>();
 
 // Write side for rank thresholds (issue #17), kept separate from the read-only provider above --
-// same scoped/AppDbContext lifetime. Note this does NOT refresh the RankResolver singleton below,
-// which is built once from a startup snapshot; an admin edit here won't affect rank resolution
-// until the next restart (see AGENTS.md's Runtime reality section).
+// same scoped/AppDbContext lifetime. Handlers call IRankReloader after a write so the
+// RankResolver singleton below and the projections pick the change up without a restart.
 builder.Services.AddScoped<IRankThresholdRepository, PostgresRankThresholdRepository>();
+builder.Services.AddScoped<IRankReloader, RankReloader>();
 
 // RankResolver is a singleton built once at startup from a point-in-time snapshot of
 // thresholds (not re-resolved per request), so it needs its own short-lived AppDbContext here,
@@ -191,6 +191,9 @@ builder.Services.AddScoped<IQueryHandler<GetPointHistoryForUserQuery, GetPointHi
 
 builder.Services.AddScoped<IQueryHandler<GetRankThresholdsQuery, GetRankThresholdsResponse>, GetRankThresholdsHandler>();
 builder.Services.AddScoped<ICommandHandler<UpdateRankThresholdCommand>, UpdateRankThresholdHandler>();
+builder.Services.AddScoped<ICommandHandler<AddPointRankCommand, RankRef>, AddPointRankHandler>();
+builder.Services.AddScoped<ICommandHandler<RenamePointRankCommand>, RenamePointRankHandler>();
+builder.Services.AddScoped<ICommandHandler<DeletePointRankCommand>, DeletePointRankHandler>();
 
 builder.Services.AddScoped<IQueryHandler<GetPublicOverviewQuery, GetPublicOverviewResponse>, GetPublicOverviewHandler>();
 builder.Services.AddScoped<IQueryHandler<GetPublicRanksQuery, GetPublicRanksResponse>, GetPublicRanksHandler>();
@@ -219,6 +222,8 @@ builder.Services.AddSingleton<IPointHistoryReadStore>(sp =>
     sp.GetRequiredService<PointHistoryProjection>());
 
 builder.Services.AddSingleton<UserSummaryProjection>();
+builder.Services.AddSingleton<IRankDependentProjection>(sp => sp.GetRequiredService<PointHistoryProjection>());
+builder.Services.AddSingleton<IRankDependentProjection>(sp => sp.GetRequiredService<UserSummaryProjection>());
 builder.Services.AddSingleton<IUserLookupReadStore>(sp =>
     sp.GetRequiredService<UserSummaryProjection>());
 builder.Services.AddSingleton<IUserSummaryReadStore>(sp =>

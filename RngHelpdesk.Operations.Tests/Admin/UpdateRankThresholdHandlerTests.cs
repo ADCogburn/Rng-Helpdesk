@@ -12,7 +12,7 @@ public class UpdateRankThresholdHandlerTests
     private readonly OperationsTestFixture _fixture = new();
 
     private UpdateRankThresholdHandler CreateHandler()
-        => new(_fixture.RankThresholdProvider, _fixture.RankThresholdProvider, _fixture.UserSummaryProjection);
+        => new(_fixture.RankThresholdProvider, _fixture.RankThresholdProvider, _fixture.RankReloader, _fixture.UserSummaryProjection);
 
     [Fact]
     public async Task Handle_ValidUpdate_SucceedsAndPersists()

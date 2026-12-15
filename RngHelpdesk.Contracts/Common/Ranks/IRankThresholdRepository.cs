@@ -7,4 +7,11 @@ namespace RngHelpdesk.Contracts.Common.Ranks;
 public interface IRankThresholdRepository
 {
     Task UpdatePointsRequiredAsync(RankRef rank, int pointsRequired, CancellationToken ct = default);
+
+    /// <summary>Adds a point rank and returns it with its generated id.</summary>
+    Task<RankRef> AddPointRankAsync(string name, int pointsRequired, CancellationToken ct = default);
+
+    Task RenamePointRankAsync(int id, string name, CancellationToken ct = default);
+
+    Task DeletePointRankAsync(int id, CancellationToken ct = default);
 }

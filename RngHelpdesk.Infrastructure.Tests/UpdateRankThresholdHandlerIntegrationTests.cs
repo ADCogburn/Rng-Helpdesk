@@ -31,7 +31,7 @@ public sealed class UpdateRankThresholdHandlerIntegrationTests : IClassFixture<M
 
         var provider = new PostgresRankThresholdProvider(db);
         var repository = new PostgresRankThresholdRepository(db);
-        var handler = new UpdateRankThresholdHandler(provider, repository, new UserSummaryProjection(new RankResolver(await provider.GetThresholdsAsync())));
+        var handler = new UpdateRankThresholdHandler(provider, repository, new RankReloader(provider, new RankResolver([]), []), new UserSummaryProjection(new RankResolver(await provider.GetThresholdsAsync())));
 
         // Steel is id 3 in the migration's seed data.
         var result = await handler.Handle(new UpdateRankThresholdCommand(RankRef.Point(3, "Steel"), 60));
@@ -52,7 +52,7 @@ public sealed class UpdateRankThresholdHandlerIntegrationTests : IClassFixture<M
 
         var provider = new PostgresRankThresholdProvider(db);
         var repository = new PostgresRankThresholdRepository(db);
-        var handler = new UpdateRankThresholdHandler(provider, repository, new UserSummaryProjection(new RankResolver(await provider.GetThresholdsAsync())));
+        var handler = new UpdateRankThresholdHandler(provider, repository, new RankReloader(provider, new RankResolver([]), []), new UserSummaryProjection(new RankResolver(await provider.GetThresholdsAsync())));
 
         // Iron already requires 10 points.
         var result = await handler.Handle(new UpdateRankThresholdCommand(RankRef.Point(3, "Steel"), 10));
