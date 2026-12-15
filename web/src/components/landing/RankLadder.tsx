@@ -23,7 +23,7 @@ export function RankLadder() {
   let body
   if (ranks.isPending) {
     body = (
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-7" aria-busy="true">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-6" aria-busy="true">
         {Array.from({ length: 12 }, (_, i) => (
           <Skeleton key={i} className="h-36" />
         ))}
@@ -48,7 +48,7 @@ export function RankLadder() {
   } else {
     body = (
       <ol
-        className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-(--ladder-cols)"
+        className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-[repeat(var(--ladder-cols),minmax(0,1fr))]"
         style={{ ['--ladder-cols' as string]: balancedColumns(ranks.data.ranks.length) }}
       >
         {ranks.data.ranks.map((r, i) => {
