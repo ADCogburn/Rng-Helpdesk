@@ -34,7 +34,8 @@ public sealed class PostgresRankThresholdRepositoryTests : IClassFixture<Migrati
         await using var db = _fixture.CreateContext();
         await using var tx = await db.Database.BeginTransactionAsync();
 
-        // Administrator isn't seeded as one of the clan-point ranks.
+        await db.Set<RankThresholdRow>().Where(x => x.Rank == nameof(Rank.Administrator)).ExecuteDeleteAsync();
+
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => new PostgresRankThresholdRepository(db).UpdatePointsRequiredAsync(Rank.Administrator, 100));
 
