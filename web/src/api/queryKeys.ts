@@ -20,4 +20,7 @@ export const queryKeys = {
   },
   rankThresholds: ['rank-thresholds'] as const,
   dinkConfig: ['dink-config'] as const,
+  dinkRouting: ['dink-routing'] as const,
+  dinkToken: ['dink-token'] as const,
+  dinkLog: (params: object) => ['dink-log', params] as const,
 }
