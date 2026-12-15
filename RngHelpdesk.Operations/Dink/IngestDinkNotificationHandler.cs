@@ -49,6 +49,11 @@ public sealed class IngestDinkNotificationHandler(
             {
                 (outcome, reason) = (DinkIngestOutcome.InvalidPayload, "Payload is not JSON with type, playerName and dinkAccountHash.");
             }
+            else if (DinkTypes.IsDiscarded(type))
+            {
+                // Metadata noise (logins and the like): thrown away with no log row, no rate-limit or hash bookkeeping.
+                return CommandResult<IngestDinkNotificationResponse>.Ok(new IngestDinkNotificationResponse(DinkIngestOutcome.Dropped));
+            }
             else
             {
                 (outcome, reason, discordOutcome) = await ProcessAsync(command, type!, rsn!, hash!, cancellationToken);

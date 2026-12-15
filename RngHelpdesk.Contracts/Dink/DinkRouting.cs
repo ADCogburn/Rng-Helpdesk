@@ -3,7 +3,11 @@ namespace RngHelpdesk.Contracts.Dink;
 /// <summary>One Dink notification type. <see cref="Key"/> is Dink's <c>type</c> value.</summary>
 public sealed record DinkType(string Key, string Label);
 
-/// <summary>The fixed list of Dink notification types. Updated in code when Dink adds or removes one.</summary>
+/// <summary>
+/// The fixed list of routable Dink notification types, updated in code when Dink changes. LOGIN, LOGOUT, TOA_UNIQUE and
+/// GROUP_BANK_CONTENTS are left out on purpose: Dink sends them through its metadata handler, and they are discarded
+/// without a log row or a relay (<see cref="IsDiscarded"/>).
+/// </summary>
 public static class DinkTypes
 {
     public static readonly IReadOnlyList<DinkType> All =
@@ -23,20 +27,22 @@ public static class DinkTypes
         new("COMBAT_ACHIEVEMENT", "Combat task"),
         new("ACHIEVEMENT_DIARY", "Diary"),
         new("BARBARIAN_ASSAULT_GAMBLE", "BA gamble"),
-        new("TOA_UNIQUE", "ToA unique"),
         new("GROUP_STORAGE", "Group storage"),
-        new("GROUP_BANK_CONTENTS", "Group bank contents"),
         new("GRAND_EXCHANGE", "Grand Exchange"),
         new("TRADE", "Trade"),
         new("CHAT", "Chat"),
-        new("LOGIN", "Login"),
-        new("LOGOUT", "Logout"),
         new("EXTERNAL_PLUGIN", "External"),
         new("LEAGUES_AREA", "Leagues area"),
         new("LEAGUES_MASTERY", "Leagues mastery"),
         new("LEAGUES_RELIC", "Leagues relic"),
         new("LEAGUES_TASK", "Leagues task")
     ];
+
+    private static readonly HashSet<string> Discarded =
+        new(["LOGIN", "LOGOUT", "TOA_UNIQUE", "GROUP_BANK_CONTENTS"], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>True for payload types that are thrown away silently: never logged, never relayed.</summary>
+    public static bool IsDiscarded(string? type) => type is not null && Discarded.Contains(type.Trim());
 
     public static DinkType? Find(string? key)
         => All.FirstOrDefault(t => string.Equals(t.Key, key?.Trim(), StringComparison.OrdinalIgnoreCase));
