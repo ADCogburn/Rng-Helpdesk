@@ -11,8 +11,17 @@ export function AccountNavActions() {
   const { status, user } = useAuth()
   const { pathname } = useLocation()
 
-  // Avoid flashing "Sign in" while a stored session is still being checked.
-  if (status === 'loading') return null
+  // While the session is still being checked, show an inert placeholder (not a "Sign in" link) the
+  // size of the buttons it will become, so the header does not shift when the state resolves.
+  if (status === 'loading') {
+    return (
+      <div
+        role="status"
+        aria-label="Checking sign-in"
+        className="bg-raised h-8 w-24 animate-pulse rounded-md"
+      />
+    )
+  }
 
   if (status !== 'authenticated' || !user) {
     return (
