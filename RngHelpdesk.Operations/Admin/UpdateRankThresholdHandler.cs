@@ -1,13 +1,16 @@
 using RngHelpdesk.Contracts.Common;
 using RngHelpdesk.Contracts.Common.Ranks;
 using RngHelpdesk.Contracts.Common.Ranks.Commands;
+using RngHelpdesk.Contracts.Security;
+using RngHelpdesk.Infrastructure.Users;
 using RngHelpdesk.Operations.Common;
 
 namespace RngHelpdesk.Operations.Admin;
 
 public sealed class UpdateRankThresholdHandler(
     IRankThresholdProvider rankThresholdProvider,
-    IRankThresholdRepository rankThresholdRepository) : ICommandHandler<UpdateRankThresholdCommand>
+    IRankThresholdRepository rankThresholdRepository,
+    IUserSummaryReadStore userSummaryReadStore) : ICommandHandler<UpdateRankThresholdCommand>
 {
     public async Task<CommandResult> Handle(UpdateRankThresholdCommand command, CancellationToken cancellationToken = default)
     {
@@ -27,6 +30,15 @@ public sealed class UpdateRankThresholdHandler(
 
         if (index < 0)
             return CommandResult.Fail($"'{command.Rank}' has no configurable point threshold.");
+
+        // Any staff member edits point-rank thresholds; only Owner-level staff edit staff-rank ones.
+        if (RankHelper.IsStaffRank(command.Rank))
+        {
+            var actor = await userSummaryReadStore.GetByIdAsync(command.ActingUserId, cancellationToken);
+
+            if (actor is null || !actor.AppRole.HasOwnerAccess())
+                return CommandResult.Fail("Only the Owner can change the thresholds of staff ranks.");
+        }
 
         if (index > 0 && command.PointsRequired <= ordered[index - 1].PointsRequired)
         {

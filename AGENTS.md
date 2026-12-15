@@ -134,8 +134,10 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   role. `RankHelper` shows it as `Rank.Administrator`; `AppRole.VisibleTo(viewer)` masks it as
   Administrator for everyone but another Site Administrator (`/auth/me` is the one place a Site
   Administrator sees their own role), and handlers treat it as non-existent to others. Point ranks
-  are the thresholds in the store (Bronze to Dragonstone); Onyx and Zenyte are staff ranks with no
-  threshold. `ChangeUserRoleHandler` lets only Owner-level actors change roles, via
+  are Bronze to Dragonstone; staff ranks (Administrator to Owner) also have a threshold row, but
+  `RankResolver` ignores them (`RankHelper.IsStaffRank`), so points never earn one. Public
+  endpoints list point ranks only. `UpdateRankThresholdHandler` lets only Owner-level actors edit
+  a staff-rank threshold. `ChangeUserRoleHandler` lets only Owner-level actors change roles, via
   `PUT admin/{id}/role`; only a Site Administrator may assign or remove `SiteAdministrator`; the
   Owner role is never assigned there.
 - Auth policies (`Security/AuthPolicies.cs`): `AdminPlus` (every staff role),

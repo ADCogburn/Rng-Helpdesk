@@ -8,7 +8,9 @@ public sealed class RankResolver
 
     public RankResolver(IReadOnlyList<RankThreshold> thresholds)
     {
+        // Staff ranks carry a threshold too, but only as a guide for promotion: points never earn them.
         _thresholds = thresholds
+            .Where(t => RankHelper.IsPointRank(t.Rank))
             .OrderByDescending(t => t.PointsRequired)
             .ToList();
     }

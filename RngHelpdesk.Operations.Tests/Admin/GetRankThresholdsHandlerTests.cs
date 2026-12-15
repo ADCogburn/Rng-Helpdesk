@@ -20,7 +20,7 @@ public class GetRankThresholdsHandlerTests
         var result = await handler.Handle(new GetRankThresholdsQuery());
 
         Assert.Equal(ResultStatus.Success, result.Status);
-        Assert.Equal(12, result.Value!.Thresholds.Count);
+        Assert.Equal(17, result.Value!.Thresholds.Count);
         Assert.Contains(result.Value.Thresholds, t => t.Rank == Rank.Bronze && t.PointsRequired == 0);
         Assert.Contains(result.Value.Thresholds, t => t.Rank == Rank.Dragonstone && t.PointsRequired == 3000);
     }

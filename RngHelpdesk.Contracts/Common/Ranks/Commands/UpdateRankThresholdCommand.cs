@@ -5,5 +5,6 @@ namespace RngHelpdesk.Contracts.Common.Ranks.Commands;
 public sealed record UpdateRankThresholdCommand
 (
     Rank Rank,
-    int PointsRequired
+    int PointsRequired,
+    ulong ActingUserId = 0
 );

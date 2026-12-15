@@ -15,10 +15,10 @@ export const RANK_COLORS: Record<Rank, string> = {
   Ruby: '#c21f4a',
   Diamond: '#cfe8f5',
   Dragonstone: '#a35bd6',
-  Administrator: '#d4a84b',
+  Administrator: '#a8703a',
   Onyx: '#2b2b2b',
   Zenyte: '#f0a33a',
-  DeputyOwner: '#d4a84b',
+  DeputyOwner: '#c3c9d2',
   Owner: '#d4a84b',
 }
 
@@ -30,12 +30,11 @@ export function isPointRank(rank: Rank): boolean {
   return (POINT_RANKS as readonly string[]).includes(rank)
 }
 
-export type RankIconKind = 'crown' | 'shield' | 'gem'
+/** Administrator, Deputy Owner and Owner are bronze, silver and gold keys; the rest are gems. */
+export type RankIconKind = 'key' | 'gem'
 
 export function rankIconKind(rank: Rank): RankIconKind {
-  if (rank === 'Owner' || rank === 'DeputyOwner') return 'crown'
-  if (rank === 'Administrator') return 'shield'
-  return 'gem'
+  return rank === 'Administrator' || rank === 'DeputyOwner' || rank === 'Owner' ? 'key' : 'gem'
 }
 
 /** "DeputyOwner" -> "Deputy Owner" */

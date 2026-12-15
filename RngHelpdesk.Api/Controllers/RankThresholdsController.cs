@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RngHelpdesk.Api.DTOs;
+using RngHelpdesk.Api.Helpers;
 using RngHelpdesk.Api.Security;
 using RngHelpdesk.Contracts.Common.Ranks;
 using RngHelpdesk.Contracts.Common.Ranks.Commands;
@@ -39,7 +40,8 @@ public sealed class RankThresholdsController(
         var command = new UpdateRankThresholdCommand
         (
             Rank: rank,
-            PointsRequired: request.PointsRequired
+            PointsRequired: request.PointsRequired,
+            ActingUserId: User.GetUserId()
         );
 
         var result = await updateRankThresholdHandler.Handle(command, cancellationToken);

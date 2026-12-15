@@ -111,7 +111,7 @@ internal sealed class ApiTestFixture
         => new(RankThresholdProvider);
 
     public UpdateRankThresholdHandler CreateUpdateRankThresholdHandler()
-        => new(RankThresholdProvider, RankThresholdProvider);
+        => new(RankThresholdProvider, RankThresholdProvider, UserSummaryProjection);
 
     // -- Public --
 

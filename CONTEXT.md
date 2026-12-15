@@ -48,19 +48,22 @@ _Avoid_: Score, XP, CP
 ### Ranks
 
 **Rank**:
-The standing a member holds in the clan — either a point rank or a staff rank.
+The standing a member holds in the clan: either a point rank or a staff rank.
 _Avoid_: Role, app role, tier
 
 **Point rank**:
 A rank earned by reaching its rank threshold in clan points: Bronze, Iron, Steel, Mithril, Adamant, Rune, Dragon, Sapphire, Emerald, Ruby, Diamond, Dragonstone. Dragonstone is the top.
 
 **Staff rank**:
-A rank assigned to run the clan that overrides the member's point rank, from lowest to highest: Administrator, Onyx, Zenyte, Deputy Owner, Owner. The four admin tiers (Administrator through Deputy Owner) differ only in who outranks whom; all grant the same access to the admin console. Only the Owner assigns them. Staff keep earning clan points, and a member who loses a staff rank shows the point rank their points give them.
+A rank assigned to run the clan, never earned, that overrides the member's point rank. From lowest to highest: Administrator (bronze key), Onyx, Zenyte, Deputy Owner (silver key), Owner (gold key). Every staff rank gives the member **admin** status. Only the Owner assigns them. Staff keep earning clan points, and a member who loses a staff rank shows the point rank their points give them.
 _Avoid_: SuperAdministrator, admin role
 
+**Admin**:
+A status, not a rank: held by every member with a staff rank. The four tiers from Administrator to Deputy Owner have identical access to the admin console and differ only in who outranks whom; the Owner and Site Administrator can additionally assign staff ranks and edit staff-rank thresholds.
+
 **Site Administrator**:
-A hidden role with the same access as the Owner, shown to everyone, in every view, as an Administrator and never by its own name. Only a Site Administrator can see it, assign it or remove it; the Owner cannot.
+A hidden role with the same access as the Owner, shown to everyone, in every view, as an Administrator and never by its own name. Only a Site Administrator can see it, assign it or remove it; the Owner cannot. It is for the site's maintainers, not a clan rank.
 _Avoid_: Super admin
 
 **Rank threshold**:
-The number of clan points a member needs to hold a given point rank.
+The number of clan points tied to a rank. For a point rank it is what a member needs to hold it. A staff rank has one too, but points never grant it: it is only a guide for when a member is ready for promotion. Any admin can change the thresholds of point ranks; only the Owner and Site Administrator can change those of staff ranks. Thresholds rise strictly from Bronze through Owner.

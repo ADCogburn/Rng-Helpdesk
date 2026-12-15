@@ -36,9 +36,10 @@ public sealed class PostgresRankThresholdProviderTests : IClassFixture<Migration
         await using var db = _fixture.CreateContext();
         await using var tx = await db.Database.BeginTransactionAsync();
 
-        // Administrator isn't part of the seeded clan-point ranks, so it's a free primary key
-        // here. PointsRequired is deliberately huge so that ordering by PointsRequired (wrong)
+        // Free up Administrator's seeded row so it can be re-added with a SortOrder that
+        // disagrees with its points. PointsRequired is deliberately huge so that ordering by PointsRequired (wrong)
         // and ordering by SortOrder (right) would disagree on where this row lands.
+        await db.Set<RankThresholdRow>().Where(x => x.Rank == nameof(Rank.Administrator)).ExecuteDeleteAsync();
         db.Set<RankThresholdRow>().Add(new RankThresholdRow
         {
             Rank = nameof(Rank.Administrator),

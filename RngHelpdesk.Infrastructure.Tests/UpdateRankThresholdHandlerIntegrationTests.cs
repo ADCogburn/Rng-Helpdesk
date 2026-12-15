@@ -1,3 +1,4 @@
+using RngHelpdesk.Infrastructure.Users;
 using RngHelpdesk.Contracts.Common;
 using RngHelpdesk.Contracts.Common.Ranks;
 using RngHelpdesk.Contracts.Common.Ranks.Commands;
@@ -30,7 +31,7 @@ public sealed class UpdateRankThresholdHandlerIntegrationTests : IClassFixture<M
 
         var provider = new PostgresRankThresholdProvider(db);
         var repository = new PostgresRankThresholdRepository(db);
-        var handler = new UpdateRankThresholdHandler(provider, repository);
+        var handler = new UpdateRankThresholdHandler(provider, repository, new UserSummaryProjection(new RankResolver(await provider.GetThresholdsAsync())));
 
         // Steel sits between Iron (10) and Mithril (100) in the migration's seed data.
         var result = await handler.Handle(new UpdateRankThresholdCommand(Rank.Steel, 60));
@@ -51,7 +52,7 @@ public sealed class UpdateRankThresholdHandlerIntegrationTests : IClassFixture<M
 
         var provider = new PostgresRankThresholdProvider(db);
         var repository = new PostgresRankThresholdRepository(db);
-        var handler = new UpdateRankThresholdHandler(provider, repository);
+        var handler = new UpdateRankThresholdHandler(provider, repository, new UserSummaryProjection(new RankResolver(await provider.GetThresholdsAsync())));
 
         // Steel's previous neighbor, Iron, requires 10 points.
         var result = await handler.Handle(new UpdateRankThresholdCommand(Rank.Steel, 10));
