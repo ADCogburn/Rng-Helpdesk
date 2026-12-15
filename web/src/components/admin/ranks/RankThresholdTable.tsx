@@ -13,7 +13,7 @@ import {
   Tr,
 } from '@/components/ui'
 import { formatNumber } from '@/lib/format'
-import { rankKey, rankLabel } from '@/lib/ranks'
+import { isPointRank, rankKey, rankLabel } from '@/lib/ranks'
 import { canSaveThreshold, parseThresholdDraft, validateThreshold } from './rankThresholds'
 
 export interface RankThresholdTableProps {
@@ -24,6 +24,11 @@ export interface RankThresholdTableProps {
   onSave: (rank: Rank, pointsRequired: number) => void
   /** Whether the viewer may edit this rank's threshold; read-only rows show the value only. */
   canEdit: (rank: Rank) => boolean
+  /** Owner-level only: when set, point-rank rows get Rename and Delete. */
+  onRename?: (rank: Rank) => void
+  onDelete?: (rank: Rank) => void
+  /** The lowest point rank, which cannot be deleted. */
+  lowest?: Rank | null
 }
 
 function ThresholdRow({
@@ -33,6 +38,9 @@ function ThresholdRow({
   thresholds,
   onSave,
   editable,
+  onRename,
+  onDelete,
+  isLowest,
 }: {
   rank: Rank
   saved: number | undefined
@@ -40,6 +48,9 @@ function ThresholdRow({
   thresholds: readonly AdminRankThreshold[]
   onSave: (rank: Rank, pointsRequired: number) => void
   editable: boolean
+  onRename?: (rank: Rank) => void
+  onDelete?: (rank: Rank) => void
+  isLowest: boolean
 }) {
   const [draft, setDraft] = useState(saved === undefined ? '' : String(saved))
   const touched = draft.trim() !== (saved === undefined ? '' : String(saved))
@@ -80,20 +91,44 @@ function ThresholdRow({
         )}
       </Td>
       <Td align="right">
-        {editable && (
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={!canSave}
-            loading={saving}
-            onClick={() => {
-              const value = parseThresholdDraft(draft)
-              if (value !== null && canSave) onSave(rank, value)
-            }}
-          >
-            Save
-          </Button>
-        )}
+        <div className="flex justify-end gap-2">
+          {editable && (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!canSave}
+              loading={saving}
+              onClick={() => {
+                const value = parseThresholdDraft(draft)
+                if (value !== null && canSave) onSave(rank, value)
+              }}
+            >
+              Save
+            </Button>
+          )}
+          {isPointRank(rank) && onRename && (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`Rename ${rankLabel(rank)}`}
+              onClick={() => onRename(rank)}
+            >
+              Rename
+            </Button>
+          )}
+          {isPointRank(rank) && onDelete && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={isLowest}
+              title={isLowest ? 'The lowest rank cannot be deleted' : undefined}
+              aria-label={`Delete ${rankLabel(rank)}`}
+              onClick={() => onDelete(rank)}
+            >
+              Delete
+            </Button>
+          )}
+        </div>
       </Td>
     </Tr>
   )
@@ -104,6 +139,9 @@ export function RankThresholdTable({
   savingRank,
   onSave,
   canEdit,
+  onRename,
+  onDelete,
+  lowest,
 }: RankThresholdTableProps) {
   return (
     <Table>
@@ -128,6 +166,9 @@ export function RankThresholdTable({
             thresholds={thresholds}
             onSave={onSave}
             editable={canEdit(rank)}
+            onRename={onRename}
+            onDelete={onDelete}
+            isLowest={!!lowest && rankKey(lowest) === rankKey(rank)}
           />
         ))}
       </TableBody>

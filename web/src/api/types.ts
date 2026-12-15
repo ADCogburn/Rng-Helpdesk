@@ -158,6 +158,13 @@ export interface RankThresholdsResponse {
 export interface UpdateRankThresholdRequest {
   pointsRequired: number
 }
+export interface AddPointRankRequest {
+  name: string
+  pointsRequired: number
+}
+export interface RenamePointRankRequest {
+  name: string
+}
 
 // --- public ---
 export interface RankDistributionItem {
