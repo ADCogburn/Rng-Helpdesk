@@ -5,7 +5,8 @@ public sealed record DinkType(string Key, string Label);
 
 /// <summary>
 /// The fixed list of routable Dink notification types, updated in code when Dink changes. LOGIN, LOGOUT, TOA_UNIQUE and
-/// GROUP_BANK_CONTENTS are left out on purpose: Dink sends them through its metadata handler, and they are dropped here.
+/// GROUP_BANK_CONTENTS are left out on purpose: Dink sends them through its metadata handler, and they are discarded
+/// without a log row or a relay (<see cref="IsDiscarded"/>).
 /// </summary>
 public static class DinkTypes
 {
@@ -36,6 +37,12 @@ public static class DinkTypes
         new("LEAGUES_RELIC", "Leagues relic"),
         new("LEAGUES_TASK", "Leagues task")
     ];
+
+    private static readonly HashSet<string> Discarded =
+        new(["LOGIN", "LOGOUT", "TOA_UNIQUE", "GROUP_BANK_CONTENTS"], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>True for payload types that are thrown away silently: never logged, never relayed.</summary>
+    public static bool IsDiscarded(string? type) => type is not null && Discarded.Contains(type.Trim());
 
     public static DinkType? Find(string? key)
         => All.FirstOrDefault(t => string.Equals(t.Key, key?.Trim(), StringComparison.OrdinalIgnoreCase));

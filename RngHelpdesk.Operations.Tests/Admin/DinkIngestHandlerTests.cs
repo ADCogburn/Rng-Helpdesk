@@ -168,12 +168,13 @@ public class DinkIngestHandlerTests
     [InlineData("LOGOUT")]
     [InlineData("TOA_UNIQUE")]
     [InlineData("GROUP_BANK_CONTENTS")]
-    public async Task MetadataTypes_AreNotRoutable_AndAreDropped(string type)
+    public async Task MetadataTypes_AreDiscardedSilently_NoLogRowNoRelay(string type)
     {
         await SetUpAsync();
 
         Assert.Equal(DinkIngestOutcome.Dropped, await IngestAsync(Payload(type)));
         Assert.Empty(_discord.Sent);
+        Assert.Empty(_store.Entries);
         Assert.DoesNotContain(DinkTypes.All, t => t.Key == type);
     }
 
