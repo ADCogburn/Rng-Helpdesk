@@ -3,7 +3,10 @@ namespace RngHelpdesk.Contracts.Dink;
 /// <summary>One Dink notification type. <see cref="Key"/> is Dink's <c>type</c> value.</summary>
 public sealed record DinkType(string Key, string Label);
 
-/// <summary>The fixed list of Dink notification types. Updated in code when Dink adds or removes one.</summary>
+/// <summary>
+/// The fixed list of routable Dink notification types, updated in code when Dink changes. LOGIN, LOGOUT, TOA_UNIQUE and
+/// GROUP_BANK_CONTENTS are left out on purpose: Dink sends them through its metadata handler, and they are dropped here.
+/// </summary>
 public static class DinkTypes
 {
     public static readonly IReadOnlyList<DinkType> All =
@@ -23,14 +26,10 @@ public static class DinkTypes
         new("COMBAT_ACHIEVEMENT", "Combat task"),
         new("ACHIEVEMENT_DIARY", "Diary"),
         new("BARBARIAN_ASSAULT_GAMBLE", "BA gamble"),
-        new("TOA_UNIQUE", "ToA unique"),
         new("GROUP_STORAGE", "Group storage"),
-        new("GROUP_BANK_CONTENTS", "Group bank contents"),
         new("GRAND_EXCHANGE", "Grand Exchange"),
         new("TRADE", "Trade"),
         new("CHAT", "Chat"),
-        new("LOGIN", "Login"),
-        new("LOGOUT", "Logout"),
         new("EXTERNAL_PLUGIN", "External"),
         new("LEAGUES_AREA", "Leagues area"),
         new("LEAGUES_MASTERY", "Leagues mastery"),

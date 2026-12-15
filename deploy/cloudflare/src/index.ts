@@ -14,7 +14,7 @@ const API_PORT = 8080
 // object, which must start a new container from the current image; the old object's container
 // then gets no requests and stops after its inactivity timeout. 'api' was retired after a deploy
 // left its container serving the previous image (see replaceIfOutdated).
-const CONTAINER_NAME = 'api-v4'
+const CONTAINER_NAME = 'api-v5'
 // Startup = .NET boot + full event replay into the projections; the API only listens after that.
 const READY_ATTEMPTS = 300
 const READY_PROBE_INTERVAL_MS = 200

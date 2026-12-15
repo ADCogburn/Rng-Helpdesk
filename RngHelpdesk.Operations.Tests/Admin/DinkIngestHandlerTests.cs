@@ -163,6 +163,20 @@ public class DinkIngestHandlerTests
         Assert.Equal(Hook, _discord.Sent[2].Url);
     }
 
+    [Theory]
+    [InlineData("LOGIN")]
+    [InlineData("LOGOUT")]
+    [InlineData("TOA_UNIQUE")]
+    [InlineData("GROUP_BANK_CONTENTS")]
+    public async Task MetadataTypes_AreNotRoutable_AndAreDropped(string type)
+    {
+        await SetUpAsync();
+
+        Assert.Equal(DinkIngestOutcome.Dropped, await IngestAsync(Payload(type)));
+        Assert.Empty(_discord.Sent);
+        Assert.DoesNotContain(DinkTypes.All, t => t.Key == type);
+    }
+
     [Fact]
     public async Task DroppedType_IsNotSent_EvenWithAnOverride()
     {
