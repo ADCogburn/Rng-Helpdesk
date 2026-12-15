@@ -12,7 +12,7 @@ using RngHelpdesk.Operations.Common;
 namespace RngHelpdesk.Api.Controllers;
 
 [ApiController]
-[Authorize(Policy = AuthPolicies.AdminPlus)]
+[Authorize(Policy = AuthPolicies.OwnerOnly)]
 [Route("[controller]")]
 public sealed class RankThresholdsController(
     IQueryHandler<GetRankThresholdsQuery, GetRankThresholdsResponse> getRankThresholdsHandler,
@@ -53,7 +53,6 @@ public sealed class RankThresholdsController(
     /// Adds a point rank. Owner and Site Administrator only; takes effect immediately.
     /// </summary>
     [HttpPost]
-    [Authorize(Policy = AuthPolicies.OwnerOnly)]
     public async Task<IActionResult> AddPointRank([FromBody] AddPointRankDto request, CancellationToken cancellationToken)
     {
         var result = await addPointRankHandler.Handle(
@@ -69,7 +68,6 @@ public sealed class RankThresholdsController(
     /// Renames a point rank. Owner and Site Administrator only; takes effect immediately.
     /// </summary>
     [HttpPut("{id:int}/name")]
-    [Authorize(Policy = AuthPolicies.OwnerOnly)]
     public async Task<IActionResult> RenamePointRank(int id, [FromBody] RenamePointRankDto request, CancellationToken cancellationToken)
     {
         var result = await renamePointRankHandler.Handle(
@@ -87,7 +85,6 @@ public sealed class RankThresholdsController(
     /// Deletes a point rank: its members resolve to the next lower rank. Owner and Site Administrator only.
     /// </summary>
     [HttpDelete("{id:int}")]
-    [Authorize(Policy = AuthPolicies.OwnerOnly)]
     public async Task<IActionResult> DeletePointRank(int id, CancellationToken cancellationToken)
     {
         var result = await deletePointRankHandler.Handle(

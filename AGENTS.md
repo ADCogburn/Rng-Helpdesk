@@ -142,12 +142,12 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   to Owner) are fixed in code and also have a row (`IsStaff`), but `RankResolver` ignores those, so
   points never earn one. A rank travels as `RankRef(Id?, Name)`: point ranks by id, staff ranks with a
   null id; compare with `IsSameRank`, never by name. `PUT rankthresholds/{id}` edits a point rank,
-  `PUT rankthresholds/staff/{name}` a staff guide. Owner-level actors only (`OwnerOnly`, re-checked in
-  the handlers) add (`POST rankthresholds`), rename (`PUT rankthresholds/{id}/name`) and delete
+  `PUT rankthresholds/staff/{name}` a staff guide. The whole `RankThresholdsController` (read
+  included) and its web page are `OwnerOnly`, like Dink; other admins keep user management. Add (`POST rankthresholds`), rename (`PUT rankthresholds/{id}/name`) and delete
   (`DELETE rankthresholds/{id}`) point ranks: names are unique ignoring case, at most 50 characters,
   and never a staff rank name; the lowest point rank cannot be deleted, and members of a deleted rank
-  resolve to the next lower one. Public endpoints list point ranks only. `UpdateRankThresholdHandler` lets only Owner-level actors edit
-  a staff-rank threshold. `ChangeUserRoleHandler` lets only Owner-level actors change roles, via
+  resolve to the next lower one. Public endpoints list point ranks only. `UpdateRankThresholdHandler` re-checks Owner-level only for
+  staff-rank thresholds; the point-rank gate is the controller policy. `ChangeUserRoleHandler` lets only Owner-level actors change roles, via
   `PUT admin/{id}/role`; only a Site Administrator may assign or remove `SiteAdministrator`; the
   Owner role is never assigned there.
 - Auth policies (`Security/AuthPolicies.cs`): `AdminPlus` (every staff role),

@@ -11,7 +11,6 @@ import {
 import type { Rank } from '@/api/types'
 import { useAuth } from '@/auth'
 import { hasOwnerAccess } from '@/auth/roles'
-import { isPointRank } from '@/lib/ranks'
 import {
   RankThresholdTable,
   RankThresholdTableSkeleton,
@@ -25,7 +24,7 @@ import { lowestPointRank } from '@/components/admin/ranks/rankThresholds'
 import { Button, ErrorState, PageHeader, useToast } from '@/components/ui'
 import { rankLabel } from '@/lib/ranks'
 
-export function Component() {
+function RankThresholdsContent() {
   const thresholds = useRankThresholds()
   const update = useUpdateRankThreshold()
   const add = useAddPointRank()
@@ -35,12 +34,9 @@ export function Component() {
   const [adding, setAdding] = useState(false)
   const [renaming, setRenaming] = useState<Rank | null>(null)
   const [deleting, setDeleting] = useState<Rank | null>(null)
-  const { user: viewer } = useAuth()
-  // Any admin edits point ranks; staff-rank thresholds are Owner-level only.
-  const canEdit = (rank: Rank) => isPointRank(rank) || hasOwnerAccess(viewer?.appRole)
-
-  // Adding, renaming and deleting point ranks is Owner and Site Administrator only.
-  const canManage = hasOwnerAccess(viewer?.appRole)
+  // The whole page is Owner and Site Administrator only, so every rank is editable here.
+  const canEdit = () => true
+  const canManage = true
   const list = thresholds.data?.thresholds ?? []
 
   const save = (rank: Rank, pointsRequired: number) =>
@@ -81,7 +77,7 @@ export function Component() {
     <>
       <PageHeader
         title="Rank thresholds"
-        description="Points a member needs to reach each point rank. No two point ranks share a threshold, and the lowest stays at 0. Administrator and above are assigned, never earned: their thresholds are a guide for promotion, and only the Owner can change them. Changes apply right away."
+        description="Points a member needs to reach each point rank. No two point ranks share a threshold, and the lowest stays at 0. Administrator and above are assigned, never earned: their thresholds are a guide for promotion. Changes apply right away."
       />
 
       {canManage && (
@@ -164,4 +160,19 @@ export function Component() {
       )}
     </>
   )
+}
+
+export function Component() {
+  const { user } = useAuth()
+
+  if (!hasOwnerAccess(user?.appRole)) {
+    return (
+      <>
+        <PageHeader title="Rank thresholds" description="Owner only." />
+        <p className="text-muted text-sm">Only the Owner can manage rank thresholds.</p>
+      </>
+    )
+  }
+
+  return <RankThresholdsContent />
 }
