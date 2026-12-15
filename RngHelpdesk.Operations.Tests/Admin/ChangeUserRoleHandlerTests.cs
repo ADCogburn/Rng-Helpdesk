@@ -95,7 +95,8 @@ public class ChangeUserRoleHandlerTests
         Assert.Equal(ResultStatus.Success, result.Status);
         var summary = await _fixture.UserSummaryProjection.GetByIdAsync(member);
         Assert.Equal(tier, summary!.AppRole);
-        Assert.Equal(Enum.Parse<Rank>(tier.ToString()), summary.Rank);
+        Assert.Equal(tier.ToString(), summary.Rank.Name);
+        Assert.True(summary.Rank.IsStaff);
     }
 
     [Fact]
@@ -107,7 +108,7 @@ public class ChangeUserRoleHandlerTests
         var result = await CreateHandler().Handle(new ChangeUserRoleCommand(owner, member, AppRole.Member));
 
         Assert.Equal(ResultStatus.Success, result.Status);
-        Assert.Equal(Rank.Bronze, (await _fixture.UserSummaryProjection.GetByIdAsync(member))!.Rank);
+        Assert.Equal(RankRef.Point(1, "Bronze"), (await _fixture.UserSummaryProjection.GetByIdAsync(member))!.Rank);
     }
 
     [Theory]
@@ -145,7 +146,7 @@ public class ChangeUserRoleHandlerTests
 
         var summary = await _fixture.UserSummaryProjection.GetByIdAsync(member);
         Assert.Equal(AppRole.SiteAdministrator, summary!.AppRole);
-        Assert.Equal(Rank.Administrator, summary.Rank);
+        Assert.Equal(RankRef.Staff(StaffRank.Administrator), summary.Rank);
 
         Assert.Equal(ResultStatus.Success, (await CreateHandler().Handle(new ChangeUserRoleCommand(siteAdmin, member, AppRole.Member))).Status);
     }

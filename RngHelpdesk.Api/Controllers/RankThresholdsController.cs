@@ -32,10 +32,20 @@ public sealed class RankThresholdsController(
     }
 
     /// <summary>
-    /// Updates the clan-point threshold required for a rank.
+    /// Updates the clan-point threshold of a point rank, addressed by its id.
     /// </summary>
-    [HttpPut("{rank}")]
-    public async Task<IActionResult> UpdateRankThreshold(Rank rank, [FromBody] UpdateRankThresholdDto request, CancellationToken cancellationToken)
+    [HttpPut("{id:int}")]
+    public Task<IActionResult> UpdatePointRankThreshold(int id, [FromBody] UpdateRankThresholdDto request, CancellationToken cancellationToken) =>
+        UpdateAsync(new RankRef(id, string.Empty), request, cancellationToken);
+
+    /// <summary>
+    /// Updates the promotion guide of a staff rank, addressed by its fixed name.
+    /// </summary>
+    [HttpPut("staff/{name}")]
+    public Task<IActionResult> UpdateStaffRankThreshold(string name, [FromBody] UpdateRankThresholdDto request, CancellationToken cancellationToken) =>
+        UpdateAsync(new RankRef(null, name), request, cancellationToken);
+
+    private async Task<IActionResult> UpdateAsync(RankRef rank, UpdateRankThresholdDto request, CancellationToken cancellationToken)
     {
         var command = new UpdateRankThresholdCommand
         (

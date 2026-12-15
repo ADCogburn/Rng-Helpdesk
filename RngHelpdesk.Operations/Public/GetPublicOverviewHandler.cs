@@ -26,7 +26,7 @@ public sealed class GetPublicOverviewHandler(
             ActiveMemberCount = activeUsers.Count,
             TotalClanPoints = activeUsers.Sum(u => (long)u.ClanPoints),
             RankDistribution = thresholds
-                .Where(t => RankHelper.IsPointRank(t.Rank))
+                .Where(t => !t.IsStaff)
                 .Select(t => new PublicRankCountItem(t.Rank, countsByRank.GetValueOrDefault(t.Rank)))
                 .ToList()
         });

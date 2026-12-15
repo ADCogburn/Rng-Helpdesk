@@ -116,11 +116,19 @@ public sealed class AppDbContext : DbContext
         model.Entity<RankThresholdRow>(e =>
         {
             e.ToTable("rank_thresholds", "points");
-            e.HasKey(x => x.Rank);
+            e.HasKey(x => x.Id);
 
-            e.Property(x => x.Rank).IsRequired();
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.Name).IsRequired();
             e.Property(x => x.PointsRequired).IsRequired();
-            e.Property(x => x.SortOrder).IsRequired();
+            e.Property(x => x.IsStaff).IsRequired();
+
+            e.HasIndex(x => x.Name).IsUnique();
+
+            // Point ranks order by points, so two cannot share a threshold. Staff guides are unconstrained.
+            e.HasIndex(x => x.PointsRequired)
+                .IsUnique()
+                .HasFilter("\"IsStaff\" = false");
         });
     }
 }

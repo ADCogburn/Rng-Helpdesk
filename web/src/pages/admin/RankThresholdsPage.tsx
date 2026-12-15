@@ -20,10 +20,6 @@ export function Component() {
   // Any admin edits point ranks; staff-rank thresholds are Owner-level only.
   const canEdit = (rank: Rank) => isPointRank(rank) || hasOwnerAccess(viewer?.appRole)
 
-  const saved = new Map<Rank, number>(
-    (thresholds.data?.thresholds ?? []).map((t): [Rank, number] => [t.rank, t.pointsRequired]),
-  )
-
   const save = (rank: Rank, pointsRequired: number) =>
     update.mutate(
       { rank, pointsRequired },
@@ -47,7 +43,7 @@ export function Component() {
   } else {
     body = (
       <RankThresholdTable
-        saved={saved}
+        thresholds={thresholds.data.thresholds}
         savingRank={update.isPending ? update.variables?.rank : undefined}
         onSave={save}
         canEdit={canEdit}
@@ -59,7 +55,7 @@ export function Component() {
     <>
       <PageHeader
         title="Rank thresholds"
-        description="Points a member needs to reach each point rank, Bronze to Dragonstone. Administrator and above are assigned, never earned: their thresholds are a guide for promotion, and only the Owner can change them."
+        description="Points a member needs to reach each point rank. No two point ranks share a threshold, and the lowest stays at 0. Administrator and above are assigned, never earned: their thresholds are a guide for promotion, and only the Owner can change them."
       />
 
       <div className="border-line bg-raised/60 text-muted mb-4 flex items-start gap-3 rounded-lg border p-3 text-sm">

@@ -22,7 +22,7 @@ const owner = {
   id: '1',
   appRole: 'Owner',
   clanPoints: 0,
-  rank: 'Owner',
+  rank: { id: null, name: 'Owner' },
   isActive: true,
   dateCreated: '2026-01-01T00:00:00Z',
   discordAccount: { discordId: '1', username: 'admin' },

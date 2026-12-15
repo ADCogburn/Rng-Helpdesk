@@ -50,7 +50,7 @@ describe('ui primitives', () => {
         <Badge tone="success">Active</Badge>
         <Skeleton data-testid="sk" />
         <Spinner label="Fetching" />
-        <RankBadge rank="DeputyOwner" />
+        <RankBadge rank={{ id: null, name: 'DeputyOwner' }} />
       </>,
     )
     expect(screen.getByText('card body')).toBeInTheDocument()

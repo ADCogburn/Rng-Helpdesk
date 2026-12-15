@@ -14,7 +14,7 @@ const me = (appRole: string) => ({
   id: '1',
   appRole,
   clanPoints: 0,
-  rank: 'Bronze',
+  rank: { id: 1, name: 'Bronze' },
   isActive: true,
   dateCreated: '2026-01-01T00:00:00Z',
   discordAccount: { discordId: '1', username: 'x' },

@@ -13,7 +13,7 @@ export interface RankProgressCardProps {
 
 /** Onyx is near-black and vanishes on the dark theme, so give it a visible stand-in. */
 function accentFor(rank: Rank) {
-  return rank === 'Onyx' ? 'var(--color-muted)' : rankColorVar(rank)
+  return rank.id === null && rank.name === 'Onyx' ? 'var(--color-muted)' : rankColorVar(rank)
 }
 
 export function RankProgressCard({ clanPoints, rank }: RankProgressCardProps) {

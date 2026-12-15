@@ -1,24 +1,23 @@
 ﻿import { Gem } from 'lucide-react'
 import { usePublicOverview, usePublicRanks } from '@/api/hooks/public'
-import { POINT_RANKS } from '@/api/types'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { formatNumber } from '@/lib/format'
-import { rankColorVar, rankLabel } from '@/lib/ranks'
+import { rankColorVar, rankKey, rankLabel } from '@/lib/ranks'
 import { SectionHeading } from './SectionHeading'
 
 export function RankLadder() {
   const ranks = usePublicRanks()
   const overview = usePublicOverview()
 
-  const counts = new Map(overview.data?.rankDistribution.map((d) => [d.rank, d.count]))
+  const counts = new Map(overview.data?.rankDistribution.map((d) => [rankKey(d.rank), d.count]))
 
   let body
   if (ranks.isPending) {
     body = (
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-7" aria-busy="true">
-        {POINT_RANKS.map((r) => (
-          <Skeleton key={r} className="h-36" />
+        {Array.from({ length: 12 }, (_, i) => (
+          <Skeleton key={i} className="h-36" />
         ))}
       </div>
     )
@@ -43,11 +42,11 @@ export function RankLadder() {
       <ol className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-7">
         {ranks.data.ranks.map((r, i) => {
           const accent = rankColorVar(r.rank)
-          const count = counts.get(r.rank)
+          const count = counts.get(rankKey(r.rank))
           return (
             <li
-              key={r.rank}
-              data-rank={r.rank}
+              key={rankKey(r.rank)}
+              data-rank={r.rank.name}
               className={cn(
                 'border-line bg-surface group relative overflow-hidden rounded-xl border p-4 text-center transition',
                 'hover:-translate-y-1 hover:shadow-lg hover:shadow-black/20',

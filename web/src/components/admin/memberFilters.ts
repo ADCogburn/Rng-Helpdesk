@@ -1,6 +1,6 @@
 ﻿import type { AppRole, GetUserResponse, Rank } from '@/api/types'
-import { POINT_RANKS, ROLE_RANKS } from '@/api/types'
 import { ROLE_ORDER } from '@/auth/roles'
+import { rankKey, rankParam, staffTier } from '@/lib/ranks'
 
 export type SortKey = 'rsn' | 'discord' | 'rank' | 'points' | 'role' | 'status'
 export type SortDir = 'asc' | 'desc'
@@ -8,7 +8,8 @@ export type StatusFilter = 'all' | 'active' | 'inactive'
 
 export interface MemberFilters {
   q: string
-  rank: Rank | ''
+  /** A rank's URL form (`rankParam`): a point rank's id or a staff rank's name; empty for any. */
+  rank: string
   role: AppRole | ''
   status: StatusFilter
 }
@@ -20,12 +21,11 @@ export interface MemberSort {
 
 export const DEFAULT_SORT: MemberSort = { key: 'points', dir: 'desc' }
 
-const ALL_RANKS: readonly string[] = [...POINT_RANKS, ...ROLE_RANKS]
 const ROLES = ROLE_ORDER
 const SORT_KEYS: readonly SortKey[] = ['rsn', 'discord', 'rank', 'points', 'role', 'status']
 
-/** Ascending position of a rank on the ladder (point ranks first, then role ranks). */
-export const rankOrder = (rank: Rank) => ALL_RANKS.indexOf(rank)
+/** Ascending ladder order: point ranks first (the caller breaks ties by points), then staff ranks. */
+export const rankOrder = (rank: Rank) => staffTier(rank)
 export const roleOrder = (role: AppRole) => ROLES.indexOf(role)
 
 export const primaryRsn = (user: GetUserResponse) => user.runescapeAccounts[0]?.username ?? ''
@@ -44,7 +44,7 @@ export function parseMemberParams(params: URLSearchParams): {
   return {
     filters: {
       q: params.get('q') ?? '',
-      rank: ALL_RANKS.includes(rank) ? (rank as Rank) : '',
+      rank,
       role: ROLES.find((r) => r === role) ?? '',
       status: status === 'active' || status === 'inactive' ? status : 'all',
     },
@@ -81,7 +81,7 @@ export function filterMembers(users: GetUserResponse[], filters: MemberFilters):
   return users.filter(
     (u) =>
       matchesQuery(u, filters.q) &&
-      (!filters.rank || u.rank === filters.rank) &&
+      (!filters.rank || rankParam(u.rank) === filters.rank) &&
       (!filters.role || u.appRole === filters.role) &&
       (filters.status === 'all' || u.isActive === (filters.status === 'active')),
   )
@@ -102,7 +102,7 @@ function compareBy(key: Exclude<SortKey, 'rsn'>, a: GetUserResponse, b: GetUserR
         sensitivity: 'base',
       })
     case 'rank':
-      return rankOrder(a.rank) - rankOrder(b.rank)
+      return rankOrder(a.rank) - rankOrder(b.rank) || a.clanPoints - b.clanPoints
     case 'points':
       return a.clanPoints - b.clanPoints
     case 'role':
@@ -130,13 +130,23 @@ export interface RankCount {
   count: number
 }
 
-/** Counts active members per rank, ladder order, omitting ranks nobody holds. */
+/** Counts active members per rank, in ladder order, omitting ranks nobody holds. */
 export function rankDistribution(users: GetUserResponse[]): RankCount[] {
-  const counts = new Map<Rank, number>()
-  for (const u of users) if (u.isActive) counts.set(u.rank, (counts.get(u.rank) ?? 0) + 1)
-  return [...counts.entries()]
-    .map(([rank, count]) => ({ rank, count }))
-    .sort((a, b) => rankOrder(a.rank) - rankOrder(b.rank))
+  const groups = new Map<string, { rank: Rank; count: number; lowestPoints: number }>()
+  for (const u of users) {
+    if (!u.isActive) continue
+    const group = groups.get(rankKey(u.rank))
+    if (group) {
+      group.count += 1
+      group.lowestPoints = Math.min(group.lowestPoints, u.clanPoints)
+    } else {
+      groups.set(rankKey(u.rank), { rank: u.rank, count: 1, lowestPoints: u.clanPoints })
+    }
+  }
+  // Point ranks order by points, so a rank's lowest-scoring holder places it on the ladder.
+  return [...groups.values()]
+    .sort((a, b) => rankOrder(a.rank) - rankOrder(b.rank) || a.lowestPoints - b.lowestPoints)
+    .map(({ rank, count }) => ({ rank, count }))
 }
 
 export interface DashboardStats {

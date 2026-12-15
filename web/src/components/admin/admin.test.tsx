@@ -28,7 +28,7 @@ function member(
     id,
     appRole: 'Member',
     clanPoints: 0,
-    rank: 'Bronze',
+    rank: bronze,
     isActive: true,
     dateCreated: '2026-01-01T00:00:00Z',
     discordAccount: { discordId: id, username: discord ?? `user${id}` },
@@ -37,11 +37,15 @@ function member(
   }
 }
 
+const bronze: Rank = { id: 1, name: 'Bronze' }
+const iron: Rank = { id: 2, name: 'Iron' }
+const mithril: Rank = { id: 4, name: 'Mithril' }
+
 const none: MemberFilters = { q: '', rank: '', role: '', status: 'all' }
 
 const roster = [
-  member('1', ['Zezima', 'Old Zez'], { clanPoints: 500, rank: 'Iron', discord: 'Wiz' }),
-  member('2', ['Alpha'], { clanPoints: 9000, rank: 'Mithril', appRole: 'Owner' as AppRole }),
+  member('1', ['Zezima', 'Old Zez'], { clanPoints: 500, rank: iron, discord: 'Wiz' }),
+  member('2', ['Alpha'], { clanPoints: 9000, rank: mithril, appRole: 'Owner' as AppRole }),
   member('3', ['bravo'], { clanPoints: 50, isActive: false, appRole: 'Administrator' }),
   member('4', [], { clanPoints: 50, discord: 'NoRsn' }),
 ]
@@ -54,9 +58,7 @@ describe('filterMembers', () => {
   })
 
   it('combines rank, role and status filters', () => {
-    expect(filterMembers(roster, { ...none, rank: 'Mithril' as Rank }).map((u) => u.id)).toEqual([
-      '2',
-    ])
+    expect(filterMembers(roster, { ...none, rank: '4' }).map((u) => u.id)).toEqual(['2'])
     expect(filterMembers(roster, { ...none, role: 'Administrator' }).map((u) => u.id)).toEqual([
       '3',
     ])
@@ -105,7 +107,7 @@ describe('sortMembers', () => {
 
 describe('URL state', () => {
   it('round-trips filters and sort', () => {
-    const filters: MemberFilters = { q: 'zez', rank: 'Iron', role: 'Owner', status: 'inactive' }
+    const filters: MemberFilters = { q: 'zez', rank: '2', role: 'Owner', status: 'inactive' }
     const sort = { key: 'rsn', dir: 'asc' } as const
     const parsed = parseMemberParams(serializeMemberParams(filters, sort))
     expect(parsed).toEqual({ filters, sort })
@@ -113,9 +115,7 @@ describe('URL state', () => {
 
   it('omits defaults and ignores junk values', () => {
     expect(serializeMemberParams(none, { key: 'points', dir: 'desc' }).toString()).toBe('')
-    const { filters, sort } = parseMemberParams(
-      new URLSearchParams('rank=Nope&role=God&status=x&sort=bad'),
-    )
+    const { filters, sort } = parseMemberParams(new URLSearchParams('role=God&status=x&sort=bad'))
     expect(filters).toEqual(none)
     expect(sort).toEqual({ key: 'points', dir: 'desc' })
   })
@@ -133,9 +133,9 @@ describe('dashboard helpers', () => {
 
   it('builds a ladder-ordered distribution of active members', () => {
     expect(rankDistribution(roster)).toEqual([
-      { rank: 'Bronze', count: 1 },
-      { rank: 'Iron', count: 1 },
-      { rank: 'Mithril', count: 1 },
+      { rank: bronze, count: 1 },
+      { rank: iron, count: 1 },
+      { rank: mithril, count: 1 },
     ])
   })
 

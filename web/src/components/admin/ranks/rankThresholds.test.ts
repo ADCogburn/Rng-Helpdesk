@@ -1,58 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import type { PointRank, Rank } from '@/api/types'
-import {
-  canSaveThreshold,
-  neighboursOf,
-  parseThresholdDraft,
-  validateThreshold,
-} from './rankThresholds'
+import type { AdminRankThreshold, Rank } from '@/api/types'
+import { canSaveThreshold, parseThresholdDraft, validateThreshold } from './rankThresholds'
 
-const saved = new Map<PointRank, number>([
-  ['Bronze', 0],
-  ['Iron', 100],
-  ['Steel', 250],
-  ['Mithril', 500],
-  ['Dragonstone', 90000],
-])
+const point = (id: number, name: string): Rank => ({ id, name })
+const staff = (name: string): Rank => ({ id: null, name })
 
-describe('neighboursOf', () => {
-  it('returns the saved neighbours on either side of a rank', () => {
-    expect(neighboursOf('Steel', saved)).toEqual({
-      previous: { rank: 'Iron', pointsRequired: 100 },
-      next: { rank: 'Mithril', pointsRequired: 500 },
-    })
-  })
+const bronze = point(1, 'Bronze')
+const iron = point(2, 'Iron')
+const steel = point(3, 'Steel')
+const diamond = point(11, 'Diamond')
+const administrator = staff('Administrator')
 
-  it('has no previous rank for Bronze and no next rank for Dragonstone', () => {
-    expect(neighboursOf('Bronze', saved).previous).toBeUndefined()
-    expect(neighboursOf('Dragonstone', saved).next).toBeUndefined()
-  })
-
-  it('skips neighbours the API did not return', () => {
-    expect(neighboursOf('Mithril', saved)).toEqual({
-      previous: { rank: 'Steel', pointsRequired: 250 },
-      next: undefined,
-    })
-    expect(neighboursOf('Diamond', saved)).toEqual({
-      previous: undefined,
-      next: { rank: 'Dragonstone', pointsRequired: 90000 },
-    })
-  })
-})
-
-describe('staff ranks', () => {
-  it('sit above Dragonstone in the same ordered chain', () => {
-    const all = new Map<Rank, number>([
-      ['Dragonstone', 3000],
-      ['Administrator', 9000],
-      ['Onyx', 13000],
-    ])
-    expect(neighboursOf('Administrator', all)).toEqual({
-      previous: { rank: 'Dragonstone', pointsRequired: 3000 },
-      next: { rank: 'Onyx', pointsRequired: 13000 },
-    })
-  })
-})
+const thresholds: AdminRankThreshold[] = [
+  { rank: bronze, pointsRequired: 0 },
+  { rank: iron, pointsRequired: 100 },
+  { rank: steel, pointsRequired: 250 },
+  { rank: diamond, pointsRequired: 75000 },
+  { rank: administrator, pointsRequired: 9000 },
+]
 
 describe('parseThresholdDraft', () => {
   it('accepts non-negative whole numbers, ignoring surrounding spaces', () => {
@@ -71,55 +36,47 @@ describe('parseThresholdDraft', () => {
 })
 
 describe('validateThreshold', () => {
-  const steel = neighboursOf('Steel', saved)
-
   it('requires a whole number', () => {
-    expect(validateThreshold('', steel)).toBe('Enter a whole number, 0 or more.')
-    expect(validateThreshold('-5', steel)).toBe('Enter a whole number, 0 or more.')
+    expect(validateThreshold('', steel, thresholds)).toBe('Enter a whole number, 0 or more.')
+    expect(validateThreshold('-5', steel, thresholds)).toBe('Enter a whole number, 0 or more.')
   })
 
-  it('must be strictly above the previous rank', () => {
-    expect(validateThreshold('100', steel)).toBe('Must be more than Iron (100).')
-    expect(validateThreshold('99', steel)).toBe('Must be more than Iron (100).')
-    expect(validateThreshold('101', steel)).toBeNull()
+  it('lets a point rank move anywhere on the ladder, past its neighbours', () => {
+    expect(validateThreshold('50', steel, thresholds)).toBeNull()
+    expect(validateThreshold('80000', steel, thresholds)).toBeNull()
   })
 
-  it('must be strictly below the next rank', () => {
-    expect(validateThreshold('500', steel)).toBe('Must be less than Mithril (500).')
-    expect(validateThreshold('499', steel)).toBeNull()
+  it('rejects a value another point rank already needs', () => {
+    expect(validateThreshold('100', steel, thresholds)).toBe('Iron already needs 100.')
+    expect(validateThreshold('75000', steel, thresholds)).toBe('Diamond already needs 75,000.')
   })
 
-  it('lets Bronze go as low as zero but keeps it below Iron', () => {
-    const bronze = neighboursOf('Bronze', saved)
-    expect(validateThreshold('0', bronze)).toBeNull()
-    expect(validateThreshold('100', bronze)).toBe('Must be less than Iron (100).')
+  it('keeps the lowest point rank at 0 and leaves 0 taken for everyone else', () => {
+    expect(validateThreshold('5', bronze, thresholds)).toBe(
+      'Bronze is the lowest rank and must stay at 0.',
+    )
+    expect(validateThreshold('0', bronze, thresholds)).toBeNull()
+    expect(validateThreshold('0', steel, thresholds)).toBe('Bronze already needs 0.')
   })
 
-  it('formats large bounds with separators', () => {
-    const top = neighboursOf('Dragonstone', new Map([['Diamond', 75000]]))
-    expect(validateThreshold('75000', top)).toBe('Must be more than Diamond (75,000).')
+  it('treats staff thresholds as guides: any whole number, even one a point rank has', () => {
+    expect(validateThreshold('100', administrator, thresholds)).toBeNull()
+    expect(validateThreshold('1', administrator, thresholds)).toBeNull()
   })
 })
 
 describe('canSaveThreshold', () => {
-  const steel = neighboursOf('Steel', saved)
-
   it('allows a changed, valid value', () => {
-    expect(canSaveThreshold('300', 250, steel)).toBe(true)
+    expect(canSaveThreshold('300', 250, steel, thresholds)).toBe(true)
   })
 
   it('does not allow an unchanged value', () => {
-    expect(canSaveThreshold('250', 250, steel)).toBe(false)
-    expect(canSaveThreshold(' 250 ', 250, steel)).toBe(false)
+    expect(canSaveThreshold('250', 250, steel, thresholds)).toBe(false)
+    expect(canSaveThreshold(' 250 ', 250, steel, thresholds)).toBe(false)
   })
 
   it('does not allow an invalid value', () => {
-    expect(canSaveThreshold('', 250, steel)).toBe(false)
-    expect(canSaveThreshold('100', 250, steel)).toBe(false)
-    expect(canSaveThreshold('500', 250, steel)).toBe(false)
-  })
-
-  it('allows saving a rank the API has not returned yet', () => {
-    expect(canSaveThreshold('42000', undefined, neighboursOf('Diamond', saved))).toBe(true)
+    expect(canSaveThreshold('', 250, steel, thresholds)).toBe(false)
+    expect(canSaveThreshold('100', 250, steel, thresholds)).toBe(false)
   })
 })

@@ -55,7 +55,7 @@ public sealed class PointHistoryProjection :
         }
     }
 
-    private Rank? GetDisplayedRank(UserPointState state)
+    private RankRef? GetDisplayedRank(UserPointState state)
     {
         return _rankResolver.Resolve(state.AppRole, state.TotalPoints);
     }

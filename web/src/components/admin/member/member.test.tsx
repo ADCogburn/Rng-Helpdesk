@@ -21,7 +21,7 @@ function member(id: string, appRole: AppRole = 'Member', over: Partial<GetUserRe
     id,
     appRole,
     clanPoints: 100,
-    rank: 'Bronze',
+    rank: { id: 1, name: 'Bronze' },
     isActive: true,
     dateCreated: '2026-01-01T00:00:00Z',
     discordAccount: { discordId: id, username: `user${id}` },

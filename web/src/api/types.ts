@@ -4,30 +4,17 @@
 export type AppRole =
   'Member' | 'Administrator' | 'Onyx' | 'Zenyte' | 'DeputyOwner' | 'Owner' | 'SiteAdministrator'
 
-export const POINT_RANKS = [
-  'Bronze',
-  'Iron',
-  'Steel',
-  'Mithril',
-  'Adamant',
-  'Rune',
-  'Dragon',
-  'Sapphire',
-  'Emerald',
-  'Ruby',
-  'Diamond',
-  'Dragonstone',
-] as const
+/**
+ * A rank as the API sends it. A point rank has a stable numeric `id` and an editable `name`; a
+ * staff rank has `id: null` and one of the fixed names in STAFF_RANKS.
+ */
+export interface Rank {
+  id: number | null
+  name: string
+}
+
 /** Staff ranks, lowest to highest. */
-/** Every rank with a threshold, lowest to highest. */
-export const ROLE_RANKS = ['Administrator', 'Onyx', 'Zenyte', 'DeputyOwner', 'Owner'] as const
-
-export type PointRank = (typeof POINT_RANKS)[number]
-export type RoleRank = (typeof ROLE_RANKS)[number]
-export type Rank = PointRank | RoleRank
-
-/** Every rank with a threshold, lowest to highest. */
-export const ALL_RANKS: readonly Rank[] = [...POINT_RANKS, ...ROLE_RANKS]
+export const STAFF_RANKS = ['Administrator', 'Onyx', 'Zenyte', 'DeputyOwner', 'Owner'] as const
 
 export interface DiscordAccount {
   discordId: string
@@ -157,7 +144,7 @@ export interface ResetMemberPasswordResponse {
 
 // --- rank thresholds ---
 export interface RankThreshold {
-  rank: PointRank
+  rank: Rank
   pointsRequired: number
 }
 /** Admin view: staff ranks carry a threshold too, as a promotion guide only. */
@@ -174,7 +161,7 @@ export interface UpdateRankThresholdRequest {
 
 // --- public ---
 export interface RankDistributionItem {
-  rank: PointRank
+  rank: Rank
   count: number
 }
 export interface PublicOverviewResponse {

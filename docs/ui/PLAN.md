@@ -62,14 +62,13 @@ Errors: `400` body is a plain string (handler error) or a ValidationProblemDetai
 | POST | `/admin/{id}/deactivate` | AdminPlus | → 204 (check AdminController for exact codes) |
 | POST | `/admin/{id}/reactivate` | AdminPlus | → 204 |
 | GET | `/rankthresholds` | AdminPlus | → `{thresholds:[{rank,pointsRequired}]}` |
-| PUT | `/rankthresholds/{rank}` | AdminPlus | `{pointsRequired}` → 204 (must stay strictly between neighbours) |
+| PUT | `/rankthresholds/{id}` · `/rankthresholds/staff/{name}` | AdminPlus (staff: Owner-level) | `{pointsRequired}` → 204 (point ranks: unique, lowest stays 0) |
 
 `GetUserResponse` = `{id, appRole, clanPoints, rank, isActive, dateCreated, discordAccount:{discordId,username}, runescapeAccounts:[{username}]}`.
 
 Enums: `AppRole` = `Member|Administrator|SuperAdministrator|Owner` (AdminPlus = the last three).
-`Rank` = `Bronze, Iron, Steel, Mithril, Adamant, Rune, Dragon, Sapphire, Emerald, Ruby, Diamond,
-Dragonstone, Onyx, Zenyte` (point-based, ascending) then `Administrator, DeputyOwner, Owner`
-(role-based overrides). RSN rule: `^(?! )[A-Za-z0-9 -]{1,12}(?<! )$`.
+`Rank` = `{id, name}`: a point rank has a stable numeric `id` and an editable `name`; a staff rank
+(`Administrator, Onyx, Zenyte, DeputyOwner, Owner`) has `id: null`. RSN rule: `^(?! )[A-Za-z0-9 -]{1,12}(?<! )$`.
 
 JWT claims: `ClaimTypes.NameIdentifier` (user id) and `ClaimTypes.Role` (AppRole name). The UI should
 not decode the token for authorization decisions — call `/auth/me` and use `appRole`.

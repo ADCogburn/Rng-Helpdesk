@@ -13,14 +13,18 @@ public sealed class PostgresRankThresholdProvider : IRankThresholdProvider
         _db = db;
     }
 
+    /// <summary>Point ranks first in ascending points, then staff guides in ascending points.</summary>
     public async Task<IReadOnlyList<RankThreshold>> GetThresholdsAsync(CancellationToken ct = default)
     {
         var rows = await _db.Set<RankThresholdRow>()
-            .OrderBy(x => x.SortOrder)
+            .OrderBy(x => x.IsStaff)
+            .ThenBy(x => x.PointsRequired)
             .ToListAsync(ct);
 
         return rows
-            .Select(x => new RankThreshold(Enum.Parse<Rank>(x.Rank), x.PointsRequired))
+            .Select(x => new RankThreshold(
+                x.IsStaff ? new RankRef(null, x.Name) : RankRef.Point(x.Id, x.Name),
+                x.PointsRequired))
             .ToList();
     }
 }

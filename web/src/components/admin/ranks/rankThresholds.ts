@@ -1,30 +1,6 @@
-import { ALL_RANKS, type Rank } from '@/api/types'
+import type { AdminRankThreshold, Rank } from '@/api/types'
 import { formatNumber } from '@/lib/format'
-import { rankLabel } from '@/lib/ranks'
-
-export interface ThresholdBound {
-  rank: Rank
-  pointsRequired: number
-}
-
-/** The saved thresholds of the ranks directly below and above a rank, when the API has them. */
-export interface ThresholdNeighbours {
-  previous?: ThresholdBound
-  next?: ThresholdBound
-}
-
-export function neighboursOf(rank: Rank, saved: ReadonlyMap<Rank, number>): ThresholdNeighbours {
-  const index = ALL_RANKS.indexOf(rank)
-  const bound = (r: Rank | undefined): ThresholdBound | undefined => {
-    if (!r) return undefined
-    const pointsRequired = saved.get(r)
-    return pointsRequired === undefined ? undefined : { rank: r, pointsRequired }
-  }
-  return {
-    previous: bound(ALL_RANKS[index - 1]),
-    next: bound(ALL_RANKS[index + 1]),
-  }
-}
+import { isPointRank, rankKey, rankLabel } from '@/lib/ranks'
 
 /** A non-negative whole number, or null when the draft is not one. */
 export function parseThresholdDraft(draft: string): number | null {
@@ -34,15 +10,29 @@ export function parseThresholdDraft(draft: string): number | null {
   return Number.isSafeInteger(value) ? value : null
 }
 
-/** Mirrors the server's ordering rule: strictly between the neighbouring ranks' thresholds. */
-export function validateThreshold(draft: string, neighbours: ThresholdNeighbours): string | null {
+/**
+ * Mirrors the server's rules for point ranks: no two share a threshold, and the lowest stays at 0.
+ * Staff-rank thresholds are only a promotion guide, so any whole number is fine.
+ */
+export function validateThreshold(
+  draft: string,
+  rank: Rank,
+  thresholds: readonly AdminRankThreshold[],
+): string | null {
   const value = parseThresholdDraft(draft)
   if (value === null) return 'Enter a whole number, 0 or more.'
-  const { previous, next } = neighbours
-  if (previous && value <= previous.pointsRequired)
-    return `Must be more than ${rankLabel(previous.rank)} (${formatNumber(previous.pointsRequired)}).`
-  if (next && value >= next.pointsRequired)
-    return `Must be less than ${rankLabel(next.rank)} (${formatNumber(next.pointsRequired)}).`
+  if (!isPointRank(rank)) return null
+
+  const others = thresholds.filter((t) => isPointRank(t.rank) && rankKey(t.rank) !== rankKey(rank))
+  const taken = others.find((t) => t.pointsRequired === value)
+  if (taken) return `${rankLabel(taken.rank)} already needs ${formatNumber(value)}.`
+
+  const isLowest = others.every(
+    (t) =>
+      t.pointsRequired >
+      (thresholds.find((s) => rankKey(s.rank) === rankKey(rank))?.pointsRequired ?? 0),
+  )
+  if (isLowest && value !== 0) return `${rankLabel(rank)} is the lowest rank and must stay at 0.`
   return null
 }
 
@@ -50,8 +40,9 @@ export function validateThreshold(draft: string, neighbours: ThresholdNeighbours
 export function canSaveThreshold(
   draft: string,
   saved: number | undefined,
-  neighbours: ThresholdNeighbours,
+  rank: Rank,
+  thresholds: readonly AdminRankThreshold[],
 ): boolean {
   const value = parseThresholdDraft(draft)
-  return value !== null && value !== saved && validateThreshold(draft, neighbours) === null
+  return value !== null && value !== saved && validateThreshold(draft, rank, thresholds) === null
 }

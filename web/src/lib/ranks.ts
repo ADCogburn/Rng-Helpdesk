@@ -1,45 +1,47 @@
-import { POINT_RANKS, type AppRole, type Rank } from '@/api/types'
+import { STAFF_RANKS, type AppRole, type Rank } from '@/api/types'
 import { ADMIN_ROLES } from '@/auth/roles'
 
-/** Rank colour tokens; each is defined as `--color-rank-<name>` in index.css. */
-export const RANK_COLORS: Record<Rank, string> = {
-  Bronze: '#a8703a',
-  Iron: '#8a8d91',
-  Steel: '#b4bcc6',
-  Mithril: '#5a64b8',
-  Adamant: '#4f8a5b',
-  Rune: '#4fb3c7',
-  Dragon: '#c0392b',
-  Sapphire: '#2f6fd6',
-  Emerald: '#2ea86b',
-  Ruby: '#c21f4a',
-  Diamond: '#cfe8f5',
-  Dragonstone: '#a35bd6',
-  Administrator: '#a8703a',
-  Onyx: '#2b2b2b',
-  Zenyte: '#f0a33a',
-  DeputyOwner: '#c3c9d2',
-  Owner: '#d4a84b',
+/**
+ * Staff ranks colour by name (`--color-rank-<name>` in index.css). Point ranks colour by id
+ * (`--color-rank-point-<id>`), so renaming a rank keeps its colour; a rank without one is muted.
+ */
+export function rankColorVar(rank: Rank): string {
+  return rank.id === null
+    ? `var(--color-rank-${rank.name.toLowerCase()})`
+    : `var(--color-rank-point-${rank.id}, var(--color-muted))`
 }
 
-export function rankColorVar(rank: Rank): string {
-  return `var(--color-rank-${rank.toLowerCase()})`
+/** Stable identity of a rank for map keys and React keys: ids never change, staff names are fixed. */
+export function rankKey(rank: Rank): string {
+  return rank.id === null ? `staff:${rank.name}` : `point:${rank.id}`
+}
+
+/** The form a rank takes in a URL: the id for a point rank, the name for a staff rank. */
+export function rankParam(rank: Rank): string {
+  return rank.id === null ? rank.name : String(rank.id)
 }
 
 export function isPointRank(rank: Rank): boolean {
-  return (POINT_RANKS as readonly string[]).includes(rank)
+  return rank.id !== null
+}
+
+/** Position of a staff rank, lowest first; -1 for a point rank. */
+export function staffTier(rank: Rank): number {
+  return rank.id === null ? (STAFF_RANKS as readonly string[]).indexOf(rank.name) : -1
 }
 
 /** Administrator, Deputy Owner and Owner are bronze, silver and gold keys; the rest are gems. */
 export type RankIconKind = 'key' | 'gem'
 
 export function rankIconKind(rank: Rank): RankIconKind {
-  return rank === 'Administrator' || rank === 'DeputyOwner' || rank === 'Owner' ? 'key' : 'gem'
+  return rank.id === null && ['Administrator', 'DeputyOwner', 'Owner'].includes(rank.name)
+    ? 'key'
+    : 'gem'
 }
 
 /** "DeputyOwner" -> "Deputy Owner" */
 export function rankLabel(rank: Rank): string {
-  return rank.replace(/([a-z])([A-Z])/g, '$1 $2')
+  return rank.name.replace(/([a-z])([A-Z])/g, '$1 $2')
 }
 
 export function isAdminRole(role: AppRole | undefined | null): boolean {

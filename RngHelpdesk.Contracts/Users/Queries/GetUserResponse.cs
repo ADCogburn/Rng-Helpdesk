@@ -18,7 +18,7 @@ public sealed record GetUserResponse(
     ulong Id,
     AppRole AppRole,
     int ClanPoints,
-    Rank Rank,
+    RankRef Rank,
     bool IsActive,
     DateTimeOffset DateCreated,
     DiscordAccountView DiscordAccount,

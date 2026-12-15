@@ -19,7 +19,7 @@ public sealed record UserSummaryReadModel(
     ulong UserId,
     bool IsActive,
     AppRole AppRole,
-    Rank Rank,
+    RankRef Rank,
     DateTimeOffset DateCreated,
     int ClanPoints,
     IReadOnlyList<RunescapeAccountView> RunescapeAccounts,

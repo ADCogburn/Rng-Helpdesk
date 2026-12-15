@@ -6,5 +6,5 @@ namespace RngHelpdesk.Contracts.Common.Ranks;
 /// </summary>
 public interface IRankThresholdRepository
 {
-    Task UpdatePointsRequiredAsync(Rank rank, int pointsRequired, CancellationToken ct = default);
+    Task UpdatePointsRequiredAsync(RankRef rank, int pointsRequired, CancellationToken ct = default);
 }

@@ -13,10 +13,11 @@ public sealed class PostgresRankThresholdRepository : IRankThresholdRepository
         _db = db;
     }
 
-    public async Task UpdatePointsRequiredAsync(Rank rank, int pointsRequired, CancellationToken ct = default)
+    public async Task UpdatePointsRequiredAsync(RankRef rank, int pointsRequired, CancellationToken ct = default)
     {
-        var row = await _db.Set<RankThresholdRow>()
-            .SingleAsync(x => x.Rank == rank.ToString(), ct);
+        var row = rank.IsStaff
+            ? await _db.Set<RankThresholdRow>().SingleAsync(x => x.IsStaff && x.Name == rank.Name, ct)
+            : await _db.Set<RankThresholdRow>().SingleAsync(x => !x.IsStaff && x.Id == rank.Id, ct);
 
         row.PointsRequired = pointsRequired;
 

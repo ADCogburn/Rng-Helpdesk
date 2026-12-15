@@ -1,7 +1,6 @@
 ﻿import { ChevronDown, Coins, ShieldCheck, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { usePublicOverview } from '@/api/hooks/public'
-import { POINT_RANKS } from '@/api/types'
+import { usePublicOverview, usePublicRanks } from '@/api/hooks/public'
 import { Skeleton } from '@/components/ui'
 import { buttonClass } from '@/components/ui/buttonStyles'
 import { clan } from '@/config/clan'
@@ -34,6 +33,7 @@ function StatChip({ icon, label, value }: { icon: ReactNode; label: string; valu
 
 export function Hero() {
   const overview = usePublicOverview()
+  const ranks = usePublicRanks()
   const data = overview.data
 
   return (
@@ -102,7 +102,7 @@ export function Hero() {
           <StatChip
             icon={<ShieldCheck aria-hidden />}
             label="Ranks to climb"
-            value={String(POINT_RANKS.length)}
+            value={ranks.data ? String(ranks.data.ranks.length) : undefined}
           />
         </div>
         {overview.isError && (
