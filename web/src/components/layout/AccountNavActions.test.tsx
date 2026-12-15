@@ -24,9 +24,10 @@ describe('AccountNavActions', () => {
     expect(screen.queryByRole('link', { name: 'My profile' })).not.toBeInTheDocument()
   })
 
-  it('shows nothing while the session is loading', () => {
+  it('shows an inert placeholder, not a link, while the session is loading', () => {
     renderWith('loading', null)
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Checking sign-in' })).toBeInTheDocument()
   })
 
   it('links a signed-in member to their profile, without admin', () => {
