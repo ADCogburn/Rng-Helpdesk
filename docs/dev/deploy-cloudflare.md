@@ -5,7 +5,7 @@ outside Cloudflare (Neon is assumed below; any Postgres works).
 
 ```
 browser ──► Worker "rnghelpdesk"
-              ├─ /api/*  ──► strips /api ──► Durable Object "api-v2" ──► RngHelpdesk.Api container (:8080)
+              ├─ /api/*  ──► strips /api ──► Durable Object "api-v3" ──► RngHelpdesk.Api container (:8080)
               └─ else    ──► web/dist static assets (index.html fallback for client routes)
 RngHelpdesk.Api container ──► Postgres (Neon) over the internet
 ```
