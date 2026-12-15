@@ -7,8 +7,8 @@ public sealed class InMemoryDinkIngestStore : IDinkTokenStore, IDinkAccountBindi
 {
     private string? _tokenHash;
     private readonly Dictionary<string, string> _bindings = new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<DinkChannel> _channels = [new(1, "Primary", "", true)];
-    private readonly Dictionary<string, int?> _types = new();
+    private readonly Dictionary<string, string> _webhooks = new();
+    private DateTimeOffset? _rotatedUtc;
 
     public List<DinkRequestLogEntry> Entries { get; } = [];
 
@@ -17,6 +17,7 @@ public sealed class InMemoryDinkIngestStore : IDinkTokenStore, IDinkAccountBindi
     public Task SetHashAsync(string hash, ulong rotatedBy, CancellationToken ct = default)
     {
         _tokenHash = hash;
+        _rotatedUtc = DateTimeOffset.UtcNow;
         return Task.CompletedTask;
     }
 
@@ -26,38 +27,14 @@ public sealed class InMemoryDinkIngestStore : IDinkTokenStore, IDinkAccountBindi
         return Task.FromResult(_bindings[rsn]);
     }
 
-    public Task<DinkRouting> GetAsync(CancellationToken ct = default)
-        => Task.FromResult(new DinkRouting(
-            _channels.ToList(),
-            _types.Select(t => new DinkTypeRoute(t.Key, t.Value)).ToList()));
+    public Task<DateTimeOffset?> GetRotatedUtcAsync(CancellationToken ct = default) => Task.FromResult(_rotatedUtc);
 
-    public Task<int> AddChannelAsync(string name, string webhookUrl, CancellationToken ct = default)
+    public Task<IReadOnlyDictionary<string, string>> GetWebhooksAsync(CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>(_webhooks));
+
+    public Task SetWebhookAsync(string type, string webhookUrl, CancellationToken ct = default)
     {
-        var id = _channels.Max(c => c.Id) + 1;
-        _channels.Add(new DinkChannel(id, name, webhookUrl, false));
-        return Task.FromResult(id);
-    }
-
-    public Task<bool> UpdateChannelAsync(int id, string name, string webhookUrl, CancellationToken ct = default)
-    {
-        var index = _channels.FindIndex(c => c.Id == id);
-
-        if (index < 0)
-            return Task.FromResult(false);
-
-        _channels[index] = _channels[index] with { Name = name, WebhookUrl = webhookUrl };
-        return Task.FromResult(true);
-    }
-
-    public Task SetTypeRouteAsync(string type, int? channelId, CancellationToken ct = default)
-    {
-        _types[type] = channelId;
-        return Task.CompletedTask;
-    }
-
-    public Task RemoveTypeRouteAsync(string type, CancellationToken ct = default)
-    {
-        _types.Remove(type);
+        _webhooks[type] = webhookUrl;
         return Task.CompletedTask;
     }
 
@@ -65,5 +42,23 @@ public sealed class InMemoryDinkIngestStore : IDinkTokenStore, IDinkAccountBindi
     {
         Entries.Add(entry);
         return Task.CompletedTask;
+    }
+
+    public Task<(IReadOnlyList<DinkLogItem> Items, int Total)> QueryAsync(
+        DinkLogFilter filter, int page, int pageSize, CancellationToken ct = default)
+    {
+        var query = Entries.Select((e, i) => (Entry: e, Id: (long)i + 1)).Where(x =>
+            (string.IsNullOrWhiteSpace(filter.Outcome) || x.Entry.Outcome == filter.Outcome)
+            && (string.IsNullOrWhiteSpace(filter.Type) || string.Equals(x.Entry.Type, filter.Type.Trim(), StringComparison.OrdinalIgnoreCase))
+            && (string.IsNullOrWhiteSpace(filter.Rsn) || string.Equals(x.Entry.Rsn, filter.Rsn.Trim(), StringComparison.OrdinalIgnoreCase))
+            && (filter.FromUtc is null || x.Entry.ReceivedUtc >= filter.FromUtc)
+            && (filter.ToUtc is null || x.Entry.ReceivedUtc <= filter.ToUtc))
+            .OrderByDescending(x => x.Entry.ReceivedUtc).ThenByDescending(x => x.Id).ToList();
+
+        IReadOnlyList<DinkLogItem> items = query.Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(x => new DinkLogItem(x.Id, x.Entry.ReceivedUtc, x.Entry.Type, x.Entry.Rsn, x.Entry.Accepted,
+                x.Entry.Outcome, x.Entry.Reason, x.Entry.DiscordOutcome, x.Entry.PayloadJson)).ToList();
+
+        return Task.FromResult((items, query.Count));
     }
 }

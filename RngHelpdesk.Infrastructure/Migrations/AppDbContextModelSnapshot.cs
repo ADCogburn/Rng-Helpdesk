@@ -66,38 +66,6 @@ namespace RngHelpdesk.Infrastructure.Migrations
                     b.ToTable("account_bindings", "dink");
                 });
 
-            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.DinkChannelRow", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<bool>("IsPrimary")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
-
-                    b.Property<string>("WebhookUrl")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("IsPrimary")
-                        .IsUnique()
-                        .HasFilter("\"IsPrimary\" = true");
-
-                    b.HasIndex("Name")
-                        .IsUnique();
-
-                    b.ToTable("channels", "dink");
-                });
-
             modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.DinkConfigRow", b =>
                 {
                     b.Property<int>("Id")
@@ -135,6 +103,10 @@ namespace RngHelpdesk.Infrastructure.Migrations
                     b.Property<string>("DiscordOutcome")
                         .HasColumnType("text");
 
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("PayloadJson")
                         .HasColumnType("jsonb");
 
@@ -152,6 +124,8 @@ namespace RngHelpdesk.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Outcome");
 
                     b.HasIndex("ReceivedUtc");
 
@@ -178,20 +152,19 @@ namespace RngHelpdesk.Infrastructure.Migrations
                     b.ToTable("ingest_token", "dink");
                 });
 
-            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.DinkTypeRouteRow", b =>
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.DinkTypeWebhookRow", b =>
                 {
                     b.Property<string>("Type")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
-                    b.Property<int?>("ChannelId")
-                        .HasColumnType("integer");
+                    b.Property<string>("WebhookUrl")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.HasKey("Type");
 
-                    b.HasIndex("ChannelId");
-
-                    b.ToTable("type_routes", "dink");
+                    b.ToTable("type_webhooks", "dink");
                 });
 
             modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.EventRecordRow", b =>
@@ -348,14 +321,6 @@ namespace RngHelpdesk.Infrastructure.Migrations
                     b.HasIndex("NormalizedOldUsername", "ChangedUtc");
 
                     b.ToTable("sign_in_name_changes", "identity");
-                });
-
-            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.DinkTypeRouteRow", b =>
-                {
-                    b.HasOne("RngHelpdesk.Infrastructure.Persistence.Contexts.DinkChannelRow", null)
-                        .WithMany()
-                        .HasForeignKey("ChannelId")
-                        .OnDelete(DeleteBehavior.Restrict);
                 });
 #pragma warning restore 612, 618
         }

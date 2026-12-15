@@ -28,4 +28,14 @@ public sealed class PostgresDinkTokenStore(AppDbContext db) : IDinkTokenStore
 
         await db.SaveChangesAsync(ct);
     }
+
+    public async Task<DateTimeOffset?> GetRotatedUtcAsync(CancellationToken ct = default)
+    {
+        var rotated = await db.Set<DinkTokenRow>().AsNoTracking()
+            .Where(x => x.Id == DinkTokenRow.SingletonId)
+            .Select(x => (DateTime?)x.RotatedUtc)
+            .SingleOrDefaultAsync(ct);
+
+        return rotated is { } value ? new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Utc)) : null;
+    }
 }

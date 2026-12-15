@@ -10,7 +10,7 @@ namespace RngHelpdesk.Operations.Dink;
 
 /// <summary>
 /// Validates one Dink notification and relays it to Discord. Checks run in order: URL token, payload,
-/// RSN linked to an active member, rate limit, account hash. Every request is logged; a rejected one
+/// RSN linked to an active member, rate limit, account hash. A type with no webhook is dropped. Every request is logged; a rejected one
 /// never reaches Discord.
 /// </summary>
 public sealed class IngestDinkNotificationHandler(
@@ -66,7 +66,7 @@ public sealed class IngestDinkNotificationHandler(
         var accepted = outcome is DinkIngestOutcome.Relayed or DinkIngestOutcome.Dropped;
 
         await AppendLogAsync(new DinkRequestLogEntry(
-            clock.GetUtcNow(), type, rsn, hash, accepted, reason, discordOutcome, storedPayload));
+            clock.GetUtcNow(), type, rsn, hash, accepted, outcome.ToString(), reason, discordOutcome, storedPayload));
 
         return CommandResult<IngestDinkNotificationResponse>.Ok(new IngestDinkNotificationResponse(outcome));
     }
@@ -90,28 +90,22 @@ public sealed class IngestDinkNotificationHandler(
         if (!string.Equals(bound, hash, StringComparison.Ordinal))
             return (DinkIngestOutcome.HashMismatch, "dinkAccountHash does not match the one bound to this RSN.", null);
 
-        var table = await routing.GetAsync(ct);
-        var route = table.Types.FirstOrDefault(t => t.Type == type);
+        var webhooks = await routing.GetWebhooksAsync(ct);
 
-        if (route is { ChannelId: null })
-            return (DinkIngestOutcome.Dropped, "Type is set to drop.", "dropped");
+        if (DinkTypes.Find(type) is not { } known
+            || !webhooks.TryGetValue(known.Key, out var webhook)
+            || string.IsNullOrWhiteSpace(webhook))
+            return (DinkIngestOutcome.Dropped, "Type has no webhook, so it is dropped.", "dropped");
 
-        var channel = route is { ChannelId: { } id }
-            ? table.Channels.FirstOrDefault(c => c.Id == id)
-            : table.Channels.FirstOrDefault(c => c.IsPrimary);
-
-        if (channel is null || string.IsNullOrWhiteSpace(channel.WebhookUrl))
-            return (DinkIngestOutcome.NoWebhook, "No webhook is configured for the channel.", "no webhook");
-
-        var send = await RelayWithRetriesAsync(channel, command, ct);
+        var send = await RelayWithRetriesAsync(webhook, command, ct);
 
         return send.Success
-            ? (DinkIngestOutcome.Relayed, $"Relayed to {channel.Name}.", "relayed")
-            : (DinkIngestOutcome.RelayFailed, $"Relaying to {channel.Name} failed.", send.Error);
+            ? (DinkIngestOutcome.Relayed, $"Relayed {known.Label}.", "relayed")
+            : (DinkIngestOutcome.RelayFailed, $"Relaying {known.Label} failed.", send.Error);
     }
 
     private async Task<DiscordSendResult> RelayWithRetriesAsync(
-        DinkChannel channel, IngestDinkNotificationCommand command, CancellationToken ct)
+        string webhookUrl, IngestDinkNotificationCommand command, CancellationToken ct)
     {
         var result = DiscordSendResult.Fail("not attempted");
 
@@ -121,7 +115,7 @@ public sealed class IngestDinkNotificationHandler(
                 await Task.Delay(_retryDelays[attempt - 1], ct);
 
             result = await discord.SendAsync(
-                channel.WebhookUrl, command.PayloadJson!, command.Screenshot, command.ScreenshotFileName, ct);
+                webhookUrl, command.PayloadJson!, command.Screenshot, command.ScreenshotFileName, ct);
 
             if (result.Success)
                 return result;

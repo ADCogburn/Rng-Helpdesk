@@ -42,7 +42,7 @@ public class DinkIngestHandlerTests
     {
         await _store.SetHashAsync(DinkTokenHash.Compute(Token), 1);
         if (primaryHook is not null)
-            await _store.UpdateChannelAsync(1, "Primary", primaryHook);
+            await _store.SetWebhookAsync("LOOT", primaryHook);
         await _fixture.CreateAndDispatchUserAsync(
             TestUsers.DefaultActingUserId, new DiscordAccount(10, "discord10"), [new RunescapeAccount(rsn)]);
     }
@@ -148,37 +148,30 @@ public class DinkIngestHandlerTests
     }
 
     [Fact]
-    public async Task MappedType_GoesToItsChannel_AndUnmappedFallsBackToPrimary()
+    public async Task EachType_GoesToItsOwnWebhook()
     {
         await SetUpAsync();
-        var deaths = await _store.AddChannelAsync("Deaths", "https://discord.com/api/webhooks/2/d");
-        await _store.SetTypeRouteAsync("DEATH", deaths);
+        await _store.SetWebhookAsync("DEATH", "https://discord.com/api/webhooks/2/d");
 
         await IngestAsync(Payload("DEATH"));
-        await IngestAsync(Payload("LEVEL"));
+        await IngestAsync(Payload("LOOT"));
 
         Assert.Equal("https://discord.com/api/webhooks/2/d", _discord.Sent[0].Url);
         Assert.Equal(Hook, _discord.Sent[1].Url);
     }
 
-    [Fact]
-    public async Task DroppedType_IsLoggedAsAccepted_ButNotSent()
+    [Theory]
+    [InlineData("CHAT")]
+    [InlineData("NOT_A_DINK_TYPE")]
+    public async Task BlankOrUnknownType_IsLoggedAsAccepted_ButNotSent(string type)
     {
         await SetUpAsync();
-        await _store.SetTypeRouteAsync("CHAT", null);
 
-        Assert.Equal(DinkIngestOutcome.Dropped, await IngestAsync(Payload("CHAT")));
+        Assert.Equal(DinkIngestOutcome.Dropped, await IngestAsync(Payload(type)));
         Assert.Empty(_discord.Sent);
-        Assert.Equal("dropped", _store.Entries.Single().DiscordOutcome);
-    }
-
-    [Fact]
-    public async Task ChannelWithoutWebhook_ReturnsNoWebhook()
-    {
-        await SetUpAsync(primaryHook: null);
-
-        Assert.Equal(DinkIngestOutcome.NoWebhook, await IngestAsync(Payload()));
-        Assert.Empty(_discord.Sent);
+        var entry = Assert.Single(_store.Entries);
+        Assert.Equal("dropped", entry.DiscordOutcome);
+        Assert.Equal("Dropped", entry.Outcome);
     }
 
     [Fact]

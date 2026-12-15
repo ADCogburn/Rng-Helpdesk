@@ -1,3 +1,4 @@
+using RngHelpdesk.Contracts.Common;
 using RngHelpdesk.Contracts.Dink;
 using RngHelpdesk.Contracts.Security;
 using RngHelpdesk.Domain.Users;
@@ -30,13 +31,14 @@ public class DinkRoutingHandlerTests
     {
         var actor = await CreateStaffAsync(1, role);
 
+        var ui = _fixture.UserSummaryProjection;
         var results = new[]
         {
-            (await new SaveDinkChannelHandler(_store, _fixture.UserSummaryProjection).Handle(new SaveDinkChannelCommand(null, "Extra", Hook, actor))).Success,
-            (await new SetDinkTypeRouteHandler(_store, _fixture.UserSummaryProjection).Handle(new SetDinkTypeRouteCommand("CHAT", null, actor))).Success,
-            (await new RemoveDinkTypeRouteHandler(_store, _fixture.UserSummaryProjection).Handle(new RemoveDinkTypeRouteCommand("CHAT", actor))).Success,
-            (await new RotateDinkTokenHandler(_store, _fixture.UserSummaryProjection).Handle(new RotateDinkTokenCommand(actor))).Success,
-            (await new GetDinkRoutingHandler(_store, _fixture.UserSummaryProjection).Handle(new GetDinkRoutingQuery(actor))).Success
+            (await new SetDinkTypeWebhookHandler(_store, ui).Handle(new SetDinkTypeWebhookCommand("CHAT", Hook, actor))).Success,
+            (await new RotateDinkTokenHandler(_store, ui).Handle(new RotateDinkTokenCommand(actor))).Success,
+            (await new GetDinkRoutingHandler(_store, ui).Handle(new GetDinkRoutingQuery(actor))).Success,
+            (await new GetDinkTokenStatusHandler(_store, ui).Handle(new GetDinkTokenStatusQuery(actor))).Success,
+            (await new GetDinkLogHandler(_store, ui).Handle(new GetDinkLogQuery(new DinkLogFilter(), 1, 50, actor))).Success
         };
 
         Assert.All(results, r => Assert.Equal(allowed, r));
@@ -61,42 +63,91 @@ public class DinkRoutingHandlerTests
     [InlineData("https://evil.example/api/webhooks/1/a")]
     [InlineData("https://discord.com.evil.example/api/webhooks/1/a")]
     [InlineData("https://discord.com/other")]
-    [InlineData("")]
-    public async Task SaveChannel_RejectsNonDiscordWebhooks(string url)
+    public async Task SetWebhook_RejectsNonDiscordWebhooks(string url)
     {
         var actor = await CreateStaffAsync(1, AppRole.Owner);
 
-        var result = await new SaveDinkChannelHandler(_store, _fixture.UserSummaryProjection)
-            .Handle(new SaveDinkChannelCommand(null, "Extra", url, actor));
+        var result = await new SetDinkTypeWebhookHandler(_store, _fixture.UserSummaryProjection)
+            .Handle(new SetDinkTypeWebhookCommand("CHAT", url, actor));
 
         Assert.False(result.Success);
     }
 
     [Fact]
-    public async Task SaveChannel_NamesAreUniqueIgnoringCase_AndEditsKeepTheirOwnName()
+    public async Task SetWebhook_NormalizesType_RejectsUnknownType_AndBlankClears()
     {
         var actor = await CreateStaffAsync(1, AppRole.Owner);
-        var handler = new SaveDinkChannelHandler(_store, _fixture.UserSummaryProjection);
+        var set = new SetDinkTypeWebhookHandler(_store, _fixture.UserSummaryProjection);
 
-        Assert.True((await handler.Handle(new SaveDinkChannelCommand(null, "Deaths", Hook, actor))).Success);
-        Assert.False((await handler.Handle(new SaveDinkChannelCommand(null, "deaths", Hook, actor))).Success);
-        Assert.True((await handler.Handle(new SaveDinkChannelCommand(2, "Deaths", Hook, actor))).Success);
-        Assert.False((await handler.Handle(new SaveDinkChannelCommand(99, "Other", Hook, actor))).Success);
+        Assert.Equal(ResultStatus.NotFound, (await set.Handle(new SetDinkTypeWebhookCommand("bogus", Hook, actor))).Status);
+
+        Assert.True((await set.Handle(new SetDinkTypeWebhookCommand("chat", Hook, actor))).Success);
+        Assert.Equal(Hook, (await _store.GetWebhooksAsync())["CHAT"]);
+
+        Assert.True((await set.Handle(new SetDinkTypeWebhookCommand("CHAT", "  ", actor))).Success);
+        Assert.Equal("", (await _store.GetWebhooksAsync())["CHAT"]);
     }
 
     [Fact]
-    public async Task SetTypeRoute_NormalizesType_RejectsUnknownChannel_AndCanDropAndRemove()
+    public async Task GetRouting_ListsEveryType_WithMaskedWebhooks()
     {
         var actor = await CreateStaffAsync(1, AppRole.Owner);
-        var set = new SetDinkTypeRouteHandler(_store, _fixture.UserSummaryProjection);
+        await _store.SetWebhookAsync("LOOT", Hook);
 
-        Assert.False((await set.Handle(new SetDinkTypeRouteCommand("chat", 99, actor))).Success);
-        Assert.False((await set.Handle(new SetDinkTypeRouteCommand("bad type!", null, actor))).Success);
+        var types = (await new GetDinkRoutingHandler(_store, _fixture.UserSummaryProjection)
+            .Handle(new GetDinkRoutingQuery(actor))).Value!.Types;
 
-        Assert.True((await set.Handle(new SetDinkTypeRouteCommand("chat", null, actor))).Success);
-        Assert.Equal(new DinkTypeRoute("CHAT", null), Assert.Single((await _store.GetAsync()).Types));
+        Assert.Equal(DinkTypes.All.Select(t => t.Key), types.Select(t => t.Type));
+        var loot = types.Single(t => t.Type == "LOOT");
+        Assert.True(loot.HasWebhook);
+        Assert.Equal("https://discord.com/api/webhooks/1/••••", loot.WebhookMasked);
+        Assert.DoesNotContain("abc", loot.WebhookMasked);
+        Assert.All(types.Where(t => t.Type != "LOOT"), t => Assert.False(t.HasWebhook));
+    }
 
-        await new RemoveDinkTypeRouteHandler(_store, _fixture.UserSummaryProjection).Handle(new RemoveDinkTypeRouteCommand("chat", actor));
-        Assert.Empty((await _store.GetAsync()).Types);
+    [Fact]
+    public async Task TokenStatus_ReportsExistenceAndRotationTime()
+    {
+        var actor = await CreateStaffAsync(1, AppRole.Owner);
+        var status = new GetDinkTokenStatusHandler(_store, _fixture.UserSummaryProjection);
+
+        Assert.False((await status.Handle(new GetDinkTokenStatusQuery(actor))).Value!.Exists);
+
+        await new RotateDinkTokenHandler(_store, _fixture.UserSummaryProjection).Handle(new RotateDinkTokenCommand(actor));
+
+        var after = (await status.Handle(new GetDinkTokenStatusQuery(actor))).Value!;
+        Assert.True(after.Exists);
+        Assert.NotNull(after.RotatedUtc);
+    }
+
+    [Fact]
+    public async Task Log_IsNewestFirst_PagedAndFiltered()
+    {
+        var actor = await CreateStaffAsync(1, AppRole.Owner);
+        var t0 = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+
+        DinkRequestLogEntry Entry(int day, string type, string rsn, string outcome)
+            => new(t0.AddDays(day), type, rsn, "h", outcome is "Relayed" or "Dropped", outcome, "r", null, "{}");
+
+        foreach (var e in new[]
+                 {
+                     Entry(0, "LOOT", "Alice", "Relayed"), Entry(1, "DEATH", "Bob", "Relayed"),
+                     Entry(2, "LOOT", "Bob", "HashMismatch"), Entry(3, "CHAT", "alice", "Dropped")
+                 })
+            await _store.AppendAsync(e);
+
+        var handler = new GetDinkLogHandler(_store, _fixture.UserSummaryProjection);
+
+        var all = (await handler.Handle(new GetDinkLogQuery(new DinkLogFilter(), 1, 2, actor))).Value!;
+        Assert.Equal(4, all.Total);
+        Assert.Equal(["CHAT", "LOOT"], all.Items.Select(i => i.Type));
+
+        var page2 = (await handler.Handle(new GetDinkLogQuery(new DinkLogFilter(), 2, 2, actor))).Value!;
+        Assert.Equal(["DEATH", "LOOT"], page2.Items.Select(i => i.Type));
+
+        Assert.Equal(2, (await handler.Handle(new GetDinkLogQuery(new DinkLogFilter(Rsn: "ALICE"), 1, 50, actor))).Value!.Total);
+        Assert.Equal(1, (await handler.Handle(new GetDinkLogQuery(new DinkLogFilter(Outcome: "HashMismatch"), 1, 50, actor))).Value!.Total);
+        Assert.Equal(2, (await handler.Handle(new GetDinkLogQuery(new DinkLogFilter(Type: "loot"), 1, 50, actor))).Value!.Total);
+        Assert.Equal(2, (await handler.Handle(new GetDinkLogQuery(new DinkLogFilter(FromUtc: t0.AddDays(1), ToUtc: t0.AddDays(2)), 1, 50, actor))).Value!.Total);
     }
 }

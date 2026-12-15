@@ -20,6 +20,5 @@ public enum DinkIngestOutcome
     InactiveMember,
     HashMismatch,
     RateLimited,
-    NoWebhook,
     RelayFailed
 }
