@@ -36,6 +36,8 @@ public sealed class AuthController(
         if (user is null)
             return BadRequest("User not found - contact an administrator.");
 
+        // The Site Administrator is the one member who sees their own hidden role: the UI needs it to
+        // grant them Owner-level screens. The rank stays Administrator.
         return Ok(new GetUserResponse
         (
             Id: user.UserId,

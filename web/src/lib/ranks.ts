@@ -1,4 +1,5 @@
 import { POINT_RANKS, type AppRole, type Rank } from '@/api/types'
+import { ADMIN_ROLES } from '@/auth/roles'
 
 /** Rank colour tokens; each is defined as `--color-rank-<name>` in index.css. */
 export const RANK_COLORS: Record<Rank, string> = {
@@ -14,9 +15,9 @@ export const RANK_COLORS: Record<Rank, string> = {
   Ruby: '#c21f4a',
   Diamond: '#cfe8f5',
   Dragonstone: '#a35bd6',
+  Administrator: '#d4a84b',
   Onyx: '#2b2b2b',
   Zenyte: '#f0a33a',
-  Administrator: '#d4a84b',
   DeputyOwner: '#d4a84b',
   Owner: '#d4a84b',
 }
@@ -42,12 +43,12 @@ export function rankLabel(rank: Rank): string {
   return rank.replace(/([a-z])([A-Z])/g, '$1 $2')
 }
 
-export const ADMIN_ROLES: readonly AppRole[] = ['Administrator', 'SuperAdministrator', 'Owner']
-
 export function isAdminRole(role: AppRole | undefined | null): boolean {
   return !!role && ADMIN_ROLES.includes(role)
 }
 
+/** The Site Administrator is hidden, so it is always labelled Administrator. */
 export function roleLabel(role: AppRole): string {
+  if (role === 'SiteAdministrator') return 'Administrator'
   return role.replace(/([a-z])([A-Z])/g, '$1 $2')
 }

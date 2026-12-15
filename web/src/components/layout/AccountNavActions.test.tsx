@@ -36,7 +36,7 @@ describe('AccountNavActions', () => {
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
   })
 
-  it.each(['Administrator', 'SuperAdministrator', 'Owner'])('links %s to admin', (role) => {
+  it.each(['Administrator', 'DeputyOwner', 'Owner'])('links %s to admin', (role) => {
     renderWith('authenticated', member(role))
     expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin')
     expect(screen.getByRole('link', { name: 'My profile' })).toBeInTheDocument()

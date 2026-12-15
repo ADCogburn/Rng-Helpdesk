@@ -29,7 +29,7 @@ public class RankThresholdsControllerTests
 
         var ok = Assert.IsType<OkObjectResult>(result.Result);
         var response = Assert.IsType<GetRankThresholdsResponse>(ok.Value);
-        Assert.Equal(14, response.Thresholds.Count);
+        Assert.Equal(12, response.Thresholds.Count);
     }
 
     [Fact]

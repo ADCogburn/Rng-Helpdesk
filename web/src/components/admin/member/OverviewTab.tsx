@@ -5,6 +5,7 @@ import {
   useDemoteUser,
   usePromoteUser,
   useReactivateUser,
+  useSetRole,
 } from '@/api/hooks/admin'
 import { useAddPoints, useRemovePoints } from '@/api/hooks/users'
 import { errorMessage } from '@/api/errors'
@@ -16,11 +17,20 @@ import {
   ConfirmDialog,
   FormField,
   Input,
+  Select,
   Textarea,
   useToast,
 } from '@/components/ui'
 import { formatNumber } from '@/lib/format'
-import { canDemote, canPromote, SELF_ACTION_HINT, validatePointsForm } from './rules'
+import { ASSIGNABLE_ROLES } from '@/auth/roles'
+import { roleLabel } from '@/lib/ranks'
+import {
+  canDemote,
+  canPromote,
+  canSetStaffRank,
+  SELF_ACTION_HINT,
+  validatePointsForm,
+} from './rules'
 import { ResetPasswordCard } from './ResetPasswordCard'
 import { SignInNameCard } from './SignInNameCard'
 
@@ -144,8 +154,20 @@ function Guarded({ disabled, children }: { disabled: boolean; children: ReactNod
   return <span title={disabled ? SELF_ACTION_HINT : undefined}>{children}</span>
 }
 
-export function AccountActions({ user, viewerId }: { user: GetUserResponse; viewerId?: string }) {
+export function AccountActions({
+  user,
+  viewerId,
+  viewerRole,
+}: {
+  user: GetUserResponse
+  viewerId?: string
+  viewerRole?: AppRole
+}) {
   const toast = useToast()
+  const setRole = useSetRole()
+  const [staffRank, setStaffRank] = useState<AppRole>(
+    ASSIGNABLE_ROLES.includes(user.appRole) ? user.appRole : 'Administrator',
+  )
   const mutations = {
     promote: usePromoteUser(),
     demote: useDemoteUser(),
@@ -167,6 +189,16 @@ export function AccountActions({ user, viewerId }: { user: GetUserResponse; view
 
   const showPromote = canPromote(user.appRole)
   const showDemote = canDemote(user.appRole)
+  const showStaffRank = !self && canSetStaffRank(viewerRole, user.appRole)
+
+  const applyStaffRank = () =>
+    setRole.mutate(
+      { id: user.id, role: staffRank },
+      {
+        onSuccess: () => toast.success(`Staff rank set to ${roleLabel(staffRank)}.`),
+        onError: (e) => toast.error(errorMessage(e)),
+      },
+    )
 
   return (
     <Card>
@@ -217,6 +249,33 @@ export function AccountActions({ user, viewerId }: { user: GetUserResponse; view
           </Button>
         )}
       </div>
+      {showStaffRank && (
+        <div className="mt-4 flex flex-wrap items-end gap-2">
+          <FormField label="Staff rank">
+            {(control) => (
+              <Select
+                {...control}
+                value={staffRank}
+                onChange={(e) => setStaffRank(e.target.value as AppRole)}
+              >
+                {ASSIGNABLE_ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {roleLabel(r)}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+          <Button
+            variant="secondary"
+            loading={setRole.isPending}
+            disabled={staffRank === user.appRole}
+            onClick={applyStaffRank}
+          >
+            Set staff rank
+          </Button>
+        </div>
+      )}
       {self && <p className="text-muted mt-3 text-sm">{SELF_ACTION_HINT} Ask another admin.</p>}
       {!showPromote && !showDemote && (
         <p className="text-muted mt-3 text-sm">
@@ -252,7 +311,7 @@ export function OverviewTab({
     <div className="grid gap-6 lg:grid-cols-2">
       <PointsForm user={user} />
       <div className="flex flex-col gap-6">
-        <AccountActions user={user} viewerId={viewerId} />
+        <AccountActions user={user} viewerId={viewerId} viewerRole={viewerRole} />
         <SignInNameCard user={user} viewerRole={viewerRole} />
         <ResetPasswordCard user={user} viewerRole={viewerRole} />
       </div>

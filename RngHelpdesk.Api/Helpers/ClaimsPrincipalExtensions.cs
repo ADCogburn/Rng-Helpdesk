@@ -1,4 +1,6 @@
 ﻿using System.Security.Claims;
+using RngHelpdesk.Contracts.Security;
+using RngHelpdesk.Contracts.Users.Queries;
 
 namespace RngHelpdesk.Api.Helpers;
 
@@ -13,4 +15,11 @@ public static class ClaimsPrincipalExtensions
 
         return userId;
     }
+
+    public static AppRole GetAppRole(this ClaimsPrincipal user) =>
+        Enum.TryParse<AppRole>(user.FindFirstValue(ClaimTypes.Role), out var role) ? role : AppRole.Member;
+
+    /// <summary>Hides the Site Administrator's role from anyone but another Site Administrator.</summary>
+    public static GetUserResponse VisibleTo(this GetUserResponse response, ClaimsPrincipal viewer) =>
+        response with { AppRole = response.AppRole.VisibleTo(viewer.GetAppRole()) };
 }

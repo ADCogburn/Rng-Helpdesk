@@ -52,7 +52,7 @@ export function Component() {
     <>
       <PageHeader
         title="Rank thresholds"
-        description="Points a member needs to reach each point-based rank. Bronze is the floor and Zenyte the top."
+        description="Points a member needs to reach each point-based rank. Bronze is the floor and Dragonstone the top."
       />
 
       <div className="border-line bg-raised/60 text-muted mb-4 flex items-start gap-3 rounded-lg border p-3 text-sm">

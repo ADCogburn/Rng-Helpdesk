@@ -1,5 +1,6 @@
 ﻿import { createContext, useContext } from 'react'
 import type { AppRole, GetUserResponse } from '@/api/types'
+import { ADMIN_ROLES } from './roles'
 
 export type AuthStatus = 'loading' | 'authenticated' | 'anonymous' | 'error'
 
@@ -27,8 +28,6 @@ export function useAuth(): AuthContextValue {
   if (!ctx) throw new Error('useAuth must be used within <AuthProvider>')
   return ctx
 }
-
-const ADMIN_ROLES: readonly AppRole[] = ['Administrator', 'SuperAdministrator', 'Owner']
 
 /** AdminPlus on the API. */
 export function isAdminPlus(role: AppRole | undefined | null): boolean {

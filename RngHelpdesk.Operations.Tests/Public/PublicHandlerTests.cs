@@ -41,7 +41,7 @@ public class PublicHandlerTests
         Assert.Equal(ResultStatus.Success, result.Status);
         Assert.Equal(0, result.Value!.ActiveMemberCount);
         Assert.Equal(0, result.Value.TotalClanPoints);
-        Assert.Equal(14, result.Value.RankDistribution.Count);
+        Assert.Equal(12, result.Value.RankDistribution.Count);
         Assert.All(result.Value.RankDistribution, r => Assert.Equal(0, r.Count));
     }
 
@@ -71,9 +71,9 @@ public class PublicHandlerTests
         var result = await handler.Handle(new GetPublicRanksQuery());
 
         Assert.Equal(ResultStatus.Success, result.Status);
-        Assert.Equal(14, result.Value!.Ranks.Count);
+        Assert.Equal(12, result.Value!.Ranks.Count);
         Assert.Equal(Rank.Bronze, result.Value.Ranks[0].Rank);
-        Assert.Equal(Rank.Zenyte, result.Value.Ranks[^1].Rank);
+        Assert.Equal(Rank.Dragonstone, result.Value.Ranks[^1].Rank);
         Assert.Equal(result.Value.Ranks.OrderBy(r => r.PointsRequired).ToList(), result.Value.Ranks);
     }
 

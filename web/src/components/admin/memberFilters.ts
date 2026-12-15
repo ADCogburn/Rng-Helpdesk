@@ -1,5 +1,6 @@
 ﻿import type { AppRole, GetUserResponse, Rank } from '@/api/types'
 import { POINT_RANKS, ROLE_RANKS } from '@/api/types'
+import { ROLE_ORDER } from '@/auth/roles'
 
 export type SortKey = 'rsn' | 'discord' | 'rank' | 'points' | 'role' | 'status'
 export type SortDir = 'asc' | 'desc'
@@ -20,7 +21,7 @@ export interface MemberSort {
 export const DEFAULT_SORT: MemberSort = { key: 'points', dir: 'desc' }
 
 const ALL_RANKS: readonly string[] = [...POINT_RANKS, ...ROLE_RANKS]
-const ROLES: readonly AppRole[] = ['Member', 'Administrator', 'SuperAdministrator', 'Owner']
+const ROLES = ROLE_ORDER
 const SORT_KEYS: readonly SortKey[] = ['rsn', 'discord', 'rank', 'points', 'role', 'status']
 
 /** Ascending position of a rank on the ladder (point ranks first, then role ranks). */

@@ -3,6 +3,7 @@ import { useState, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useUsers, useUsersByHistoricalRsn } from '@/api/hooks/users'
 import { POINT_RANKS, ROLE_RANKS, type AppRole, type GetUserResponse, type Rank } from '@/api/types'
+import { ROLE_ORDER } from '@/auth/roles'
 import { RoleBadge } from '@/components/admin/RoleBadge'
 import {
   filterMembers,
@@ -34,7 +35,8 @@ import {
 import { formatNumber } from '@/lib/format'
 import { rankLabel, roleLabel } from '@/lib/ranks'
 
-const ROLES: AppRole[] = ['Member', 'Administrator', 'SuperAdministrator', 'Owner']
+/** The hidden Site Administrator is never offered as a filter. */
+const ROLES = ROLE_ORDER.filter((r) => r !== 'SiteAdministrator')
 
 function MemberRow({ user, onOpen }: { user: GetUserResponse; onOpen: () => void }) {
   const rsns = user.runescapeAccounts.map((a) => a.username)

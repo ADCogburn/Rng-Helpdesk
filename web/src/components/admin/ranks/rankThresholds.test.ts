@@ -12,7 +12,7 @@ const saved = new Map<PointRank, number>([
   ['Iron', 100],
   ['Steel', 250],
   ['Mithril', 500],
-  ['Zenyte', 90000],
+  ['Dragonstone', 90000],
 ])
 
 describe('neighboursOf', () => {
@@ -23,9 +23,9 @@ describe('neighboursOf', () => {
     })
   })
 
-  it('has no previous rank for Bronze and no next rank for Zenyte', () => {
+  it('has no previous rank for Bronze and no next rank for Dragonstone', () => {
     expect(neighboursOf('Bronze', saved).previous).toBeUndefined()
-    expect(neighboursOf('Zenyte', saved).next).toBeUndefined()
+    expect(neighboursOf('Dragonstone', saved).next).toBeUndefined()
   })
 
   it('skips neighbours the API did not return', () => {
@@ -33,9 +33,9 @@ describe('neighboursOf', () => {
       previous: { rank: 'Steel', pointsRequired: 250 },
       next: undefined,
     })
-    expect(neighboursOf('Onyx', saved)).toEqual({
+    expect(neighboursOf('Diamond', saved)).toEqual({
       previous: undefined,
-      next: { rank: 'Zenyte', pointsRequired: 90000 },
+      next: { rank: 'Dragonstone', pointsRequired: 90000 },
     })
   })
 })
@@ -82,8 +82,8 @@ describe('validateThreshold', () => {
   })
 
   it('formats large bounds with separators', () => {
-    const zenyte = neighboursOf('Zenyte', new Map([['Onyx', 75000]]))
-    expect(validateThreshold('75000', zenyte)).toBe('Must be more than Onyx (75,000).')
+    const top = neighboursOf('Dragonstone', new Map([['Diamond', 75000]]))
+    expect(validateThreshold('75000', top)).toBe('Must be more than Diamond (75,000).')
   })
 })
 
@@ -106,6 +106,6 @@ describe('canSaveThreshold', () => {
   })
 
   it('allows saving a rank the API has not returned yet', () => {
-    expect(canSaveThreshold('42000', undefined, neighboursOf('Onyx', saved))).toBe(true)
+    expect(canSaveThreshold('42000', undefined, neighboursOf('Diamond', saved))).toBe(true)
   })
 })

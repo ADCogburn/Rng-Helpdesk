@@ -55,6 +55,16 @@ exported or in user-secrets, or a later plain `database update` would target pro
 This also seeds the rank thresholds. Repeat it whenever a PR adds a migration, **before** that
 PR's code reaches `master`.
 
+**Onyx and Zenyte are staff ranks, not point ranks.** The migration that removes their thresholds
+makes every member who held Onyx or Zenyte by points show as Dragonstone after the API restarts.
+Before deploying, assign anyone who should stay at one of those ranks the matching staff rank
+(`PUT /admin/{id}/role` with `{ "role": "Onyx" }` or `"Zenyte"`), as the Owner.
+
+**The hidden Site Administrator** is assigned by an existing Site Administrator only, with
+`PUT /admin/{id}/role` and `{ "role": "SiteAdministrator" }`. To create the first one, append a
+`UserAppRoleChangedEvent` with `NewRole` 6 for that member to the event store by hand, then restart
+the API so the projections replay.
+
 ### 4. GitHub secrets for the deploy workflow
 In the repo's **Settings → Secrets and variables → Actions**, add:
 

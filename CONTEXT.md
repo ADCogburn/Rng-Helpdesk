@@ -52,11 +52,15 @@ The standing a member holds in the clan — either a point rank or a staff rank.
 _Avoid_: Role, app role, tier
 
 **Point rank**:
-A rank earned by reaching its rank threshold in clan points, from Bronze up to Zenyte.
+A rank earned by reaching its rank threshold in clan points: Bronze, Iron, Steel, Mithril, Adamant, Rune, Dragon, Sapphire, Emerald, Ruby, Diamond, Dragonstone. Dragonstone is the top.
 
 **Staff rank**:
-A rank assigned to run the clan — Administrator, Deputy Owner or Owner — that overrides the member's point rank regardless of their clan points. A staff rank also grants access to the admin console.
+A rank assigned to run the clan that overrides the member's point rank, from lowest to highest: Administrator, Onyx, Zenyte, Deputy Owner, Owner. The four admin tiers (Administrator through Deputy Owner) differ only in who outranks whom; all grant the same access to the admin console. Only the Owner assigns them. Staff keep earning clan points, and a member who loses a staff rank shows the point rank their points give them.
 _Avoid_: SuperAdministrator, admin role
+
+**Site Administrator**:
+A hidden role with the same access as the Owner, shown to everyone, in every view, as an Administrator and never by its own name. Only a Site Administrator can see it, assign it or remove it; the Owner cannot.
+_Avoid_: Super admin
 
 **Rank threshold**:
 The number of clan points a member needs to hold a given point rank.

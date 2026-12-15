@@ -31,7 +31,7 @@ public class PublicControllerTests
 
         var ok = Assert.IsType<OkObjectResult>(result.Result);
         var response = Assert.IsType<GetPublicOverviewResponse>(ok.Value);
-        Assert.Equal(14, response.RankDistribution.Count);
+        Assert.Equal(12, response.RankDistribution.Count);
     }
 
     [Fact]
@@ -40,7 +40,7 @@ public class PublicControllerTests
         var result = await CreateController().GetRanks(CancellationToken.None);
 
         var ok = Assert.IsType<OkObjectResult>(result.Result);
-        Assert.Equal(14, Assert.IsType<GetPublicRanksResponse>(ok.Value).Ranks.Count);
+        Assert.Equal(12, Assert.IsType<GetPublicRanksResponse>(ok.Value).Ranks.Count);
     }
 
     [Fact]
