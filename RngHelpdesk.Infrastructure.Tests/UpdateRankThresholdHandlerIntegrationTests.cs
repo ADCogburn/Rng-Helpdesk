@@ -24,7 +24,7 @@ public sealed class UpdateRankThresholdHandlerIntegrationTests : IClassFixture<M
     }
 
     [Fact]
-    public async Task Handle_ValidUpdateBetweenNeighbors_PersistsThroughPostgres()
+    public async Task Handle_ValidUpdate_PersistsThroughPostgres()
     {
         await using var db = _fixture.CreateContext();
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -33,19 +33,19 @@ public sealed class UpdateRankThresholdHandlerIntegrationTests : IClassFixture<M
         var repository = new PostgresRankThresholdRepository(db);
         var handler = new UpdateRankThresholdHandler(provider, repository, new UserSummaryProjection(new RankResolver(await provider.GetThresholdsAsync())));
 
-        // Steel sits between Iron (10) and Mithril (100) in the migration's seed data.
-        var result = await handler.Handle(new UpdateRankThresholdCommand(Rank.Steel, 60));
+        // Steel is id 3 in the migration's seed data.
+        var result = await handler.Handle(new UpdateRankThresholdCommand(RankRef.Point(3, "Steel"), 60));
 
         Assert.Equal(ResultStatus.Success, result.Status);
 
         var thresholds = await provider.GetThresholdsAsync();
-        Assert.Equal(60, thresholds.Single(t => t.Rank == Rank.Steel).PointsRequired);
+        Assert.Equal(60, thresholds.Single(t => t.Rank.Id == 3).PointsRequired);
 
         await tx.RollbackAsync();
     }
 
     [Fact]
-    public async Task Handle_PointsRequiredNotGreaterThanPreviousRank_ReturnsFailureWithoutPersisting()
+    public async Task Handle_PointsRequiredAlreadyTaken_ReturnsFailureWithoutPersisting()
     {
         await using var db = _fixture.CreateContext();
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -54,13 +54,13 @@ public sealed class UpdateRankThresholdHandlerIntegrationTests : IClassFixture<M
         var repository = new PostgresRankThresholdRepository(db);
         var handler = new UpdateRankThresholdHandler(provider, repository, new UserSummaryProjection(new RankResolver(await provider.GetThresholdsAsync())));
 
-        // Steel's previous neighbor, Iron, requires 10 points.
-        var result = await handler.Handle(new UpdateRankThresholdCommand(Rank.Steel, 10));
+        // Iron already requires 10 points.
+        var result = await handler.Handle(new UpdateRankThresholdCommand(RankRef.Point(3, "Steel"), 10));
 
         Assert.Equal(ResultStatus.Failure, result.Status);
 
         var thresholds = await provider.GetThresholdsAsync();
-        Assert.NotEqual(10, thresholds.Single(t => t.Rank == Rank.Steel).PointsRequired);
+        Assert.NotEqual(10, thresholds.Single(t => t.Rank.Id == 3).PointsRequired);
 
         await tx.RollbackAsync();
     }

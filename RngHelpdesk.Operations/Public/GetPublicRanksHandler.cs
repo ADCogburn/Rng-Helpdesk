@@ -16,7 +16,7 @@ public sealed class GetPublicRanksHandler(
         return QueryResult<GetPublicRanksResponse>.Ok(new GetPublicRanksResponse
         {
             Ranks = thresholds
-                .Where(t => RankHelper.IsPointRank(t.Rank))
+                .Where(t => !t.IsStaff)
                 .OrderBy(t => t.PointsRequired)
                 .Select(t => new RankThresholdView(t.Rank, t.PointsRequired))
                 .ToList()

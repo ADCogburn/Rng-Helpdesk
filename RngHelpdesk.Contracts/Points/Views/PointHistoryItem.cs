@@ -11,6 +11,6 @@ public sealed class PointHistoryItem
     public string Reason { get; init; } = string.Empty;
     public DateTimeOffset OccurredAt { get; init; }
 
-    public Rank? RankBefore { get; init; }
-    public Rank? RankAfter { get; init; }
+    public RankRef? RankBefore { get; init; }
+    public RankRef? RankAfter { get; init; }
 }

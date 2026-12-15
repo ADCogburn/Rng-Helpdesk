@@ -58,7 +58,7 @@ public class PublicHandlerTests
         Assert.Equal(2, result.Value!.ActiveMemberCount);
         Assert.Equal(100, result.Value.TotalClanPoints);
         Assert.Equal(2, result.Value.RankDistribution.Sum(r => r.Count));
-        Assert.Equal(1, result.Value.RankDistribution.Single(r => r.Rank == Rank.Bronze).Count);
+        Assert.Equal(1, result.Value.RankDistribution.Single(r => r.Rank.Name == "Bronze").Count);
     }
 
     // -- Ranks --
@@ -72,8 +72,8 @@ public class PublicHandlerTests
 
         Assert.Equal(ResultStatus.Success, result.Status);
         Assert.Equal(12, result.Value!.Ranks.Count);
-        Assert.Equal(Rank.Bronze, result.Value.Ranks[0].Rank);
-        Assert.Equal(Rank.Dragonstone, result.Value.Ranks[^1].Rank);
+        Assert.Equal(RankRef.Point(1, "Bronze"), result.Value.Ranks[0].Rank);
+        Assert.Equal(RankRef.Point(12, "Dragonstone"), result.Value.Ranks[^1].Rank);
         Assert.Equal(result.Value.Ranks.OrderBy(r => r.PointsRequired).ToList(), result.Value.Ranks);
     }
 

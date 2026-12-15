@@ -93,14 +93,14 @@ public sealed class MigrationTests : IClassFixture<MigrationFixture>
         await using var context = _fixture.CreateContext();
 
         var thresholds = await context.Set<RankThresholdRow>()
-            .OrderBy(x => x.SortOrder)
+            .OrderBy(x => x.Id)
             .ToListAsync();
 
         Assert.Equal(17, thresholds.Count);
-        Assert.Contains(thresholds, t => t.Rank == "Bronze" && t.PointsRequired == 0);
-        Assert.Contains(thresholds, t => t.Rank == "Iron" && t.PointsRequired == 10);
-        Assert.Contains(thresholds, t => t.Rank == "Dragonstone" && t.PointsRequired == 3000);
-        Assert.Contains(thresholds, t => t.Rank == "Onyx" && t.PointsRequired == 13000);
+        Assert.Contains(thresholds, t => t.Id == 1 && t.Name == "Bronze" && t.PointsRequired == 0 && !t.IsStaff);
+        Assert.Contains(thresholds, t => t.Name == "Iron" && t.PointsRequired == 10);
+        Assert.Contains(thresholds, t => t.Id == 12 && t.Name == "Dragonstone" && t.PointsRequired == 3000);
+        Assert.Contains(thresholds, t => t.Name == "Onyx" && t.PointsRequired == 13000 && t.IsStaff);
     }
 
     private async Task<List<string>> QueryAsync(string sql)

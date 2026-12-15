@@ -1,8 +1,9 @@
 import { Search, UserPlus } from 'lucide-react'
 import { useState, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
+import { usePublicRanks } from '@/api/hooks/public'
 import { useUsers, useUsersByHistoricalRsn } from '@/api/hooks/users'
-import { POINT_RANKS, ROLE_RANKS, type AppRole, type GetUserResponse, type Rank } from '@/api/types'
+import { STAFF_RANKS, type AppRole, type GetUserResponse } from '@/api/types'
 import { ROLE_ORDER } from '@/auth/roles'
 import { RoleBadge } from '@/components/admin/RoleBadge'
 import {
@@ -33,7 +34,7 @@ import {
   buttonClass,
 } from '@/components/ui'
 import { formatNumber } from '@/lib/format'
-import { rankLabel, roleLabel } from '@/lib/ranks'
+import { rankKey, rankLabel, rankParam, roleLabel } from '@/lib/ranks'
 
 /** The hidden Site Administrator is never offered as a filter. */
 const ROLES = ROLE_ORDER.filter((r) => r !== 'SiteAdministrator')
@@ -130,6 +131,7 @@ export function Component() {
   const [params, setParams] = useSearchParams()
   const { filters, sort } = parseMemberParams(params)
   const users = useUsers()
+  const publicRanks = usePublicRanks()
   // The term the user confirmed with Enter after finding no local match.
   const [historicalTerm, setHistoricalTerm] = useState<string | undefined>()
   const historical = useUsersByHistoricalRsn(historicalTerm)
@@ -280,12 +282,17 @@ export function Component() {
         <Select
           aria-label="Filter by rank"
           value={filters.rank}
-          onChange={(e) => setFilter('rank', e.target.value as Rank | '')}
+          onChange={(e) => setFilter('rank', e.target.value)}
         >
           <option value="">All ranks</option>
-          {[...POINT_RANKS, ...ROLE_RANKS].map((r) => (
-            <option key={r} value={r}>
-              {rankLabel(r)}
+          {(publicRanks.data?.ranks ?? []).map((r) => (
+            <option key={rankKey(r.rank)} value={rankParam(r.rank)}>
+              {rankLabel(r.rank)}
+            </option>
+          ))}
+          {STAFF_RANKS.map((name) => (
+            <option key={name} value={name}>
+              {rankLabel({ id: null, name })}
             </option>
           ))}
         </Select>

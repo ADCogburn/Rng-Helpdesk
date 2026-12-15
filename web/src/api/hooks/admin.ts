@@ -71,7 +71,10 @@ export function useUpdateRankThreshold() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ rank, pointsRequired }: { rank: Rank } & UpdateRankThresholdRequest) =>
-      api.put(`/rankthresholds/${enc(rank)}`, { pointsRequired }),
+      api.put(
+        rank.id === null ? `/rankthresholds/staff/${enc(rank.name)}` : `/rankthresholds/${rank.id}`,
+        { pointsRequired },
+      ),
     onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.rankThresholds }),
   })
 }

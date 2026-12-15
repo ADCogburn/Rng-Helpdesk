@@ -1,9 +1,9 @@
-import { rankColorVar, rankLabel } from '@/lib/ranks'
+import { rankColorVar, rankKey, rankLabel } from '@/lib/ranks'
 import type { RankCount } from './memberFilters'
 
 /** Onyx is near-black and vanishes on the dark theme, so give it a visible stand-in. */
 const colorFor = (rank: RankCount['rank']) =>
-  rank === 'Onyx' ? 'var(--color-muted)' : rankColorVar(rank)
+  rank.id === null && rank.name === 'Onyx' ? 'var(--color-muted)' : rankColorVar(rank)
 
 /** Stacked horizontal bar of members per rank, with a legend underneath. */
 export function RankDistributionBar({ distribution }: { distribution: RankCount[] }) {
@@ -17,7 +17,7 @@ export function RankDistributionBar({ distribution }: { distribution: RankCount[
       >
         {distribution.map((d) => (
           <div
-            key={d.rank}
+            key={rankKey(d.rank)}
             title={`${rankLabel(d.rank)}: ${d.count}`}
             style={{ width: `${(d.count / total) * 100}%`, backgroundColor: colorFor(d.rank) }}
           />
@@ -25,7 +25,7 @@ export function RankDistributionBar({ distribution }: { distribution: RankCount[
       </div>
       <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3 lg:grid-cols-4">
         {distribution.map((d) => (
-          <li key={d.rank} className="flex items-center gap-2">
+          <li key={rankKey(d.rank)} className="flex items-center gap-2">
             <span
               aria-hidden
               className="size-2.5 shrink-0 rounded-full"

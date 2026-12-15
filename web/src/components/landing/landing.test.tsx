@@ -2,7 +2,6 @@
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Component as LandingPage } from '@/pages/LandingPage'
-import { POINT_RANKS } from '@/api/types'
 import * as hooks from '@/api/hooks/public'
 import { AuthContext, type AuthContextValue } from '@/auth/AuthContext'
 
@@ -19,17 +18,20 @@ const q = (over: Record<string, unknown>) =>
   }) as never
 
 const ranksData = {
-  ranks: POINT_RANKS.map((rank, i) => ({ rank, pointsRequired: i * 100 })),
+  ranks: Array.from({ length: 12 }, (_, i) => ({
+    rank: { id: i + 1, name: `Rank ${i + 1}` },
+    pointsRequired: i * 100,
+  })),
 }
 const overviewData = {
   activeMemberCount: 42,
   totalClanPoints: 12345,
-  rankDistribution: [{ rank: 'Bronze' as const, count: 7 }],
+  rankDistribution: [{ rank: { id: 1, name: 'Rank 1' }, count: 7 }],
 }
 const entries = [1, 2, 3, 4, 5].map((position) => ({
   position,
   runescapeUsername: `Player ${position}`,
-  rank: 'Rune' as const,
+  rank: { id: 6, name: 'Rune' },
   clanPoints: 1000 - position,
 }))
 
@@ -55,7 +57,7 @@ describe('LandingPage', () => {
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
     expect(screen.getByText('12,345')).toBeInTheDocument()
     const ladder = document.getElementById('ranks')!
-    expect(within(ladder).getAllByRole('listitem')).toHaveLength(POINT_RANKS.length)
+    expect(within(ladder).getAllByRole('listitem')).toHaveLength(12)
     expect(within(ladder).getByText('7 members')).toBeInTheDocument()
     expect(screen.getByLabelText('Top three').children).toHaveLength(3)
     expect(screen.getByText('Player 5')).toBeInTheDocument()

@@ -1,4 +1,4 @@
-import type { PointRank, Rank, RankThreshold } from '@/api/types'
+import type { Rank, RankThreshold } from '@/api/types'
 import { isPointRank } from '@/lib/ranks'
 
 export type RankProgress =
@@ -10,7 +10,7 @@ export type RankProgress =
   | { status: 'unknown' }
   | {
       status: 'next'
-      nextRank: PointRank
+      nextRank: Rank
       /** 0..1 share of the way from the current threshold to the next one. */
       fraction: number
       pointsToNext: number
@@ -26,7 +26,7 @@ export function rankProgress(
   thresholds: readonly RankThreshold[],
 ): RankProgress {
   if (!isPointRank(rank)) return { status: 'role' }
-  const index = thresholds.findIndex((t) => t.rank === rank)
+  const index = thresholds.findIndex((t) => t.rank.id === rank.id)
   const current = thresholds[index]
   if (!current) return { status: 'unknown' }
   const next = thresholds[index + 1]

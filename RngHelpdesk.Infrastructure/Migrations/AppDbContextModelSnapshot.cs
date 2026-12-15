@@ -139,16 +139,30 @@ namespace RngHelpdesk.Infrastructure.Migrations
 
             modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.RankThresholdRow", b =>
                 {
-                    b.Property<string>("Rank")
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsStaff")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<int>("PointsRequired")
                         .HasColumnType("integer");
 
-                    b.Property<int>("SortOrder")
-                        .HasColumnType("integer");
+                    b.HasKey("Id");
 
-                    b.HasKey("Rank");
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("PointsRequired")
+                        .IsUnique()
+                        .HasFilter("\"IsStaff\" = false");
 
                     b.ToTable("rank_thresholds", "points");
                 });

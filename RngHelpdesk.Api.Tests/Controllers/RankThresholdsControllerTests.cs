@@ -33,36 +33,36 @@ public class RankThresholdsControllerTests
     }
 
     [Fact]
-    public async Task UpdateRankThreshold_ValidUpdate_ReturnsNoContentAndPersists()
+    public async Task UpdatePointRankThreshold_ValidUpdate_ReturnsNoContentAndPersists()
     {
         var controller = CreateController();
 
-        var result = await controller.UpdateRankThreshold(Rank.Steel, new UpdateRankThresholdDto { PointsRequired = 60 }, CancellationToken.None);
+        var result = await controller.UpdatePointRankThreshold(3, new UpdateRankThresholdDto { PointsRequired = 60 }, CancellationToken.None);
 
         Assert.IsType<NoContentResult>(result);
 
         var thresholds = await _fixture.RankThresholdProvider.GetThresholdsAsync();
-        Assert.Equal(60, thresholds.Single(t => t.Rank == Rank.Steel).PointsRequired);
+        Assert.Equal(60, thresholds.Single(t => t.Rank.Id == 3).PointsRequired);
     }
 
     [Fact]
-    public async Task UpdateRankThreshold_NonMonotonicValue_ReturnsBadRequestWithHandlerError()
+    public async Task UpdatePointRankThreshold_DuplicatePoints_ReturnsBadRequestWithHandlerError()
     {
         var controller = CreateController();
 
-        // Steel's next neighbor, Mithril, requires 100 points.
-        var result = await controller.UpdateRankThreshold(Rank.Steel, new UpdateRankThresholdDto { PointsRequired = 100 }, CancellationToken.None);
+        // Mithril requires 100 points.
+        var result = await controller.UpdatePointRankThreshold(3, new UpdateRankThresholdDto { PointsRequired = 100 }, CancellationToken.None);
 
         var badRequest = Assert.IsType<BadRequestObjectResult>(result);
-        Assert.Contains("must be less than Mithril's threshold", (string)badRequest.Value!);
+        Assert.Contains("Mithril already requires 100 points", (string)badRequest.Value!);
     }
 
     [Fact]
-    public async Task UpdateRankThreshold_RankNotConfigurable_ReturnsBadRequestWithHandlerError()
+    public async Task UpdatePointRankThreshold_RankNotConfigurable_ReturnsBadRequestWithHandlerError()
     {
         var controller = CreateController();
 
-        var result = await controller.UpdateRankThreshold((Rank)999, new UpdateRankThresholdDto { PointsRequired = 100 }, CancellationToken.None);
+        var result = await controller.UpdatePointRankThreshold(999, new UpdateRankThresholdDto { PointsRequired = 100 }, CancellationToken.None);
 
         var badRequest = Assert.IsType<BadRequestObjectResult>(result);
         Assert.Contains("has no configurable point threshold", (string)badRequest.Value!);

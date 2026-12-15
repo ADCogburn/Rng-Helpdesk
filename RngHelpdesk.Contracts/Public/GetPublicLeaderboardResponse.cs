@@ -7,4 +7,4 @@ public sealed class GetPublicLeaderboardResponse
     public IReadOnlyList<PublicLeaderboardItem> Entries { get; init; } = [];
 }
 
-public sealed record PublicLeaderboardItem(int Position, string RunescapeUsername, Rank Rank, int ClanPoints);
+public sealed record PublicLeaderboardItem(int Position, string RunescapeUsername, RankRef Rank, int ClanPoints);

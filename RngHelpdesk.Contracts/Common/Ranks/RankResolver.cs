@@ -10,7 +10,7 @@ public sealed class RankResolver
     {
         // Staff ranks carry a threshold too, but only as a guide for promotion: points never earn them.
         _thresholds = thresholds
-            .Where(t => RankHelper.IsPointRank(t.Rank))
+            .Where(t => !t.IsStaff)
             .OrderByDescending(t => t.PointsRequired)
             .ToList();
     }
@@ -21,7 +21,7 @@ public sealed class RankResolver
     /// <param name="user"></param>
     /// <returns></returns>
     /// <exception cref="InvalidOperationException"></exception>
-    public Rank Resolve(
+    public RankRef Resolve(
        AppRole appRole,
        int totalClanPoints)
     {

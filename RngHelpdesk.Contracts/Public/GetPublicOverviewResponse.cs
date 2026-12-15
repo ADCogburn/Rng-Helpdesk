@@ -9,4 +9,4 @@ public sealed class GetPublicOverviewResponse
     public IReadOnlyList<PublicRankCountItem> RankDistribution { get; init; } = [];
 }
 
-public sealed record PublicRankCountItem(Rank Rank, int Count);
+public sealed record PublicRankCountItem(RankRef Rank, int Count);

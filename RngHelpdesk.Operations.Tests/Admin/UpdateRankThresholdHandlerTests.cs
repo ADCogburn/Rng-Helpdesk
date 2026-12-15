@@ -15,72 +15,57 @@ public class UpdateRankThresholdHandlerTests
         => new(_fixture.RankThresholdProvider, _fixture.RankThresholdProvider, _fixture.UserSummaryProjection);
 
     [Fact]
-    public async Task Handle_ValidUpdateBetweenNeighbors_SucceedsAndPersists()
+    public async Task Handle_ValidUpdate_SucceedsAndPersists()
     {
-        var handler = CreateHandler();
-
-        // Steel sits between Iron (10) and Mithril (100).
-        var result = await handler.Handle(new UpdateRankThresholdCommand(Rank.Steel, 60));
+        var result = await CreateHandler().Handle(new UpdateRankThresholdCommand(RankRef.Point(3, "Steel"), 60));
 
         Assert.Equal(ResultStatus.Success, result.Status);
 
         var thresholds = await _fixture.RankThresholdProvider.GetThresholdsAsync();
-        Assert.Equal(60, thresholds.Single(t => t.Rank == Rank.Steel).PointsRequired);
+        Assert.Equal(60, thresholds.Single(t => t.Rank.Id == 3).PointsRequired);
+    }
+
+    [Fact]
+    public async Task Handle_PointRankMovesPastItsNeighbours_Succeeds()
+    {
+        // Ranks order by points, so a rank may jump over its neighbours.
+        var result = await CreateHandler().Handle(new UpdateRankThresholdCommand(RankRef.Point(3, "Steel"), 120));
+
+        Assert.Equal(ResultStatus.Success, result.Status);
     }
 
     [Fact]
     public async Task Handle_RankNotConfigurable_ReturnsFailure()
     {
-        var handler = CreateHandler();
-
-        var result = await handler.Handle(new UpdateRankThresholdCommand((Rank)999, 100));
+        var result = await CreateHandler().Handle(new UpdateRankThresholdCommand(new RankRef(999, "Nope"), 100));
 
         Assert.Equal(ResultStatus.Failure, result.Status);
         Assert.Contains("has no configurable point threshold", result.Error);
     }
 
     [Fact]
-    public async Task Handle_PointsRequiredNotGreaterThanPreviousRank_ReturnsFailure()
+    public async Task Handle_PointsRequiredAlreadyTakenByAnotherPointRank_ReturnsFailure()
     {
-        var handler = CreateHandler();
-
-        // Steel's previous neighbor, Iron, requires 10 points.
-        var result = await handler.Handle(new UpdateRankThresholdCommand(Rank.Steel, 10));
+        // Iron requires 10 points.
+        var result = await CreateHandler().Handle(new UpdateRankThresholdCommand(RankRef.Point(3, "Steel"), 10));
 
         Assert.Equal(ResultStatus.Failure, result.Status);
-        Assert.Contains("must be greater than Iron's threshold", result.Error);
+        Assert.Contains("Iron already requires 10 points", result.Error);
     }
 
     [Fact]
-    public async Task Handle_PointsRequiredNotLessThanNextRank_ReturnsFailure()
+    public async Task Handle_LowestRankMovedAboveZero_ReturnsFailure()
     {
-        var handler = CreateHandler();
-
-        // Steel's next neighbor, Mithril, requires 100 points.
-        var result = await handler.Handle(new UpdateRankThresholdCommand(Rank.Steel, 100));
+        var result = await CreateHandler().Handle(new UpdateRankThresholdCommand(RankRef.Point(1, "Bronze"), 5));
 
         Assert.Equal(ResultStatus.Failure, result.Status);
-        Assert.Contains("must be less than Mithril's threshold", result.Error);
+        Assert.Contains("must stay at 0", result.Error);
     }
 
     [Fact]
-    public async Task Handle_LowestRankUpdate_OnlyChecksNextNeighbor()
+    public async Task Handle_RankAddressedByIdOnly_IgnoresTheNameOnTheCommand()
     {
-        var handler = CreateHandler();
-
-        // Bronze has no previous neighbor; any value below Iron's (10) is valid, including 0.
-        var result = await handler.Handle(new UpdateRankThresholdCommand(Rank.Bronze, 0));
-
-        Assert.Equal(ResultStatus.Success, result.Status);
-    }
-
-    [Fact]
-    public async Task Handle_HighestConfigurableRankUpdate_OnlyChecksPreviousNeighbor()
-    {
-        var handler = CreateHandler();
-
-        // Dragonstone has no next neighbor among configurable ranks.
-        var result = await handler.Handle(new UpdateRankThresholdCommand(Rank.Dragonstone, 6000));
+        var result = await CreateHandler().Handle(new UpdateRankThresholdCommand(new RankRef(3, string.Empty), 60));
 
         Assert.Equal(ResultStatus.Success, result.Status);
     }
@@ -99,7 +84,7 @@ public class UpdateRankThresholdHandlerTests
     {
         var actor = await CreateStaffAsync(1, role);
 
-        var result = await CreateHandler().Handle(new UpdateRankThresholdCommand(Rank.Onyx, 13500, actor));
+        var result = await CreateHandler().Handle(new UpdateRankThresholdCommand(RankRef.Staff(StaffRank.Onyx), 13500, actor));
 
         Assert.Equal(ResultStatus.Success, result.Status);
     }
@@ -111,11 +96,11 @@ public class UpdateRankThresholdHandlerTests
     {
         var actor = await CreateStaffAsync(1, role);
 
-        var result = await CreateHandler().Handle(new UpdateRankThresholdCommand(Rank.Onyx, 13500, actor));
+        var result = await CreateHandler().Handle(new UpdateRankThresholdCommand(RankRef.Staff(StaffRank.Onyx), 13500, actor));
 
         Assert.Equal(ResultStatus.Failure, result.Status);
         var thresholds = await _fixture.RankThresholdProvider.GetThresholdsAsync();
-        Assert.Equal(13000, thresholds.Single(t => t.Rank == Rank.Onyx).PointsRequired);
+        Assert.Equal(13000, thresholds.Single(t => t.Rank.Name == "Onyx").PointsRequired);
     }
 
     [Fact]
@@ -123,19 +108,19 @@ public class UpdateRankThresholdHandlerTests
     {
         var actor = await CreateStaffAsync(1, AppRole.Administrator);
 
-        var result = await CreateHandler().Handle(new UpdateRankThresholdCommand(Rank.Steel, 60, actor));
+        var result = await CreateHandler().Handle(new UpdateRankThresholdCommand(RankRef.Point(3, "Steel"), 60, actor));
 
         Assert.Equal(ResultStatus.Success, result.Status);
     }
 
     [Fact]
-    public async Task Handle_StaffRankThresholdsStayInOrderAboveDragonstone()
+    public async Task Handle_StaffRankGuideIsIndependentOfPointRanks()
     {
         var actor = await CreateStaffAsync(1, AppRole.Owner);
 
-        var result = await CreateHandler().Handle(new UpdateRankThresholdCommand(Rank.Administrator, 3000, actor));
+        var result = await CreateHandler().Handle(new UpdateRankThresholdCommand(RankRef.Staff(StaffRank.Administrator), 3000, actor));
 
-        Assert.Equal(ResultStatus.Failure, result.Status);
+        Assert.Equal(ResultStatus.Success, result.Status);
     }
 
     [Fact]
@@ -143,6 +128,6 @@ public class UpdateRankThresholdHandlerTests
     {
         var resolver = new RankResolver(await _fixture.RankThresholdProvider.GetThresholdsAsync());
 
-        Assert.Equal(Rank.Dragonstone, resolver.Resolve(AppRole.Member, 5_000_000));
+        Assert.Equal(RankRef.Point(12, "Dragonstone"), resolver.Resolve(AppRole.Member, 5_000_000));
     }
 }

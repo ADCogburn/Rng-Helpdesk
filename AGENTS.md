@@ -109,7 +109,7 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   advances, so a poison event is permanently missed by that one projection (no retry/dead-letter).
 - `RankResolver` is a singleton built from a threshold snapshot taken once at startup (before
   `builder.Build()`). Threshold edits via `RankThresholdsController` don't affect rank resolution
-  until restart. `UpdateRankThresholdHandler` keeps each threshold strictly between its neighbours'.
+  until restart. `UpdateRankThresholdHandler` keeps point-rank thresholds unique and the lowest at 0; staff-rank guides are unconstrained.
 - Nothing calls `Database.Migrate()` at runtime; migrations are applied by hand, locally
   (`docs/dev/local-setup.md`) and in production (`docs/dev/deploy-cloudflare.md`).
 - Development startup seeds an Owner user and `admin`/`password` credentials. Both halves are
@@ -134,8 +134,12 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   role. `RankHelper` shows it as `Rank.Administrator`; `AppRole.VisibleTo(viewer)` masks it as
   Administrator for everyone but another Site Administrator (`/auth/me` is the one place a Site
   Administrator sees their own role), and handlers treat it as non-existent to others. Point ranks
-  are Bronze to Dragonstone; staff ranks (Administrator to Owner) also have a threshold row, but
-  `RankResolver` ignores them (`RankHelper.IsStaffRank`), so points never earn one. Public
+  are rows in `points.rank_thresholds` with a stable generated `Id` and an editable `Name` (seeded
+  Bronze to Dragonstone, ids 1 to 12) and order by points; staff ranks (`StaffRank`, Administrator
+  to Owner) are fixed in code and also have a row (`IsStaff`), but `RankResolver` ignores those, so
+  points never earn one. A rank travels as `RankRef(Id?, Name)`: point ranks by id, staff ranks with a
+  null id; compare with `IsSameRank`, never by name. `PUT rankthresholds/{id}` edits a point rank,
+  `PUT rankthresholds/staff/{name}` a staff guide. Public
   endpoints list point ranks only. `UpdateRankThresholdHandler` lets only Owner-level actors edit
   a staff-rank threshold. `ChangeUserRoleHandler` lets only Owner-level actors change roles, via
   `PUT admin/{id}/role`; only a Site Administrator may assign or remove `SiteAdministrator`; the
