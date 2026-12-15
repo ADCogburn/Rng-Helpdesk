@@ -143,5 +143,52 @@ public sealed class AppDbContext : DbContext
             e.Property(x => x.Json).HasColumnType("jsonb").IsRequired();
             e.Property(x => x.UpdatedUtc).HasColumnType("timestamp with time zone").IsRequired();
         });
+
+        model.Entity<DinkTokenRow>(e =>
+        {
+            e.ToTable("ingest_token", "dink");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.TokenHash).IsRequired();
+            e.Property(x => x.RotatedUtc).HasColumnType("timestamp with time zone");
+        });
+
+        model.Entity<DinkChannelRow>(e =>
+        {
+            e.ToTable("channels", "dink");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.Name).IsRequired().HasMaxLength(50);
+            e.Property(x => x.WebhookUrl).IsRequired();
+            e.HasIndex(x => x.Name).IsUnique();
+            e.HasIndex(x => x.IsPrimary).IsUnique().HasFilter("\"IsPrimary\" = true");
+        });
+
+        model.Entity<DinkTypeRouteRow>(e =>
+        {
+            e.ToTable("type_routes", "dink");
+            e.HasKey(x => x.Type);
+            e.Property(x => x.Type).HasMaxLength(50);
+            e.HasOne<DinkChannelRow>().WithMany().HasForeignKey(x => x.ChannelId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        model.Entity<DinkAccountBindingRow>(e =>
+        {
+            e.ToTable("account_bindings", "dink");
+            e.HasKey(x => x.Rsn);
+            e.Property(x => x.AccountHash).IsRequired();
+            e.Property(x => x.BoundUtc).HasColumnType("timestamp with time zone");
+        });
+
+        model.Entity<DinkRequestLogRow>(e =>
+        {
+            e.ToTable("request_log", "dink");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.ReceivedUtc).HasColumnType("timestamp with time zone");
+            e.Property(x => x.Reason).IsRequired();
+            e.Property(x => x.PayloadJson).HasColumnType("jsonb");
+            e.HasIndex(x => x.ReceivedUtc);
+        });
     }
 }

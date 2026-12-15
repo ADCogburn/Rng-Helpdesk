@@ -97,7 +97,7 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
 
 - **Durable (Postgres)**: the event store, user repository, rank thresholds (read provider and
   write repository), credentials (`identity.auth_users`, keyed by member id) with their sign-in name
-  history (`identity.sign_in_name_changes`), the single Dink config document (`dink.dink_config`), and projection checkpoints.
+  history (`identity.sign_in_name_changes`), the single Dink config document (`dink.dink_config`), the Dink ingest tables (`dink.ingest_token`, `channels`, `type_routes`, `account_bindings`, `request_log`), and projection checkpoints.
   `PostgresEventStore`, `PostgresUserRepository` and the checkpoint store use raw SQL via
   `NpgsqlDataSource` (ADR 0005); thresholds and credentials go through EF Core `AppDbContext`.
   Everything that depends on `AppDbContext` is registered scoped.
@@ -172,6 +172,7 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   (`UInt64StringJsonConverter`), because snowflakes exceed JS `Number.MAX_SAFE_INTEGER`; reads accept
   strings or numbers. Enums are strings. Tests and Bruno bodies use string ids. See ADR 0007.
 - `GET dink/config` (`DinkConfigController`) is anonymous because Dink fetches one URL with no credentials; it returns the stored JSON verbatim (`{}` until saved). `PUT dink/config` takes the raw JSON body, `OwnerOnly` and re-checked in `SaveDinkConfigHandler`; invalid JSON or over 256 KB is a 400.
+- `POST dink/ingest/{token}` (`DinkIngestController`) is anonymous and relays Dink notifications to Discord. `IngestDinkNotificationHandler` checks in order: URL token (only its SHA-256 is stored; none issued means every request is rejected), payload (`type`, `playerName`, `dinkAccountHash`), RSN linked to an active member, per-RSN rate limit (`DinkRsnRateLimiter`, in memory), then the hash (bound to the RSN on first use). Every request is appended to `dink.request_log` (payload JSON kept forever, never screenshots) and a rejected one never reaches Discord. Routing is `dink.channels` (one is Primary, the catch-all) plus `dink.type_routes` (a null channel drops the type; no row falls back to Primary); webhook URLs must be Discord ones (`DiscordWebhookUrl`). A failed relay is retried (3 attempts) before a 502. Outcomes map to 204, 404 (bad token), 400, 403, 429 and 502 in the controller; the per-IP limit is the `dink-ingest` rate-limiter policy. `DinkRoutingController` (`GET dink/routing`, channel and type-route edits, `POST dink/token/rotate`, which returns the new token once) is `OwnerOnly`, re-checked in each handler.
 - `PublicController` is `[AllowAnonymous]` and must expose only RSN/rank/points aggregates: no ids,
   no Discord data (ADR 0007).
 - CORS: the `DevCors` policy reads `Cors:AllowedOrigins`; empty (the committed default) allows no
