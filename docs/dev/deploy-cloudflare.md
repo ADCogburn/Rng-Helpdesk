@@ -5,7 +5,7 @@ outside Cloudflare (Neon is assumed below; any Postgres works).
 
 ```
 browser ──► Worker "rnghelpdesk"
-              ├─ /api/*  ──► strips /api ──► Durable Object "api-v3" ──► RngHelpdesk.Api container (:8080)
+              ├─ /api/*  ──► strips /api ──► Durable Object "api-v4" ──► RngHelpdesk.Api container (:8080)
               └─ else    ──► web/dist static assets (index.html fallback for client routes)
 RngHelpdesk.Api container ──► Postgres (Neon) over the internet
 ```
@@ -122,7 +122,7 @@ address; the site is unreachable until one is attached.
   running container kept serving the previous image. Until that is understood, after a deploy
   that changes the API, confirm a new endpoint answers (or that **Containers → Instances** shows
   a fresh start). If it doesn't, change `CONTAINER_NAME` in `deploy/cloudflare/src/index.ts`
-  (for example `api-v2` → `api-v3`) and deploy: all traffic moves to a new Durable Object, which
+  (for example `api-v3` → `api-v4`) and deploy: all traffic moves to a new Durable Object, which
   starts the current image, and the old container stops once idle. The Worker logs an
   `ApiContainer starting: …` line each time the object starts, to help diagnose this.
 - **Rank threshold edits only take effect when the container starts.** The running container
