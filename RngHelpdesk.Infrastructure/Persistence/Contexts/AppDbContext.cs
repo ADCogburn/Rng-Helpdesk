@@ -11,6 +11,7 @@ public sealed class AppDbContext : DbContext
         ConfigureProjections(model);
         ConfigureIdentity(model);
         ConfigurePoints(model);
+        ConfigureDink(model);
     }
 
     private static void ConfigureEventStore(ModelBuilder model)
@@ -129,6 +130,18 @@ public sealed class AppDbContext : DbContext
             e.HasIndex(x => x.PointsRequired)
                 .IsUnique()
                 .HasFilter("\"IsStaff\" = false");
+        });
+    }
+
+    private static void ConfigureDink(ModelBuilder model)
+    {
+        model.Entity<DinkConfigRow>(e =>
+        {
+            e.ToTable("dink_config", "dink");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Json).HasColumnType("jsonb").IsRequired();
+            e.Property(x => x.UpdatedUtc).HasColumnType("timestamp with time zone").IsRequired();
         });
     }
 }

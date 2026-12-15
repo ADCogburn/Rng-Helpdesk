@@ -49,6 +49,26 @@ namespace RngHelpdesk.Infrastructure.Migrations
                     b.ToTable("auth_users", "identity");
                 });
 
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.DinkConfigRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Json")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<long>("UpdatedBy")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("dink_config", "dink");
+                });
+
             modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.EventRecordRow", b =>
                 {
                     b.Property<long>("GlobalPosition")

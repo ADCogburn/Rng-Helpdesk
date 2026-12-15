@@ -20,7 +20,10 @@ using RngHelpdesk.Contracts.Users.Commands;
 using RngHelpdesk.Contracts.Users.Queries;
 using RngHelpdesk.Domain.Users;
 using RngHelpdesk.Infrastructure.Common;
+using RngHelpdesk.Contracts.Dink;
+using RngHelpdesk.Infrastructure.Persistence.Dink;
 using RngHelpdesk.Infrastructure.Persistence.EventStore;
+using RngHelpdesk.Operations.Dink;
 using RngHelpdesk.Infrastructure.Persistence.Points;
 using RngHelpdesk.Infrastructure.Persistence.Projections;
 using RngHelpdesk.Infrastructure.Points;
@@ -150,6 +153,9 @@ builder.Services.AddScoped<IRankThresholdProvider, PostgresRankThresholdProvider
 // same scoped/AppDbContext lifetime. Handlers call IRankReloader after a write so the
 // RankResolver singleton below and the projections pick the change up without a restart.
 builder.Services.AddScoped<IRankThresholdRepository, PostgresRankThresholdRepository>();
+builder.Services.AddScoped<IDinkConfigStore, PostgresDinkConfigStore>();
+builder.Services.AddScoped<IQueryHandler<GetDinkConfigQuery, GetDinkConfigResponse>, GetDinkConfigHandler>();
+builder.Services.AddScoped<ICommandHandler<SaveDinkConfigCommand>, SaveDinkConfigHandler>();
 builder.Services.AddScoped<IRankReloader, RankReloader>();
 
 // RankResolver is a singleton built once at startup from a point-in-time snapshot of

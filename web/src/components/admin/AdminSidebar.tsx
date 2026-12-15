@@ -2,6 +2,8 @@
 import { NavLink, useLocation } from 'react-router'
 import { clan } from '@/config/clan'
 import { cn } from '@/lib/cn'
+import { useAuth } from '@/auth'
+import { hasOwnerAccess } from '@/auth/roles'
 import { adminNav } from './adminNav'
 
 /**
@@ -23,6 +25,8 @@ export interface AdminSidebarProps {
 
 export function AdminSidebar({ onNavigate, showClose }: AdminSidebarProps) {
   const { pathname } = useLocation()
+  const { user } = useAuth()
+  const items = adminNav.filter((n) => !('ownerOnly' in n) || hasOwnerAccess(user?.appRole))
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 shrink-0 items-center justify-between px-4">
@@ -43,7 +47,7 @@ export function AdminSidebar({ onNavigate, showClose }: AdminSidebarProps) {
         )}
       </div>
       <nav aria-label="Admin" className="flex-1 space-y-1 overflow-y-auto px-3 py-2">
-        {adminNav.map(({ to, label, icon: Icon, end }) => (
+        {items.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}

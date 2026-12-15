@@ -97,7 +97,7 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
 
 - **Durable (Postgres)**: the event store, user repository, rank thresholds (read provider and
   write repository), credentials (`identity.auth_users`, keyed by member id) with their sign-in name
-  history (`identity.sign_in_name_changes`), and projection checkpoints.
+  history (`identity.sign_in_name_changes`), the single Dink config document (`dink.dink_config`), and projection checkpoints.
   `PostgresEventStore`, `PostgresUserRepository` and the checkpoint store use raw SQL via
   `NpgsqlDataSource` (ADR 0005); thresholds and credentials go through EF Core `AppDbContext`.
   Everything that depends on `AppDbContext` is registered scoped.
@@ -171,6 +171,7 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
 - Wire format: every `ulong` (user ids, Discord snowflakes) is a JSON **string**
   (`UInt64StringJsonConverter`), because snowflakes exceed JS `Number.MAX_SAFE_INTEGER`; reads accept
   strings or numbers. Enums are strings. Tests and Bruno bodies use string ids. See ADR 0007.
+- `GET dink/config` (`DinkConfigController`) is anonymous because Dink fetches one URL with no credentials; it returns the stored JSON verbatim (`{}` until saved). `PUT dink/config` takes the raw JSON body, `OwnerOnly` and re-checked in `SaveDinkConfigHandler`; invalid JSON or over 256 KB is a 400.
 - `PublicController` is `[AllowAnonymous]` and must expose only RSN/rank/points aggregates: no ids,
   no Discord data (ADR 0007).
 - CORS: the `DevCors` policy reads `Cors:AllowedOrigins`; empty (the committed default) allows no

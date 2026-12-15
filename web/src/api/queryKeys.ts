@@ -19,4 +19,5 @@ export const queryKeys = {
     signInName: (id: string) => ['users', id, 'sign-in-name'] as const,
   },
   rankThresholds: ['rank-thresholds'] as const,
+  dinkConfig: ['dink-config'] as const,
 }
