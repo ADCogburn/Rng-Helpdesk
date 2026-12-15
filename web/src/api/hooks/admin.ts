@@ -126,3 +126,20 @@ export const useResetMemberPassword = (id: string) =>
   useMutation({
     mutationFn: () => api.post<ResetMemberPasswordResponse>(`/admin/${enc(id)}/reset-password`),
   })
+
+/** The Dink config served at `GET /dink/config`, shown for editing (Owner-level staff). */
+export const useDinkConfig = (enabled = true) =>
+  useQuery({
+    enabled,
+    queryKey: queryKeys.dinkConfig,
+    queryFn: () => api.get<unknown>('/dink/config'),
+  })
+
+/** Replaces the Dink config; the API rejects anything that is not valid JSON. */
+export function useSaveDinkConfig() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (config: unknown) => api.put('/dink/config', config),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.dinkConfig }),
+  })
+}
