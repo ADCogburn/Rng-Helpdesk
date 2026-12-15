@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { Swords } from 'lucide-react'
 import { ThemeToggle } from '@/components/ui'
+import { cn } from '@/lib/cn'
 import { clan } from '@/config/clan'
 import { AccountNavActions } from './AccountNavActions'
 
@@ -30,18 +31,18 @@ export function SiteNav({ sections = false }: SiteNavProps) {
     <header className="border-line/60 bg-bg/80 sticky top-0 z-40 border-b backdrop-blur-md">
       <nav
         aria-label="Primary"
-        className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6"
+        className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-4 px-4 sm:px-6"
       >
         {sections ? (
-          <a href="#top" className={brandClass} aria-label={brandLabel}>
+          <a href="#top" className={cn(brandClass, 'justify-self-start')} aria-label={brandLabel}>
             {brand}
           </a>
         ) : (
-          <Link to="/" className={brandClass} aria-label={brandLabel}>
+          <Link to="/" className={cn(brandClass, 'justify-self-start')} aria-label={brandLabel}>
             {brand}
           </Link>
         )}
-        {sections && (
+        {sections ? (
           <ul className="hidden items-center gap-1 md:flex">
             {sectionLinks.map((l) => (
               <li key={l.href}>
@@ -54,8 +55,10 @@ export function SiteNav({ sections = false }: SiteNavProps) {
               </li>
             ))}
           </ul>
+        ) : (
+          <div aria-hidden />
         )}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 justify-self-end">
           <ThemeToggle />
           <AccountNavActions />
         </div>
