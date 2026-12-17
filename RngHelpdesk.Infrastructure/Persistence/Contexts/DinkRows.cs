@@ -49,3 +49,25 @@ public sealed class DinkRequestLogRow
     public string? DiscordOutcome { get; set; }
     public string? PayloadJson { get; set; }
 }
+
+/// <summary>One item worth at least 1M gp from an accepted LOOT notification.</summary>
+public sealed class BigDropRow
+{
+    public long Id { get; set; }
+    public DateTime RecordedUtc { get; set; }
+    public string Rsn { get; set; } = default!;
+    public int ItemId { get; set; }
+    public string ItemName { get; set; } = default!;
+    public int Quantity { get; set; }
+    public long PriceEach { get; set; }
+    public string? Source { get; set; }
+}
+
+/// <summary>An item's icon image, downloaded from the OSRS Wiki the first time a big drop of that item is recorded.</summary>
+public sealed class ItemIconRow
+{
+    public int ItemId { get; set; }
+    public byte[] Content { get; set; } = default!;
+    public string ContentType { get; set; } = default!;
+    public DateTime FetchedUtc { get; set; }
+}

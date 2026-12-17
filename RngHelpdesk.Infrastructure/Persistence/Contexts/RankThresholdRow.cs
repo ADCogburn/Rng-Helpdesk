@@ -8,4 +8,7 @@ public sealed class RankThresholdRow
 
     /// <summary>Staff-rank rows are promotion guides keyed by their fixed name; point-rank rows are editable.</summary>
     public bool IsStaff { get; set; }
+
+    /// <summary>Preset icon name for a point rank (see RankIcons); null shows the default gem.</summary>
+    public string? IconName { get; set; }
 }
