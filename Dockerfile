@@ -27,6 +27,15 @@ FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:10.0.15
 WORKDIR /app
 COPY --from=build /app .
 
+# Runtime settings for the small Cloudflare container (1 GiB, a fraction of a core): the API
+# exited with code 139 (segfault) on every start on 2026-12-17 with unchanged app code, so the
+# riskier runtime features are off. Workstation GC instead of ASP.NET's default server GC (no
+# per-core heaps or large address-space reservations), no W^X (it remaps JIT memory and can
+# crash in sandboxed kernels), no tiered PGO instrumentation.
+ENV DOTNET_gcServer=0 \
+    DOTNET_EnableWriteXorExecute=0 \
+    DOTNET_TieredPGO=0
+
 # Plain HTTP on 8080; TLS ends at Cloudflare. FORWARDEDHEADERS_ENABLED makes the API trust the
 # X-Forwarded-Proto the Worker sends, so it sees requests as HTTPS and UseHttpsRedirection is a
 # no-op instead of a redirect loop.
