@@ -2,6 +2,7 @@ import { Gem, KeyRound } from 'lucide-react'
 import type { Rank } from '@/api/types'
 import { cn } from '@/lib/cn'
 import { rankColorVar, rankIconKind, rankLabel } from '@/lib/ranks'
+import { RANK_ICONS, isPresetIcon } from '@/lib/rankIcons'
 
 export interface RankBadgeProps {
   rank: Rank
@@ -18,10 +19,9 @@ const sizes = {
 }
 const iconSizes = { sm: 'size-3', md: 'size-3.5', lg: 'size-4' }
 
-const icons = { key: KeyRound, gem: Gem }
-
 export function RankBadge({ rank, size = 'md', hideIcon, className }: RankBadgeProps) {
-  const Icon = icons[rankIconKind(rank)]
+  const Icon =
+    rankIconKind(rank) === 'key' ? KeyRound : isPresetIcon(rank.icon) ? RANK_ICONS[rank.icon] : Gem
   const color = rankColorVar(rank)
   return (
     <span

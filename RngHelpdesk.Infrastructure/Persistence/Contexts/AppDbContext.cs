@@ -123,6 +123,7 @@ public sealed class AppDbContext : DbContext
             e.Property(x => x.Name).IsRequired();
             e.Property(x => x.PointsRequired).IsRequired();
             e.Property(x => x.IsStaff).IsRequired();
+            e.Property(x => x.IconName);
 
             e.HasIndex(x => x.Name).IsUnique();
 

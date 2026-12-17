@@ -4,9 +4,10 @@ namespace RngHelpdesk.Contracts.Common.Ranks;
 
 /// <summary>
 /// Identifies a rank on the wire and in read models. A point rank has a stable database id and an
-/// editable name; a staff rank has no id (<see cref="Id"/> is null) and a fixed name from <see cref="StaffRank"/>.
+/// editable name and an optional preset icon name (<see cref="RankIcons"/>; null means the default gem); a staff rank has
+/// no id (<see cref="Id"/> is null), a fixed name from <see cref="StaffRank"/> and no icon.
 /// </summary>
-public sealed record RankRef(int? Id, string Name)
+public sealed record RankRef(int? Id, string Name, string? Icon = null)
 {
     [JsonIgnore]
     public bool IsStaff => Id is null;
@@ -15,7 +16,7 @@ public sealed record RankRef(int? Id, string Name)
     public bool IsSameRank(RankRef other) =>
         Id is null ? other.Id is null && Name == other.Name : Id == other.Id;
 
-    public static RankRef Point(int id, string name) => new(id, name);
+    public static RankRef Point(int id, string name, string? icon = null) => new(id, name, icon);
 
     public static RankRef Staff(StaffRank rank) => new(null, rank.ToString());
 }

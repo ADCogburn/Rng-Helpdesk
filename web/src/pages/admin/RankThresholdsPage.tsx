@@ -6,6 +6,7 @@ import {
   useDeletePointRank,
   useRankThresholds,
   useRenamePointRank,
+  useSetPointRankIcon,
   useUpdateRankThreshold,
 } from '@/api/hooks/admin'
 import type { Rank } from '@/api/types'
@@ -18,6 +19,7 @@ import {
 import {
   AddRankDialog,
   DeleteRankDialog,
+  RankIconDialog,
   RenameRankDialog,
 } from '@/components/admin/ranks/RankDialogs'
 import { lowestPointRank } from '@/components/admin/ranks/rankThresholds'
@@ -29,10 +31,12 @@ function RankThresholdsContent() {
   const update = useUpdateRankThreshold()
   const add = useAddPointRank()
   const rename = useRenamePointRank()
+  const icon = useSetPointRankIcon()
   const remove = useDeletePointRank()
   const toast = useToast()
   const [adding, setAdding] = useState(false)
   const [renaming, setRenaming] = useState<Rank | null>(null)
+  const [iconFor, setIconFor] = useState<Rank | null>(null)
   const [deleting, setDeleting] = useState<Rank | null>(null)
   // The whole page is Owner and Site Administrator only, so every rank is editable here.
   const canEdit = () => true
@@ -68,6 +72,7 @@ function RankThresholdsContent() {
         canEdit={canEdit}
         lowest={lowestPointRank(list)}
         onRename={canManage ? setRenaming : undefined}
+        onIcon={canManage ? setIconFor : undefined}
         onDelete={canManage ? setDeleting : undefined}
       />
     )
@@ -133,6 +138,26 @@ function RankThresholdsContent() {
                   onSuccess: () => {
                     setRenaming(null)
                     toast.success(`${rankLabel(rank)} renamed to ${name}.`)
+                  },
+                },
+              )
+            }
+          />
+          <RankIconDialog
+            rank={iconFor}
+            loading={icon.isPending}
+            serverError={icon.isError ? errorMessage(icon.error) : null}
+            onClose={() => {
+              setIconFor(null)
+              icon.reset()
+            }}
+            onSubmit={(rank, name) =>
+              icon.mutate(
+                { id: rank.id as number, icon: name },
+                {
+                  onSuccess: () => {
+                    setIconFor(null)
+                    toast.success(`${rankLabel(rank)} icon saved.`)
                   },
                 },
               )

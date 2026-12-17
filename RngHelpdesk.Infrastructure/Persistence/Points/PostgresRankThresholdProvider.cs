@@ -23,7 +23,7 @@ public sealed class PostgresRankThresholdProvider : IRankThresholdProvider
 
         return rows
             .Select(x => new RankThreshold(
-                x.IsStaff ? new RankRef(null, x.Name) : RankRef.Point(x.Id, x.Name),
+                x.IsStaff ? new RankRef(null, x.Name) : RankRef.Point(x.Id, x.Name, x.IconName),
                 x.PointsRequired))
             .ToList();
     }

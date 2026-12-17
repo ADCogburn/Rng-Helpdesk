@@ -110,6 +110,9 @@ internal sealed class ApiTestFixture
     public RenamePointRankHandler CreateRenamePointRankHandler()
         => new(RankThresholdProvider, RankThresholdProvider, RankReloader, UserSummaryProjection);
 
+    public SetPointRankIconHandler CreateSetPointRankIconHandler()
+        => new(RankThresholdProvider, RankThresholdProvider, RankReloader, UserSummaryProjection);
+
     public DeletePointRankHandler CreateDeletePointRankHandler()
         => new(RankThresholdProvider, RankThresholdProvider, RankReloader, UserSummaryProjection);
 

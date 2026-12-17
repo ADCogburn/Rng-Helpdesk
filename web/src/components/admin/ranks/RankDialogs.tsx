@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { AdminRankThreshold, Rank } from '@/api/types'
 import { Button, ConfirmDialog, Dialog, FormField, Input } from '@/components/ui'
+import { RANK_ICON_NAMES, RANK_ICONS, presetIcon } from '@/lib/rankIcons'
+import { cn } from '@/lib/cn'
 import { rankLabel } from '@/lib/ranks'
 import {
   MAX_RANK_NAME_LENGTH,
@@ -232,5 +234,68 @@ export function DeleteRankDialog({
         </p>
       )}
     </ConfirmDialog>
+  )
+}
+
+export function RankIconDialog({
+  rank,
+  loading,
+  serverError,
+  onSubmit,
+  onClose,
+}: {
+  rank: Rank | null
+  loading: boolean
+  serverError?: string | null
+  /** `null` clears the icon back to the default gem. */
+  onSubmit: (rank: Rank, icon: string | null) => void
+  onClose: () => void
+}) {
+  if (!rank) return null
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={`Icon for ${rankLabel(rank)}`}
+      description="Shown on this rank's badge everywhere, including the public pages."
+      dismissible={!loading}
+      footer={
+        <Button variant="ghost" onClick={onClose} disabled={loading}>
+          Close
+        </Button>
+      }
+    >
+      <div className="space-y-3">
+        <div role="group" aria-label="Rank icon" className="grid grid-cols-7 gap-2">
+          {RANK_ICON_NAMES.map((name) => {
+            const Icon = RANK_ICONS[name]
+            // Gem is the default, so it stands for "no icon" and is stored as null.
+            const selected = presetIcon(rank.icon) === Icon
+            return (
+              <button
+                key={name}
+                type="button"
+                title={name}
+                aria-label={name}
+                aria-pressed={selected}
+                disabled={loading}
+                onClick={() => onSubmit(rank, name === 'Gem' ? null : name)}
+                className={cn(
+                  'border-line hover:bg-raised flex items-center justify-center rounded-md border p-2',
+                  selected && 'border-primary bg-raised',
+                )}
+              >
+                <Icon aria-hidden className="size-5" />
+              </button>
+            )
+          })}
+        </div>
+        {serverError && (
+          <p role="alert" className="text-danger text-sm">
+            {serverError}
+          </p>
+        )}
+      </div>
+    </Dialog>
   )
 }

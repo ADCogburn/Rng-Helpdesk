@@ -103,6 +103,11 @@ export const useRenamePointRank = () =>
     api.put(`/rankthresholds/${id}/name`, { name }),
   )
 
+export const useSetPointRankIcon = () =>
+  useRankLadderMutation(({ id, icon }: { id: number; icon: string | null }) =>
+    api.put(`/rankthresholds/${id}/icon`, { icon }),
+  )
+
 export const useDeletePointRank = () =>
   useRankLadderMutation((id: number) => api.delete(`/rankthresholds/${id}`))
 
