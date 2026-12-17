@@ -51,12 +51,14 @@ describe('ui primitives', () => {
         <Skeleton data-testid="sk" />
         <Spinner label="Fetching" />
         <RankBadge rank={{ id: null, name: 'DeputyOwner' }} />
+        <RankBadge rank={{ id: 3, name: 'Steel', icon: 'Sword' }} />
       </>,
     )
     expect(screen.getByText('card body')).toBeInTheDocument()
     expect(screen.getByText('Active')).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Fetching')
     expect(screen.getByText('Deputy Owner')).toBeInTheDocument()
+    expect(screen.getByText('Steel').querySelector('svg')).toHaveClass('lucide-sword')
   })
 
   it('FormField wires label, control and error', () => {

@@ -248,6 +248,7 @@ builder.Services.AddScoped<IQueryHandler<GetRankThresholdsQuery, GetRankThreshol
 builder.Services.AddScoped<ICommandHandler<UpdateRankThresholdCommand>, UpdateRankThresholdHandler>();
 builder.Services.AddScoped<ICommandHandler<AddPointRankCommand, RankRef>, AddPointRankHandler>();
 builder.Services.AddScoped<ICommandHandler<RenamePointRankCommand>, RenamePointRankHandler>();
+builder.Services.AddScoped<ICommandHandler<SetPointRankIconCommand>, SetPointRankIconHandler>();
 builder.Services.AddScoped<ICommandHandler<DeletePointRankCommand>, DeletePointRankHandler>();
 
 builder.Services.AddScoped<IQueryHandler<GetPublicOverviewQuery, GetPublicOverviewResponse>, GetPublicOverviewHandler>();

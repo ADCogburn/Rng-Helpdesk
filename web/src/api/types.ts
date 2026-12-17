@@ -11,6 +11,8 @@ export type AppRole =
 export interface Rank {
   id: number | null
   name: string
+  /** Preset icon name for a point rank (see lib/rankIcons); absent or null shows the gem. */
+  icon?: string | null
 }
 
 /** Staff ranks, lowest to highest. */
