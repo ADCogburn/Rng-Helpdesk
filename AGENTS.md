@@ -73,8 +73,8 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   then `RaiseDomainEvent(...)`, which applies the event and queues it as uncommitted.
 - **No snapshotting**: every load replays the full stream via `User.Rehydrate`.
 - Domain events have a static `Create(...)` factory and a `[JsonConstructor]` ctor for
-  deserialization. `RunescapeAccountRenamedEvent` and `RunescapeAccountDelinkedEvent` lack the
-  attribute; that is an inconsistency, not a pattern to copy.
+  deserialization. Every ctor parameter must match a property by name (ignoring case) and type, or
+  rebuilding stored events fails and the API cannot start; `EventDeserializationTests` checks every event.
 - Role changes bypass the aggregate: `IUserRoleService.ChangeRoleAsync` appends a
   `UserAppRoleChangedEvent` (an `IApplicationEvent`) straight to the event store.
   `IApplicationEvent` is for administrative/cross-cutting events; `IDomainEvent` is for events that

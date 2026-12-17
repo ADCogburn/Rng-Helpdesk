@@ -1,4 +1,5 @@
 ﻿using RngHelpdesk.Domain.Common;
+using System.Text.Json.Serialization;
 namespace RngHelpdesk.Domain.Users.Events;
 
 public sealed class RunescapeAccountRenamedEvent : IDomainEvent
@@ -11,15 +12,16 @@ public sealed class RunescapeAccountRenamedEvent : IDomainEvent
     public string OldUsername { get; }
     public string NewUsername { get; }
 
+    [JsonConstructor]
     public RunescapeAccountRenamedEvent(
         ulong actingUserId,
-        DateTimeOffset occuredAt,
+        DateTimeOffset occurredAt,
         ulong userId,
         string oldUsername,
         string newUsername)
     {
         ActingUserId = actingUserId;
-        OccurredAt = occuredAt;
+        OccurredAt = occurredAt;
 
         UserId = userId;
         OldUsername = oldUsername;
@@ -30,7 +32,7 @@ public sealed class RunescapeAccountRenamedEvent : IDomainEvent
     {
         return new RunescapeAccountRenamedEvent(
             actingUserId: actingUserId,
-            occuredAt: DateTimeOffset.UtcNow,
+            occurredAt: DateTimeOffset.UtcNow,
             userId: userId,
             oldUsername: oldUsername,
             newUsername: newUsername);
