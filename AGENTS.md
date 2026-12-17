@@ -146,7 +146,7 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   included) and its web page are `OwnerOnly`, like Dink; other admins keep user management. Add (`POST rankthresholds`), rename (`PUT rankthresholds/{id}/name`) and delete
   (`DELETE rankthresholds/{id}`) point ranks: names are unique ignoring case, at most 50 characters,
   and never a staff rank name; the lowest point rank cannot be deleted, and members of a deleted rank
-  resolve to the next lower one. Public endpoints list point ranks only. `UpdateRankThresholdHandler` re-checks Owner-level only for
+  resolve to the next lower one. Point ranks also carry an optional preset icon (`RankRef.Icon`, column `IconName`; the curated lucide names are `RankIcons.All`, mirrored in `web/src/lib/rankIcons.ts`): `PUT rankthresholds/{id}/icon` (Owner-level, live reload) sets one, blank clears it back to the default gem, an unknown name is a 400; staff ranks keep the key and have no icon. Public endpoints list point ranks only. `UpdateRankThresholdHandler` re-checks Owner-level only for
   staff-rank thresholds; the point-rank gate is the controller policy. `ChangeUserRoleHandler` lets only Owner-level actors change roles, via
   `PUT admin/{id}/role`; only a Site Administrator may assign or remove `SiteAdministrator`; the
   Owner role is never assigned there.

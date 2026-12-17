@@ -26,6 +26,7 @@ export interface RankThresholdTableProps {
   canEdit: (rank: Rank) => boolean
   /** Owner-level only: when set, point-rank rows get Rename and Delete. */
   onRename?: (rank: Rank) => void
+  onIcon?: (rank: Rank) => void
   onDelete?: (rank: Rank) => void
   /** The lowest point rank, which cannot be deleted. */
   lowest?: Rank | null
@@ -39,6 +40,7 @@ function ThresholdRow({
   onSave,
   editable,
   onRename,
+  onIcon,
   onDelete,
   isLowest,
 }: {
@@ -49,6 +51,7 @@ function ThresholdRow({
   onSave: (rank: Rank, pointsRequired: number) => void
   editable: boolean
   onRename?: (rank: Rank) => void
+  onIcon?: (rank: Rank) => void
   onDelete?: (rank: Rank) => void
   isLowest: boolean
 }) {
@@ -116,6 +119,16 @@ function ThresholdRow({
               Rename
             </Button>
           )}
+          {isPointRank(rank) && onIcon && (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`Change icon for ${rankLabel(rank)}`}
+              onClick={() => onIcon(rank)}
+            >
+              Icon
+            </Button>
+          )}
           {isPointRank(rank) && onDelete && (
             <Button
               variant="ghost"
@@ -140,6 +153,7 @@ export function RankThresholdTable({
   onSave,
   canEdit,
   onRename,
+  onIcon,
   onDelete,
   lowest,
 }: RankThresholdTableProps) {
@@ -167,6 +181,7 @@ export function RankThresholdTable({
             onSave={onSave}
             editable={canEdit(rank)}
             onRename={onRename}
+            onIcon={onIcon}
             onDelete={onDelete}
             isLowest={!!lowest && rankKey(lowest) === rankKey(rank)}
           />

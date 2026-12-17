@@ -280,6 +280,9 @@ namespace RngHelpdesk.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("IconName")
+                        .HasColumnType("text");
+
                     b.Property<bool>("IsStaff")
                         .HasColumnType("boolean");
 
