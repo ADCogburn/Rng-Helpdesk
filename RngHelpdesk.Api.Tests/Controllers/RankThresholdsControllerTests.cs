@@ -21,6 +21,7 @@ public class RankThresholdsControllerTests
             _fixture.CreateUpdateRankThresholdHandler(),
             _fixture.CreateAddPointRankHandler(),
             _fixture.CreateRenamePointRankHandler(),
+            _fixture.CreateSetPointRankIconHandler(),
             _fixture.CreateDeletePointRankHandler());
 
         ControllerTestHelpers.SetActingUser(controller, TestUsers.DefaultActingUserId);
@@ -109,6 +110,18 @@ public class RankThresholdsControllerTests
         var result = await CreateController().AddPointRank(new AddPointRankDto { Name = "Cobalt", PointsRequired = 110 }, CancellationToken.None);
 
         Assert.IsType<BadRequestObjectResult>(result);
+    }
+
+    [Fact]
+    public async Task SetPointRankIcon_SetsAndClears_AndRejectsUnknownNamesAndIds()
+    {
+        await SeedOwnerAsync();
+        var controller = CreateOwnerController();
+
+        Assert.IsType<NoContentResult>(await controller.SetPointRankIcon(3, new SetPointRankIconDto { Icon = "Sword" }, CancellationToken.None));
+        Assert.IsType<NoContentResult>(await controller.SetPointRankIcon(3, new SetPointRankIconDto { Icon = null }, CancellationToken.None));
+        Assert.IsType<BadRequestObjectResult>(await controller.SetPointRankIcon(3, new SetPointRankIconDto { Icon = "Nope" }, CancellationToken.None));
+        Assert.IsType<NotFoundObjectResult>(await controller.SetPointRankIcon(999, new SetPointRankIconDto { Icon = "Sword" }, CancellationToken.None));
     }
 
     [Fact]

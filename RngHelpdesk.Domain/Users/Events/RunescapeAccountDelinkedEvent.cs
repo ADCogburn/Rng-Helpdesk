@@ -1,4 +1,5 @@
 ﻿using RngHelpdesk.Domain.Common;
+using System.Text.Json.Serialization;
 
 namespace RngHelpdesk.Domain.Users.Events;
 
@@ -11,10 +12,11 @@ public sealed class RunescapeAccountDelinkedEvent : IDomainEvent
     public ulong UserId { get; }
     public string Username { get; }
 
-    public RunescapeAccountDelinkedEvent(ulong actingUserId, DateTimeOffset occuredAt, ulong userId, string username)
+    [JsonConstructor]
+    public RunescapeAccountDelinkedEvent(ulong actingUserId, DateTimeOffset occurredAt, ulong userId, string username)
     {
         ActingUserId = actingUserId;
-        OccurredAt = occuredAt;
+        OccurredAt = occurredAt;
 
         UserId = userId;
         Username = username;
@@ -24,7 +26,7 @@ public sealed class RunescapeAccountDelinkedEvent : IDomainEvent
     {
         return new RunescapeAccountDelinkedEvent(
             actingUserId: actingUserId,
-            occuredAt: DateTimeOffset.UtcNow,
+            occurredAt: DateTimeOffset.UtcNow,
             userId: userId,
             username: username);
     }

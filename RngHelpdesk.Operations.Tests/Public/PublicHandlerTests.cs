@@ -29,6 +29,48 @@ public class PublicHandlerTests
         return user;
     }
 
+    // -- Big drops --
+
+    [Fact]
+    public async Task BigDrops_ReturnsLatestThree_NewestFirst_WithRankAndIconFlag()
+    {
+        await CreateMemberAsync(10, "Zezima");
+        var store = new Infrastructure.Persistence.Dink.InMemoryBigDropStore();
+        var t = DateTimeOffset.UtcNow;
+        for (var i = 1; i <= 4; i++)
+            await store.AddAsync([new RngHelpdesk.Contracts.Dink.NewBigDrop(t.AddMinutes(i), "Zezima", i, $"Item {i}", 1, 2_000_000, "Zulrah")]);
+        await store.SaveAsync(4, new RngHelpdesk.Contracts.Dink.ItemIcon([1], "image/png"));
+
+        var result = await new GetPublicBigDropsHandler(store, store, _fixture.UserSummaryProjection).Handle(new GetPublicBigDropsQuery());
+
+        Assert.True(result.Success);
+        Assert.Equal(["Item 4", "Item 3", "Item 2"], result.Value!.Drops.Select(d => d.ItemName));
+        Assert.True(result.Value.Drops[0].HasIcon);
+        Assert.False(result.Value.Drops[1].HasIcon);
+        Assert.NotNull(result.Value.Drops[0].Rank);
+    }
+
+    [Fact]
+    public async Task BigDrops_NoDrops_IsEmpty()
+    {
+        var store = new Infrastructure.Persistence.Dink.InMemoryBigDropStore();
+
+        var result = await new GetPublicBigDropsHandler(store, store, _fixture.UserSummaryProjection).Handle(new GetPublicBigDropsQuery());
+
+        Assert.Empty(result.Value!.Drops);
+    }
+
+    [Fact]
+    public async Task BigDrops_UnlinkedMember_HasNoRank()
+    {
+        var store = new Infrastructure.Persistence.Dink.InMemoryBigDropStore();
+        await store.AddAsync([new RngHelpdesk.Contracts.Dink.NewBigDrop(DateTimeOffset.UtcNow, "Gone", 1, "A", 1, 2_000_000, null)]);
+
+        var result = await new GetPublicBigDropsHandler(store, store, _fixture.UserSummaryProjection).Handle(new GetPublicBigDropsQuery());
+
+        Assert.Null(Assert.Single(result.Value!.Drops).Rank);
+    }
+
     // -- Overview --
 
     [Fact]
