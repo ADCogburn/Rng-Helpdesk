@@ -5,6 +5,7 @@ import { usePublicRanks } from '@/api/hooks/public'
 import { useUsers, useUsersByHistoricalRsn } from '@/api/hooks/users'
 import { STAFF_RANKS, type AppRole, type GetUserResponse } from '@/api/types'
 import { ROLE_ORDER } from '@/auth/roles'
+import { MoreRsns } from '@/components/admin/MoreRsns'
 import { RoleBadge } from '@/components/admin/RoleBadge'
 import {
   filterMembers,
@@ -62,11 +63,7 @@ function MemberRow({ user, onOpen }: { user: GetUserResponse; onOpen: () => void
         ) : (
           <span className="text-muted">No RSN</span>
         )}
-        {rsns.length > 1 && (
-          <span className="text-muted ml-2 text-xs" title={rsns.slice(1).join(', ')}>
-            +{rsns.length - 1} more
-          </span>
-        )}
+        <MoreRsns rsns={rsns.slice(1)} />
       </Td>
       <Td>{user.discordAccount.username}</Td>
       <Td>
