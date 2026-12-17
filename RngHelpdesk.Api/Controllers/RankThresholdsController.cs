@@ -19,7 +19,6 @@ public sealed class RankThresholdsController(
     ICommandHandler<UpdateRankThresholdCommand> updateRankThresholdHandler,
     ICommandHandler<AddPointRankCommand, RankRef> addPointRankHandler,
     ICommandHandler<RenamePointRankCommand> renamePointRankHandler,
-    ICommandHandler<SetPointRankIconCommand> setPointRankIconHandler,
     ICommandHandler<DeletePointRankCommand> deletePointRankHandler) : ControllerBase
 {
     /// <summary>
@@ -73,23 +72,6 @@ public sealed class RankThresholdsController(
     {
         var result = await renamePointRankHandler.Handle(
             new RenamePointRankCommand(id, request.Name, User.GetUserId()), cancellationToken);
-
-        return result.Status switch
-        {
-            ResultStatus.Success => NoContent(),
-            ResultStatus.NotFound => NotFound(result.Error),
-            _ => BadRequest(result.Error)
-        };
-    }
-
-    /// <summary>
-    /// Sets or clears a point rank's preset icon. Owner and Site Administrator only; takes effect immediately.
-    /// </summary>
-    [HttpPut("{id:int}/icon")]
-    public async Task<IActionResult> SetPointRankIcon(int id, [FromBody] SetPointRankIconDto request, CancellationToken cancellationToken)
-    {
-        var result = await setPointRankIconHandler.Handle(
-            new SetPointRankIconCommand(id, request.Icon, User.GetUserId()), cancellationToken);
 
         return result.Status switch
         {

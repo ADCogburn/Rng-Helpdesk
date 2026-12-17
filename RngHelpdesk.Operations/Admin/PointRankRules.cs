@@ -9,7 +9,7 @@ internal static class PointRankRules
 {
     public const int MaxNameLength = 50;
 
-    public const string OwnerOnlyError = "Only the Owner can add, rename, delete or set icons on point ranks.";
+    public const string OwnerOnlyError = "Only the Owner can add, rename or delete point ranks.";
 
     public static async Task<bool> IsOwnerLevelAsync(IUserSummaryReadStore users, ulong actingUserId, CancellationToken ct)
     {

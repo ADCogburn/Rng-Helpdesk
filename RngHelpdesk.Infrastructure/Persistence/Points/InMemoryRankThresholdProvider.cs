@@ -60,21 +60,7 @@ public sealed class InMemoryRankThresholdProvider : IRankThresholdProvider, IRan
         if (index < 0)
             throw new InvalidOperationException($"Point rank {id} does not exist.");
 
-        _thresholds[index] = new RankThreshold(RankRef.Point(id, name, _thresholds[index].Rank.Icon), _thresholds[index].PointsRequired);
-
-        return Task.CompletedTask;
-    }
-
-    public Task SetPointRankIconAsync(int id, string? iconName, CancellationToken ct = default)
-    {
-        var index = _thresholds.FindIndex(t => !t.IsStaff && t.Rank.Id == id);
-
-        if (index < 0)
-            throw new InvalidOperationException($"Point rank {id} does not exist.");
-
-        var rank = _thresholds[index].Rank;
-
-        _thresholds[index] = new RankThreshold(RankRef.Point(id, rank.Name, iconName), _thresholds[index].PointsRequired);
+        _thresholds[index] = new RankThreshold(RankRef.Point(id, name), _thresholds[index].PointsRequired);
 
         return Task.CompletedTask;
     }
