@@ -24,12 +24,6 @@ RUN dotnet publish RngHelpdesk.Api/RngHelpdesk.Api.csproj -c Release -o /app --n
 # been seen to start in production.
 FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:10.0.15
 
-# Npgsql probes for GSSAPI at startup and logs an error when the library is missing, even though
-# password auth never uses it. Install it so production logs don't show a false alarm.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
-    && rm -rf /var/lib/apt/lists/*
-
 WORKDIR /app
 COPY --from=build /app .
 

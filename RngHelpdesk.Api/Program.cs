@@ -153,6 +153,13 @@ builder.Services.AddScoped<OwnerBootstrapper>();
 var connectionString = builder.Configuration.GetConnectionString("RngHelpdeskDB")
     ?? throw new InvalidOperationException("Missing required connection string 'RngHelpdeskDB'.");
 
+// Never probe for Kerberos/GSS: password auth over TLS is all we use, and loading the native
+// GSSAPI library is a needless crash risk in the container.
+connectionString = new NpgsqlConnectionStringBuilder(connectionString)
+{
+    GssEncryptionMode = GssEncryptionMode.Disable
+}.ConnectionString;
+
 void ConfigureAppDbContext(DbContextOptionsBuilder options) => options.UseNpgsql(connectionString);
 
 builder.Services.AddSingleton(NpgsqlDataSource.Create(connectionString));

@@ -103,6 +103,20 @@ export class ApiContainer extends DurableObject<Env> {
     const startedAt = Date.now()
     let lastProbe = 'no answer'
     while (Date.now() - startedAt < READY_TIMEOUT_MS) {
+      if (!container.running) {
+        // The process exited while we waited (the monitor logs why): start it again rather than
+        // probing a stopped container until the deadline.
+        console.log('API container is not running; starting it again')
+        container.start({
+          image: container.images.base,
+          instance: 'basic',
+          enableInternet: true,
+          env: this.containerEnv(),
+        })
+        await this.ctx.storage.put(STARTED_BY_VERSION_KEY, this.env.CF_VERSION_METADATA.id)
+        this.observeExit()
+        await scheduler.wait(1000)
+      }
       try {
         const response = await port.fetch('http://container/health', {
           headers: { 'x-forwarded-proto': 'https' },
