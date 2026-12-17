@@ -16,7 +16,7 @@ const API_PORT = 8080
 // left its container serving the previous image (see replaceIfOutdated).
 const CONTAINER_NAME = 'api-v8'
 // Startup = .NET boot + full event replay into the projections; the API only listens after that.
-const READY_ATTEMPTS = 300
+const READY_TIMEOUT_MS = 240_000
 const READY_PROBE_INTERVAL_MS = 200
 const STOP_ATTEMPTS = 50
 // Storage key for the Worker version that started the running container. See replaceIfOutdated.
@@ -100,20 +100,29 @@ export class ApiContainer extends DurableObject<Env> {
 
     // `running` means start was requested, not that Kestrel is listening yet.
     const port = container.getTcpPort(API_PORT)
-    for (let attempt = 0; attempt < READY_ATTEMPTS; attempt++) {
+    const startedAt = Date.now()
+    let lastProbe = 'no answer'
+    while (Date.now() - startedAt < READY_TIMEOUT_MS) {
       try {
         const response = await port.fetch('http://container/health', {
           headers: { 'x-forwarded-proto': 'https' },
           signal: AbortSignal.timeout(1000),
         })
         await response.body?.cancel()
-        if (response.ok) return
-      } catch {
+        if (response.ok) {
+          console.log(`API container ready after ${Date.now() - startedAt} ms`)
+          return
+        }
+        lastProbe = `health answered ${response.status}`
+      } catch (error) {
         // Not listening yet; keep probing.
+        lastProbe = String(error)
       }
       await scheduler.wait(READY_PROBE_INTERVAL_MS)
     }
-    throw new Error(`API container did not become ready on port ${API_PORT}`)
+    throw new Error(
+      `API container did not become ready on port ${API_PORT} within ${READY_TIMEOUT_MS} ms (container running: ${container.running}; last probe: ${lastProbe})`,
+    )
   }
 
   /**
@@ -148,7 +157,7 @@ export class ApiContainer extends DurableObject<Env> {
     if (this.monitoring) return
     this.monitoring = this.ctx
       .container!.monitor()
-      .then(() => console.log('API container exited'))
+      .then((exit) => console.log(`API container exited: ${JSON.stringify(exit)}`))
       .catch((error: unknown) => console.error('API container failed:', error))
       .finally(() => {
         this.monitoring = undefined

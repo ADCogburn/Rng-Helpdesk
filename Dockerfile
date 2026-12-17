@@ -19,7 +19,10 @@ COPY RngHelpdesk.Infrastructure/ RngHelpdesk.Infrastructure/
 COPY RngHelpdesk.Operations/ RngHelpdesk.Operations/
 RUN dotnet publish RngHelpdesk.Api/RngHelpdesk.Api.csproj -c Release -o /app --no-restore
 
-FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:10.0
+# Pinned to 10.0.15: the floating 10.0 tag moved to 10.0.16 on 2026-12-17 and the API container
+# then exited with code 139 (segfault) on every start. Move this only after a newer runtime has
+# been seen to start in production.
+FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:10.0.15
 
 # Npgsql probes for GSSAPI at startup and logs an error when the library is missing, even though
 # password auth never uses it. Install it so production logs don't show a false alarm.
