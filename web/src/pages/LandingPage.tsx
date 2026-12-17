@@ -1,5 +1,6 @@
 ﻿import {
   AboutSection,
+  BigDrops,
   Hero,
   JoinSection,
   Leaderboard,
@@ -17,6 +18,7 @@ export function Component() {
         <AboutSection />
         <RankLadder />
         <Leaderboard />
+        <BigDrops />
         <JoinSection />
       </main>
       <LandingFooter />

@@ -15,7 +15,9 @@ namespace RngHelpdesk.Api.Controllers;
 public sealed class PublicController(
     IQueryHandler<GetPublicOverviewQuery, GetPublicOverviewResponse> getOverviewHandler,
     IQueryHandler<GetPublicRanksQuery, GetPublicRanksResponse> getRanksHandler,
-    IQueryHandler<GetPublicLeaderboardQuery, GetPublicLeaderboardResponse> getLeaderboardHandler) : ControllerBase
+    IQueryHandler<GetPublicLeaderboardQuery, GetPublicLeaderboardResponse> getLeaderboardHandler,
+    IQueryHandler<GetPublicBigDropsQuery, GetPublicBigDropsResponse> getBigDropsHandler,
+    IQueryHandler<GetItemIconQuery, GetItemIconResponse> getItemIconHandler) : ControllerBase
 {
     /// <summary>
     /// Gets clan-wide headline stats: active member count, total clan points and members per rank.
@@ -59,5 +61,32 @@ public sealed class PublicController(
             return BadRequest(result.Error);
 
         return Ok(result.Value);
+    }
+
+    /// <summary>
+    /// Gets the latest big drops (single items worth 1M gp or more): RSN, rank, item, quantity, value, source and time. No member ids.
+    /// </summary>
+    [HttpGet("big-drops")]
+    public async Task<ActionResult<GetPublicBigDropsResponse>> GetBigDrops(CancellationToken cancellationToken)
+    {
+        var result = await getBigDropsHandler.Handle(new GetPublicBigDropsQuery(), cancellationToken);
+
+        if (!result.Success)
+            return BadRequest(result.Error);
+
+        return Ok(result.Value);
+    }
+
+    /// <summary>Gets a stored item icon (PNG) by item id, or 404 when none is stored.</summary>
+    [HttpGet("items/{itemId:int}/icon")]
+    [ResponseCache(Duration = 86400)]
+    public async Task<IActionResult> GetItemIcon(int itemId, CancellationToken cancellationToken)
+    {
+        var result = await getItemIconHandler.Handle(new GetItemIconQuery(itemId), cancellationToken);
+
+        if (!result.Success)
+            return NotFound();
+
+        return File(result.Value!.Content, result.Value.ContentType);
     }
 }

@@ -2,6 +2,7 @@
 using RngHelpdesk.Contracts.Common.Ranks;
 using RngHelpdesk.Domain.Users;
 using RngHelpdesk.Infrastructure.Common;
+using RngHelpdesk.Infrastructure.Persistence.Dink;
 using RngHelpdesk.Infrastructure.Persistence.EventStore;
 using RngHelpdesk.Infrastructure.Persistence.Points;
 using RngHelpdesk.Infrastructure.Points;
@@ -132,6 +133,14 @@ internal sealed class ApiTestFixture
 
     public GetPublicLeaderboardHandler CreateGetPublicLeaderboardHandler()
         => new(UserSummaryProjection);
+
+    public InMemoryBigDropStore BigDrops { get; } = new();
+
+    public GetPublicBigDropsHandler CreateGetPublicBigDropsHandler()
+        => new(BigDrops, BigDrops, UserSummaryProjection);
+
+    public GetItemIconHandler CreateGetItemIconHandler()
+        => new(BigDrops);
 
     // -- Users --
 
