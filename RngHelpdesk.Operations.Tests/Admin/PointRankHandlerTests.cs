@@ -17,9 +17,6 @@ public class PointRankHandlerTests
     private RenamePointRankHandler RenameHandler()
         => new(_fixture.RankThresholdProvider, _fixture.RankThresholdProvider, _fixture.RankReloader, _fixture.UserSummaryProjection);
 
-    private SetPointRankIconHandler IconHandler()
-        => new(_fixture.RankThresholdProvider, _fixture.RankThresholdProvider, _fixture.RankReloader, _fixture.UserSummaryProjection);
-
     private DeletePointRankHandler DeleteHandler()
         => new(_fixture.RankThresholdProvider, _fixture.RankThresholdProvider, _fixture.RankReloader, _fixture.UserSummaryProjection);
 
@@ -69,57 +66,6 @@ public class PointRankHandlerTests
         var result = await AddHandler().Handle(new AddPointRankCommand("Onyxite", 5000, 999));
 
         Assert.Equal(ResultStatus.Failure, result.Status);
-    }
-
-    // -- Icons --
-
-    [Fact]
-    public async Task SetIcon_BelowOwner_IsRefused()
-    {
-        var actor = await CreateStaffAsync(1, AppRole.DeputyOwner);
-
-        var result = await IconHandler().Handle(new SetPointRankIconCommand(3, "Sword", actor));
-
-        Assert.Equal(ResultStatus.Failure, result.Status);
-    }
-
-    [Fact]
-    public async Task SetIcon_Owner_SetsLiveOnMembersThenClears()
-    {
-        var actor = await CreateStaffAsync(1, AppRole.Owner);
-        var member = await CreateMemberWithPointsAsync(2, 120);
-
-        var set = await IconHandler().Handle(new SetPointRankIconCommand(4, "Sword", actor));
-
-        Assert.Equal(ResultStatus.Success, set.Status);
-        Assert.Equal("Sword", (await RankOfAsync(member)).Icon);
-
-        var clear = await IconHandler().Handle(new SetPointRankIconCommand(4, " ", actor));
-
-        Assert.Equal(ResultStatus.Success, clear.Status);
-        Assert.Null((await RankOfAsync(member)).Icon);
-    }
-
-    [Fact]
-    public async Task SetIcon_RenameKeepsIcon()
-    {
-        var actor = await CreateStaffAsync(1, AppRole.Owner);
-        await IconHandler().Handle(new SetPointRankIconCommand(4, "Crown", actor));
-
-        await RenameHandler().Handle(new RenamePointRankCommand(4, "Mith", actor));
-
-        var rank = (await _fixture.RankThresholdProvider.GetThresholdsAsync()).Single(t => t.Rank.Id == 4).Rank;
-        Assert.Equal("Crown", rank.Icon);
-    }
-
-    [Fact]
-    public async Task SetIcon_UnknownNameOrRank_IsRejected()
-    {
-        var actor = await CreateStaffAsync(1, AppRole.Owner);
-
-        Assert.Equal(ResultStatus.Failure, (await IconHandler().Handle(new SetPointRankIconCommand(4, "Banana", actor))).Status);
-        Assert.Equal(ResultStatus.NotFound, (await IconHandler().Handle(new SetPointRankIconCommand(999, "Sword", actor))).Status);
-        Assert.Equal(ResultStatus.NotFound, (await IconHandler().Handle(new SetPointRankIconCommand(13, "Sword", actor))).Status);
     }
 
     // -- Add --

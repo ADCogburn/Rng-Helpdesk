@@ -43,15 +43,6 @@ public sealed class PostgresRankThresholdRepository : IRankThresholdRepository
         await _db.SaveChangesAsync(ct);
     }
 
-    public async Task SetPointRankIconAsync(int id, string? iconName, CancellationToken ct = default)
-    {
-        var row = await _db.Set<RankThresholdRow>().SingleAsync(x => !x.IsStaff && x.Id == id, ct);
-
-        row.IconName = iconName;
-
-        await _db.SaveChangesAsync(ct);
-    }
-
     public async Task DeletePointRankAsync(int id, CancellationToken ct = default)
     {
         var row = await _db.Set<RankThresholdRow>().SingleAsync(x => !x.IsStaff && x.Id == id, ct);

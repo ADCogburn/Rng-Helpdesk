@@ -153,13 +153,6 @@ builder.Services.AddScoped<OwnerBootstrapper>();
 var connectionString = builder.Configuration.GetConnectionString("RngHelpdeskDB")
     ?? throw new InvalidOperationException("Missing required connection string 'RngHelpdeskDB'.");
 
-// Never probe for Kerberos/GSS: password auth over TLS is all we use, and loading the native
-// GSSAPI library is a needless crash risk in the container.
-connectionString = new NpgsqlConnectionStringBuilder(connectionString)
-{
-    GssEncryptionMode = GssEncryptionMode.Disable
-}.ConnectionString;
-
 void ConfigureAppDbContext(DbContextOptionsBuilder options) => options.UseNpgsql(connectionString);
 
 builder.Services.AddSingleton(NpgsqlDataSource.Create(connectionString));
@@ -182,14 +175,6 @@ builder.Services.AddScoped<IDinkTokenStore, PostgresDinkTokenStore>();
 builder.Services.AddScoped<IDinkRoutingStore, PostgresDinkRoutingStore>();
 builder.Services.AddScoped<IDinkAccountBindingStore, PostgresDinkAccountBindingStore>();
 builder.Services.AddScoped<IDinkRequestLog, PostgresDinkRequestLog>();
-builder.Services.AddScoped<IBigDropStore, PostgresBigDropStore>();
-builder.Services.AddScoped<IItemIconStore, PostgresItemIconStore>();
-builder.Services.AddHttpClient<IItemIconFetcher, WikiItemIconFetcher>(client =>
-{
-    client.Timeout = TimeSpan.FromSeconds(5);
-    client.DefaultRequestHeaders.UserAgent.ParseAdd("RngHelpdesk/1.0");
-});
-builder.Services.AddScoped<IBigDropRecorder, BigDropRecorder>();
 builder.Services.AddHttpClient<IDiscordWebhookClient, HttpDiscordWebhookClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(15));
 // One API instance runs, so an in-memory per-RSN window is enough.
@@ -204,8 +189,7 @@ builder.Services.AddScoped<ICommandHandler<IngestDinkNotificationCommand, Ingest
         sp.GetRequiredService<IDiscordWebhookClient>(),
         sp.GetRequiredService<IUserSummaryReadStore>(),
         sp.GetRequiredService<DinkRsnRateLimiter>(),
-        sp.GetRequiredService<TimeProvider>(),
-        bigDrops: sp.GetRequiredService<IBigDropRecorder>()));
+        sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddScoped<IQueryHandler<GetDinkRoutingQuery, GetDinkRoutingResponse>, GetDinkRoutingHandler>();
 builder.Services.AddScoped<ICommandHandler<SetDinkTypeWebhookCommand>, SetDinkTypeWebhookHandler>();
 builder.Services.AddScoped<ICommandHandler<SetDinkPrimaryWebhookCommand>, SetDinkPrimaryWebhookHandler>();
@@ -255,14 +239,11 @@ builder.Services.AddScoped<IQueryHandler<GetRankThresholdsQuery, GetRankThreshol
 builder.Services.AddScoped<ICommandHandler<UpdateRankThresholdCommand>, UpdateRankThresholdHandler>();
 builder.Services.AddScoped<ICommandHandler<AddPointRankCommand, RankRef>, AddPointRankHandler>();
 builder.Services.AddScoped<ICommandHandler<RenamePointRankCommand>, RenamePointRankHandler>();
-builder.Services.AddScoped<ICommandHandler<SetPointRankIconCommand>, SetPointRankIconHandler>();
 builder.Services.AddScoped<ICommandHandler<DeletePointRankCommand>, DeletePointRankHandler>();
 
 builder.Services.AddScoped<IQueryHandler<GetPublicOverviewQuery, GetPublicOverviewResponse>, GetPublicOverviewHandler>();
 builder.Services.AddScoped<IQueryHandler<GetPublicRanksQuery, GetPublicRanksResponse>, GetPublicRanksHandler>();
 builder.Services.AddScoped<IQueryHandler<GetPublicLeaderboardQuery, GetPublicLeaderboardResponse>, GetPublicLeaderboardHandler>();
-builder.Services.AddScoped<IQueryHandler<GetPublicBigDropsQuery, GetPublicBigDropsResponse>, GetPublicBigDropsHandler>();
-builder.Services.AddScoped<IQueryHandler<GetItemIconQuery, GetItemIconResponse>, GetItemIconHandler>();
 
 // -- Repositories --
 
