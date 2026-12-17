@@ -96,8 +96,9 @@ describe('LandingPage', () => {
     renderPage()
     expect(screen.getByText(/couldn't load the rank ladder/i)).toBeInTheDocument()
     expect(screen.getByText(/couldn't load the leaderboard/i)).toBeInTheDocument()
-    expect(screen.getByText(/couldn't load the big drops/i)).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: /try again/i })).toHaveLength(3)
+    expect(screen.getAllByRole('button', { name: /try again/i })).toHaveLength(2)
+    expect(document.getElementById('big-drops')).toBeNull()
+    expect(screen.queryByText(/latest big drops/i)).toBeNull()
   })
 
   it('shows empty states', () => {

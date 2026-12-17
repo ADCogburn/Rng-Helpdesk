@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { API_BASE } from '@/api/client'
 import { usePublicBigDrops } from '@/api/hooks/public'
 import type { BigDrop } from '@/api/types'
-import { EmptyState, ErrorState, RankBadge, Skeleton } from '@/components/ui'
+import { EmptyState, RankBadge, Skeleton } from '@/components/ui'
 import { formatCompact, formatNumber, formatTimeAgo } from '@/lib/format'
 import { SectionHeading } from './SectionHeading'
 
@@ -108,6 +108,9 @@ function GhostCard() {
 export function BigDrops() {
   const query = usePublicBigDrops()
 
+  // A section that cannot load is left out entirely rather than shown as an error box.
+  if (query.isError) return null
+
   let body
   if (query.isPending) {
     body = (
@@ -116,14 +119,6 @@ export function BigDrops() {
           <Skeleton key={i} className="h-72" />
         ))}
       </div>
-    )
-  } else if (query.isError) {
-    body = (
-      <ErrorState
-        error={query.error}
-        title="Couldn't load the big drops"
-        onRetry={() => query.refetch()}
-      />
     )
   } else if (query.data.drops.length === 0) {
     body = (
