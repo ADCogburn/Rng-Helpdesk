@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using RngHelpdesk.Infrastructure.Persistence.Contexts;
 
 public sealed class AppDbContext : DbContext
@@ -188,6 +188,27 @@ public sealed class AppDbContext : DbContext
             e.Property(x => x.PayloadJson).HasColumnType("jsonb");
             e.HasIndex(x => x.ReceivedUtc);
             e.HasIndex(x => x.Outcome);
+        });
+
+        model.Entity<BigDropRow>(e =>
+        {
+            e.ToTable("big_drops", "dink");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.RecordedUtc).HasColumnType("timestamp with time zone");
+            e.Property(x => x.Rsn).IsRequired();
+            e.Property(x => x.ItemName).IsRequired();
+            e.HasIndex(x => x.RecordedUtc);
+        });
+
+        model.Entity<ItemIconRow>(e =>
+        {
+            e.ToTable("item_icons", "dink");
+            e.HasKey(x => x.ItemId);
+            e.Property(x => x.ItemId).ValueGeneratedNever();
+            e.Property(x => x.Content).IsRequired();
+            e.Property(x => x.ContentType).IsRequired();
+            e.Property(x => x.FetchedUtc).HasColumnType("timestamp with time zone");
         });
     }
 }

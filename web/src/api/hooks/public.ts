@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../client'
 import { queryKeys } from '../queryKeys'
 import type {
+  PublicBigDropsResponse,
   PublicLeaderboardResponse,
   PublicOverviewResponse,
   PublicRanksResponse,
@@ -25,5 +26,12 @@ export const usePublicLeaderboard = (top = 25) =>
   useQuery({
     queryKey: queryKeys.public.leaderboard(top),
     queryFn: () => api.get<PublicLeaderboardResponse>('/public/leaderboard', { query: { top } }),
+    staleTime: 60_000,
+  })
+
+export const usePublicBigDrops = () =>
+  useQuery({
+    queryKey: queryKeys.public.bigDrops,
+    queryFn: () => api.get<PublicBigDropsResponse>('/public/big-drops'),
     staleTime: 60_000,
   })

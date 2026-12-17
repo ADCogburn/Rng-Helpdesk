@@ -1,4 +1,5 @@
 ﻿export * from './AboutSection'
+export * from './BigDrops'
 export * from './Hero'
 export * from './JoinSection'
 export * from './Leaderboard'

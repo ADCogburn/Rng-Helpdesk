@@ -175,6 +175,14 @@ builder.Services.AddScoped<IDinkTokenStore, PostgresDinkTokenStore>();
 builder.Services.AddScoped<IDinkRoutingStore, PostgresDinkRoutingStore>();
 builder.Services.AddScoped<IDinkAccountBindingStore, PostgresDinkAccountBindingStore>();
 builder.Services.AddScoped<IDinkRequestLog, PostgresDinkRequestLog>();
+builder.Services.AddScoped<IBigDropStore, PostgresBigDropStore>();
+builder.Services.AddScoped<IItemIconStore, PostgresItemIconStore>();
+builder.Services.AddHttpClient<IItemIconFetcher, WikiItemIconFetcher>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(5);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("RngHelpdesk/1.0");
+});
+builder.Services.AddScoped<IBigDropRecorder, BigDropRecorder>();
 builder.Services.AddHttpClient<IDiscordWebhookClient, HttpDiscordWebhookClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(15));
 // One API instance runs, so an in-memory per-RSN window is enough.
@@ -189,7 +197,8 @@ builder.Services.AddScoped<ICommandHandler<IngestDinkNotificationCommand, Ingest
         sp.GetRequiredService<IDiscordWebhookClient>(),
         sp.GetRequiredService<IUserSummaryReadStore>(),
         sp.GetRequiredService<DinkRsnRateLimiter>(),
-        sp.GetRequiredService<TimeProvider>()));
+        sp.GetRequiredService<TimeProvider>(),
+        bigDrops: sp.GetRequiredService<IBigDropRecorder>()));
 builder.Services.AddScoped<IQueryHandler<GetDinkRoutingQuery, GetDinkRoutingResponse>, GetDinkRoutingHandler>();
 builder.Services.AddScoped<ICommandHandler<SetDinkTypeWebhookCommand>, SetDinkTypeWebhookHandler>();
 builder.Services.AddScoped<ICommandHandler<SetDinkPrimaryWebhookCommand>, SetDinkPrimaryWebhookHandler>();
@@ -244,6 +253,8 @@ builder.Services.AddScoped<ICommandHandler<DeletePointRankCommand>, DeletePointR
 builder.Services.AddScoped<IQueryHandler<GetPublicOverviewQuery, GetPublicOverviewResponse>, GetPublicOverviewHandler>();
 builder.Services.AddScoped<IQueryHandler<GetPublicRanksQuery, GetPublicRanksResponse>, GetPublicRanksHandler>();
 builder.Services.AddScoped<IQueryHandler<GetPublicLeaderboardQuery, GetPublicLeaderboardResponse>, GetPublicLeaderboardHandler>();
+builder.Services.AddScoped<IQueryHandler<GetPublicBigDropsQuery, GetPublicBigDropsResponse>, GetPublicBigDropsHandler>();
+builder.Services.AddScoped<IQueryHandler<GetItemIconQuery, GetItemIconResponse>, GetItemIconHandler>();
 
 // -- Repositories --
 

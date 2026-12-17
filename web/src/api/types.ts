@@ -188,3 +188,19 @@ export interface LeaderboardEntry {
 export interface PublicLeaderboardResponse {
   entries: LeaderboardEntry[]
 }
+export interface BigDrop {
+  runescapeUsername: string
+  /** Null when the RSN is no longer linked to an active member. */
+  rank: Rank | null
+  itemId: number
+  itemName: string
+  quantity: number
+  priceEach: number
+  source: string | null
+  recordedUtc: string
+  /** True when the icon is stored and served by `/public/items/{itemId}/icon`. */
+  hasIcon: boolean
+}
+export interface PublicBigDropsResponse {
+  drops: BigDrop[]
+}

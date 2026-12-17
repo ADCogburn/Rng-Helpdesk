@@ -22,7 +22,8 @@ public sealed class IngestDinkNotificationHandler(
     IUserSummaryReadStore users,
     DinkRsnRateLimiter rateLimiter,
     TimeProvider clock,
-    IReadOnlyList<TimeSpan>? retryDelays = null)
+    IReadOnlyList<TimeSpan>? retryDelays = null,
+    IBigDropRecorder? bigDrops = null)
     : ICommandHandler<IngestDinkNotificationCommand, IngestDinkNotificationResponse>
 {
     /// <summary>Waits before each retry after the first attempt, so a failed relay is tried 3 times.</summary>
@@ -101,13 +102,29 @@ public sealed class IngestDinkNotificationHandler(
             return (DinkIngestOutcome.Dropped, "Unknown type, so it is dropped.", "dropped");
 
         if (table.Resolve(known.Key) is not { } webhook)
+        {
+            await RecordBigDropsAsync(type, rsn, command.PayloadJson, ct);
             return (DinkIngestOutcome.Dropped, "Type is switched off or has no webhook (own or Primary), so it is dropped.", "dropped");
+        }
 
         var send = await RelayWithRetriesAsync(webhook, command, ct);
 
-        return send.Success
-            ? (DinkIngestOutcome.Relayed, $"Relayed {known.Label}.", "relayed")
-            : (DinkIngestOutcome.RelayFailed, $"Relaying {known.Label} failed.", send.Error);
+        if (send.Success)
+        {
+            await RecordBigDropsAsync(type, rsn, command.PayloadJson, ct);
+            return (DinkIngestOutcome.Relayed, $"Relayed {known.Label}.", "relayed");
+        }
+
+        return (DinkIngestOutcome.RelayFailed, $"Relaying {known.Label} failed.", send.Error);
+    }
+
+    /// <summary>An accepted LOOT request (relayed, or switched off) feeds the big-drops section. Never fails the request.</summary>
+    private async Task RecordBigDropsAsync(string type, string rsn, string? payloadJson, CancellationToken ct)
+    {
+        if (bigDrops is null || type != "LOOT" || payloadJson is null)
+            return;
+
+        await bigDrops.RecordAsync(rsn, payloadJson, clock.GetUtcNow(), ct);
     }
 
     private async Task<DiscordSendResult> RelayWithRetriesAsync(

@@ -34,9 +34,98 @@ public class DinkIngestHandlerTests
         }
     }
 
+    private readonly InMemoryBigDropStore _bigDrops = new();
+    private readonly FakeIconFetcher _icons = new();
+
+    private sealed class FakeIconFetcher : IItemIconFetcher
+    {
+        public bool Fail { get; set; }
+        public List<string> Fetched { get; } = [];
+
+        public Task<ItemIcon?> FetchAsync(string itemName, CancellationToken ct = default)
+        {
+            Fetched.Add(itemName);
+            return Task.FromResult<ItemIcon?>(Fail ? null : new ItemIcon([1], "image/png"));
+        }
+    }
+
     private IngestDinkNotificationHandler Handler() => new(
         _store, _store, _store, _store, _discord, _fixture.UserSummaryProjection, _limiter,
-        TimeProvider.System, retryDelays: [TimeSpan.Zero, TimeSpan.Zero]);
+        TimeProvider.System, retryDelays: [TimeSpan.Zero, TimeSpan.Zero],
+        bigDrops: new BigDropRecorder(_bigDrops, _bigDrops, _icons));
+
+    private static string LootPayload(string items, string type = "LOOT")
+        => $$$"""{"type":"{{{type}}}","playerName":"Zezima","dinkAccountHash":"h1","extra":{"source":"Zulrah","items":{{{items}}}}}""";
+
+    private const string Whip = """{"id":4151,"quantity":1,"priceEach":1800000,"name":"Abyssal whip"}""";
+    private const string Bones = """{"id":526,"quantity":5,"priceEach":120,"name":"Bones"}""";
+
+    [Fact]
+    public async Task Loot_RecordsOnlyItemsWorthAtLeastOneMillion_AndStoresIcon()
+    {
+        await SetUpAsync();
+
+        await IngestAsync(LootPayload($"[{Whip},{Bones}]"));
+
+        var drop = Assert.Single(await _bigDrops.GetLatestAsync(10));
+        Assert.Equal(("Zezima", 4151, "Abyssal whip", 1, 1_800_000L, "Zulrah"), (drop.Rsn, drop.ItemId, drop.ItemName, drop.Quantity, drop.PriceEach, drop.Source));
+        Assert.True(await _bigDrops.ExistsAsync(4151));
+        Assert.Equal(["Abyssal whip"], _icons.Fetched);
+    }
+
+    [Fact]
+    public async Task Loot_SeveralBigItems_AreSeveralDrops_AndIconIsFetchedOnce()
+    {
+        await SetUpAsync();
+
+        await IngestAsync(LootPayload($"[{Whip},{Whip}]"));
+        await IngestAsync(LootPayload($"[{Whip}]"));
+
+        Assert.Equal(3, (await _bigDrops.GetLatestAsync(10)).Count);
+        Assert.Single(_icons.Fetched);
+    }
+
+    [Fact]
+    public async Task Loot_ExactlyOneMillion_Counts_JustUnderDoesNot()
+    {
+        await SetUpAsync();
+
+        await IngestAsync(LootPayload("""[{"id":1,"quantity":1,"priceEach":1000000,"name":"A"},{"id":2,"quantity":1,"priceEach":999999,"name":"B"}]"""));
+
+        Assert.Equal("A", Assert.Single(await _bigDrops.GetLatestAsync(10)).ItemName);
+    }
+
+    [Fact]
+    public async Task IconDownloadFailure_StillRecordsDropAndRelays()
+    {
+        await SetUpAsync();
+        _icons.Fail = true;
+
+        Assert.Equal(DinkIngestOutcome.Relayed, await IngestAsync(LootPayload($"[{Whip}]")));
+
+        Assert.Single(await _bigDrops.GetLatestAsync(10));
+        Assert.False(await _bigDrops.ExistsAsync(4151));
+    }
+
+    [Fact]
+    public async Task NonLootType_AndRejectedRequests_RecordNothing()
+    {
+        await SetUpAsync();
+
+        await IngestAsync(LootPayload($"[{Whip}]", type: "PET"));
+        await IngestAsync(LootPayload($"[{Whip}]"), token: "nope");
+
+        Assert.Empty(await _bigDrops.GetLatestAsync(10));
+    }
+
+    [Fact]
+    public async Task Loot_WithMalformedItems_RecordsNothingAndDoesNotFail()
+    {
+        await SetUpAsync();
+
+        Assert.Equal(DinkIngestOutcome.Relayed, await IngestAsync(LootPayload("""[{"id":"x"},5,{"priceEach":2000000}]""")));
+        Assert.Empty(await _bigDrops.GetLatestAsync(10));
+    }
 
     private async Task SetUpAsync(string rsn = "Zezima", string? primaryHook = Hook)
     {
