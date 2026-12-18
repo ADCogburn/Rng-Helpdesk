@@ -15,7 +15,6 @@ public class PublicControllerTests
         => new(
             _fixture.CreateGetPublicOverviewHandler(),
             _fixture.CreateGetPublicRanksHandler(),
-            _fixture.CreateGetPublicLeaderboardHandler(),
             _fixture.CreateGetPublicBigDropsHandler(),
             _fixture.CreateGetItemIconHandler());
 
@@ -65,26 +64,5 @@ public class PublicControllerTests
 
         var ok = Assert.IsType<OkObjectResult>(result.Result);
         Assert.Equal(12, Assert.IsType<GetPublicRanksResponse>(ok.Value).Ranks.Count);
-    }
-
-    [Fact]
-    public async Task GetLeaderboard_ReturnsOkAndExposesNoIdsOrDiscordData()
-    {
-        await _fixture.CreateAndDispatchUserAsync(
-            TestUsers.DefaultActingUserId,
-            TestUsers.ValidDiscordAccount(123456789012345678, "secretDiscordName"),
-            [new RunescapeAccount("Zezima")]);
-
-        var result = await CreateController().GetLeaderboard(25, CancellationToken.None);
-
-        var ok = Assert.IsType<OkObjectResult>(result.Result);
-        var response = Assert.IsType<GetPublicLeaderboardResponse>(ok.Value);
-        var entry = Assert.Single(response.Entries);
-        Assert.Equal("Zezima", entry.RunescapeUsername);
-
-        var json = JsonSerializer.Serialize(response);
-        Assert.DoesNotContain("123456789012345678", json);
-        Assert.DoesNotContain("secretDiscordName", json);
-        Assert.DoesNotContain("discord", json, StringComparison.OrdinalIgnoreCase);
     }
 }

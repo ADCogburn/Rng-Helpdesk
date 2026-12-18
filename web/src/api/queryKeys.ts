@@ -3,7 +3,6 @@ export const queryKeys = {
   public: {
     overview: ['public', 'overview'] as const,
     ranks: ['public', 'ranks'] as const,
-    leaderboard: (top: number) => ['public', 'leaderboard', top] as const,
     bigDrops: ['public', 'big-drops'] as const,
   },
   users: {

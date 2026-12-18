@@ -28,13 +28,6 @@ const overviewData = {
   totalClanPoints: 12345,
   rankDistribution: [{ rank: { id: 1, name: 'Rank 1' }, count: 7 }],
 }
-const entries = [1, 2, 3, 4, 5].map((position) => ({
-  position,
-  runescapeUsername: `Player ${position}`,
-  rank: { id: 6, name: 'Rune' },
-  clanPoints: 1000 - position,
-}))
-
 const bigDrop = (i: number, over: Record<string, unknown> = {}) => ({
   runescapeUsername: `Looter ${i}`,
   rank: { id: 6, name: 'Rune' },
@@ -62,20 +55,17 @@ function renderPage() {
 beforeEach(() => {
   vi.mocked(hooks.usePublicOverview).mockReturnValue(q({ data: overviewData }))
   vi.mocked(hooks.usePublicRanks).mockReturnValue(q({ data: ranksData }))
-  vi.mocked(hooks.usePublicLeaderboard).mockReturnValue(q({ data: { entries } }))
   vi.mocked(hooks.usePublicBigDrops).mockReturnValue(q({ data: { drops: bigDrops } }))
 })
 
 describe('LandingPage', () => {
-  it('renders stats, ladder with member counts, podium and join steps', () => {
+  it('renders stats, ladder with member counts and join steps', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
     expect(screen.getByText('12,345')).toBeInTheDocument()
     const ladder = document.getElementById('ranks')!
     expect(within(ladder).getAllByRole('listitem')).toHaveLength(12)
     expect(within(ladder).getByText('7 members')).toBeInTheDocument()
-    expect(screen.getByLabelText('Top three').children).toHaveLength(3)
-    expect(screen.getByText('Player 5')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'How to join' })).toBeInTheDocument()
   })
 
@@ -93,35 +83,28 @@ describe('LandingPage', () => {
 
   it('shows skeletons while loading', () => {
     vi.mocked(hooks.usePublicRanks).mockReturnValue(q({ isPending: true }))
-    vi.mocked(hooks.usePublicLeaderboard).mockReturnValue(q({ isPending: true }))
     vi.mocked(hooks.usePublicBigDrops).mockReturnValue(q({ isPending: true }))
     const { container } = renderPage()
-    expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(3)
+    expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(2)
   })
 
   it('shows retryable errors per section', () => {
     vi.mocked(hooks.usePublicRanks).mockReturnValue(q({ isError: true, error: new Error('x') }))
-    vi.mocked(hooks.usePublicLeaderboard).mockReturnValue(
-      q({ isError: true, error: new Error('x') }),
-    )
     vi.mocked(hooks.usePublicBigDrops).mockReturnValue(q({ isError: true, error: new Error('x') }))
     renderPage()
     expect(screen.getByText(/couldn't load the rank ladder/i)).toBeInTheDocument()
-    expect(screen.getByText(/couldn't load the leaderboard/i)).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: /try again/i })).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: /try again/i })).toHaveLength(1)
     expect(document.getElementById('big-drops')).toBeNull()
     expect(screen.queryByText(/latest big drops/i)).toBeNull()
   })
 
   it('shows empty states', () => {
     vi.mocked(hooks.usePublicRanks).mockReturnValue(q({ data: { ranks: [] } }))
-    vi.mocked(hooks.usePublicLeaderboard).mockReturnValue(q({ data: { entries: [] } }))
     renderPage()
     expect(screen.getByText('No ranks yet')).toBeInTheDocument()
-    expect(screen.getByText('No one on the board yet')).toBeInTheDocument()
   })
 
-  it('renders the three latest big drops under the leaderboard with a decorative ghost card', () => {
+  it('renders the three latest big drops with a decorative ghost card', () => {
     renderPage()
     const list = screen.getByRole('list', { name: 'Latest big drops' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(3)
@@ -134,11 +117,6 @@ describe('LandingPage', () => {
     expect(list.querySelectorAll('img')[1]?.getAttribute('src')).toContain(
       'oldschool.runescape.wiki',
     )
-    const leaderboard = document.getElementById('leaderboard')!
-    expect(
-      leaderboard.compareDocumentPosition(document.getElementById('big-drops')!) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
   })
 
   it('shows no ghost card with fewer than three drops, and an empty state with none', () => {

@@ -6,7 +6,7 @@ reviewed + committed by the orchestrator. **Workers never commit, push, or open 
 
 ## Goals
 
-1. A beautiful, public **landing page** for the clan — live stats, the rank ladder, a leaderboard,
+1. A beautiful, public **landing page** for the clan — live stats, the rank ladder,
    and a "join us" call to action.
 2. A proper **login** (JWT via `POST /auth/login`), and an **admin console** for `AdminPlus` roles
    that covers every admin capability the API exposes.
@@ -21,8 +21,7 @@ warns that edits apply after an API restart).
 - Stack: **React 19 + Vite + TypeScript (strict) + Tailwind CSS v4 + React Router + TanStack
   Query**, Vitest + Testing Library for tests. App lives in **`web/`** (old `RngHelpdesk.Website/`,
   `RngHelpdesk.Web/`, `web/` leftovers were deleted).
-- Landing page data comes from **new anonymous `/public/*` endpoints** (stats, rank ladder,
-  leaderboard). No Discord IDs or Discord usernames are exposed publicly — RSN, rank, points only.
+- Landing page data comes from **new anonymous `/public/*` endpoints** (stats, rank ladder). No Discord IDs or Discord usernames are exposed publicly — RSN, rank, points only.
 - `ulong` IDs (Discord snowflakes) are **serialized as JSON strings** API-wide. They exceed
   `Number.MAX_SAFE_INTEGER`; as numbers they are silently corrupted by any JS client. The API must
   also accept them as strings (and numbers, for backwards compat) on input.
@@ -41,7 +40,6 @@ Errors: `400` body is a plain string (handler error) or a ValidationProblemDetai
 | POST | `/auth/change-password` | any JWT | `{currentPassword,newPassword}` → 204 (added in B3) |
 | GET | `/public/overview` | anon | → `{activeMemberCount,totalClanPoints,rankDistribution:[{rank,count}]}` (B2) |
 | GET | `/public/ranks` | anon | → `{ranks:[{rank,pointsRequired}]}` ascending (B2) |
-| GET | `/public/leaderboard?top=25` | anon | → `{entries:[{position,runescapeUsername,rank,clanPoints}]}` (B2) |
 | GET | `/users` | AdminPlus | → `{totalCount, users: GetUserResponse[]}` |
 | GET | `/users/{id}` | AdminPlus | → `GetUserResponse` |
 | GET | `/users/by-rsn/{rsn}` | AdminPlus | → `GetUserResponse` |
@@ -102,10 +100,9 @@ about copy, values/feature bullets). Placeholders are fine; the user fills them 
 ## Information architecture
 
 Public:
-- `/` — Landing: sticky nav (logo, Ranks, Leaderboard, Join, "Sign in"), hero (clan name, tagline,
+- `/` — Landing: sticky nav (logo, Ranks, Join, "Sign in"), hero (clan name, tagline,
   Join Discord CTA, live stat chips), "About the clan" feature cards, **Rank ladder** (14 tiers,
-  coloured, points required, member count per tier from `rankDistribution`), **Leaderboard** (top 25,
-  podium styling for top 3), "How to join" steps, footer.
+  coloured, points required, member count per tier from `rankDistribution`), "How to join" steps, footer.
 - `/login` — centered card, error states, redirects to `?next=` or role home.
 
 Authenticated:
@@ -141,8 +138,7 @@ projects green. Every frontend task: `npm run build`, `npm run lint`, `npm test`
   converter. Done when: `GET /users` returns `"id":"123456789012345678"`.
 - **B2 (S) — public endpoints.** Contracts (`Contracts/Public/...` queries + responses matching the
   table above), Operations query handlers reading `IUserSummaryReadStore` + `IRankThresholdProvider`,
-  `PublicController` with `[AllowAnonymous]`, route `public`. Leaderboard: active users with ≥1 RSN,
-  ordered by points desc then RSN, first RSN shown, `top` clamped 1..100 default 25. Overview counts
+  `PublicController` with `[AllowAnonymous]`, route `public`. Overview counts
   active users only; distribution covers every point-based rank (zero counts included). Tests in
   Operations.Tests and Api.Tests following existing patterns (ADR-0004: add Postgres-tier tests only
   if the existing query handlers have them).

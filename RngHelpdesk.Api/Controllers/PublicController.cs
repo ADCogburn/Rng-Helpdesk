@@ -15,7 +15,6 @@ namespace RngHelpdesk.Api.Controllers;
 public sealed class PublicController(
     IQueryHandler<GetPublicOverviewQuery, GetPublicOverviewResponse> getOverviewHandler,
     IQueryHandler<GetPublicRanksQuery, GetPublicRanksResponse> getRanksHandler,
-    IQueryHandler<GetPublicLeaderboardQuery, GetPublicLeaderboardResponse> getLeaderboardHandler,
     IQueryHandler<GetPublicBigDropsQuery, GetPublicBigDropsResponse> getBigDropsHandler,
     IQueryHandler<GetItemIconQuery, GetItemIconResponse> getItemIconHandler) : ControllerBase
 {
@@ -40,22 +39,6 @@ public sealed class PublicController(
     public async Task<ActionResult<GetPublicRanksResponse>> GetRanks(CancellationToken cancellationToken)
     {
         var result = await getRanksHandler.Handle(new GetPublicRanksQuery(), cancellationToken);
-
-        if (!result.Success)
-            return BadRequest(result.Error);
-
-        return Ok(result.Value);
-    }
-
-    /// <summary>
-    /// Gets the top active members by clan points (<paramref name="top"/> is clamped to 1..100, default 25).
-    /// </summary>
-    [HttpGet("leaderboard")]
-    public async Task<ActionResult<GetPublicLeaderboardResponse>> GetLeaderboard(
-        [FromQuery] int top = GetPublicLeaderboardQuery.DefaultTop,
-        CancellationToken cancellationToken = default)
-    {
-        var result = await getLeaderboardHandler.Handle(new GetPublicLeaderboardQuery { Top = top }, cancellationToken);
 
         if (!result.Success)
             return BadRequest(result.Error);
