@@ -45,11 +45,12 @@ stripped, to a single `RngHelpdesk.Api` container built from the root `Dockerfil
 external. The Worker routes every request to one Durable Object, so exactly one API instance runs,
 which the in-memory projections require. Keep it that way. The container sleeps when idle and
 cold-starts on the next request; the Worker waits on `GET /health`, which answers only after
-projection replay. `ApiContainer.replaceIfOutdated` replaces a running container after a deploy, and
+projection replay. The Worker names the Durable Object after the deployed commit (`containerName`, from `BUILD_ID`),
+so every deploy starts a fresh object and container on the new image: a running object keeps its
+old Worker code, so it can't replace its own container. `ApiContainer.replaceIfOutdated` replaces a running container after a Worker version change, and
 `ensureCurrentBuild` then checks that the container's `GET /build-id` (the commit CI wrote to
 `build-id.txt` before building the image) equals the Worker's `BUILD_ID` (`wrangler deploy --var`),
-replacing it when it doesn't, at most every 5 minutes for 30 minutes after the first mismatch (the image can arrive after the Worker) (never rename the Durable Object to force
-it); a container that never becomes healthy is destroyed
+replacing it when it doesn't, at most every 5 minutes for 30 minutes after the first mismatch (the image can arrive after the Worker) (never bump a name by hand); a container that never becomes healthy is destroyed
 and restarted, at most 3 failed starts in a row per minute, and the 503 body carries the reason. Configuration reaches the container as environment variables when it starts
 (`ApiContainer.containerEnv` in `deploy/cloudflare/src/index.ts`): a new required config key
 needs a Worker secret and an entry there.

@@ -154,7 +154,12 @@ address; the site is unreachable until one is attached.
 ## Day to day
 
 - **Deploy:** merge a PR into `master`. Apply any new migrations first (step 3); the deploy job fails if you didn't.
-- **A deploy replaces the API container, and the Worker verifies it.** After a replace the Worker
+- **Every deploy starts a new container.** The Durable Object is named `api-<first 12 chars of the
+  commit>` (`BUILD_ID`), so the first request after a deploy cold-starts a container on the new image
+  (a running object keeps the Worker code it was created with, which is why replacing in place
+  failed). Old objects and their containers just go idle; **Containers → instances** lists them all
+  (cleanup is optional). The Worker below still verifies the build.
+- **The Worker verifies the container.** After a replace the Worker
   compares the container's `GET /build-id` with the commit CI deployed (`BUILD_ID`) and replaces a
   container on an older image, retrying every 5 minutes for 30 minutes since the image can land after the Worker (Worker log: `API container runs build …`). Local `docker build`
   images report `dev`; leaving `BUILD_ID` empty skips the check.
