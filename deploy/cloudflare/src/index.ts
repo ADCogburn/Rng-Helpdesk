@@ -10,9 +10,19 @@
 import { DurableObject } from 'cloudflare:workers'
 
 const API_PORT = 8080
-// The one Durable Object every request goes to. Do not rename it to force a fresh container:
-// replaceIfOutdated and the unhealthy-container restart below do that in place.
-const CONTAINER_NAME = 'api-v9'
+// Every request goes to one Durable Object, which owns the one container. The object is named
+// after the deployed build (BUILD_ID, the commit CI deploys), so each deploy starts a fresh object
+// and therefore a fresh container on the new image. This is deliberate: an object that is already
+// running keeps executing the Worker code it was created with (its container monitor keeps it
+// alive), so after a deploy it can't tell the container is outdated. The previous deploy's object
+// gets no more requests; its container stops after its inactivity timeout. Without a BUILD_ID
+// (local runs) the fixed name below is used.
+const LOCAL_CONTAINER_NAME = 'api-local'
+
+function containerName(env: Env): string {
+  const build: string = env.BUILD_ID
+  return build ? `api-${build.slice(0, 12)}` : LOCAL_CONTAINER_NAME
+}
 // After this many failed starts in a row the Worker stops starting containers for a cooldown and
 // answers 503 with the last failure reason, so a build that cannot start doesn't restart in a loop.
 const MAX_CONSECUTIVE_START_FAILURES = 3
@@ -315,7 +325,7 @@ export default {
       if (clientIp) forwarded.headers.set('x-forwarded-for', clientIp)
 
       try {
-        return await env.API.getByName(CONTAINER_NAME).fetch(forwarded)
+        return await env.API.getByName(containerName(env)).fetch(forwarded)
       } catch (error) {
         console.error('API request failed:', error)
         // Say why, in a short form for anonymous callers: the reason is built from exit codes and
