@@ -6,9 +6,11 @@ public sealed record DiscordCommand(string Name, string Description, bool OwnerO
 public static class DiscordCommands
 {
     public const string WhoAmI = "whoami";
+    public const string Export = "export";
 
     public static IReadOnlyList<DiscordCommand> All { get; } =
     [
-        new(WhoAmI, "Show your linked RuneScape accounts, rank, points and role")
+        new(WhoAmI, "Show your linked RuneScape accounts, rank, points and role"),
+        new(Export, "DM yourself a CSV of every member, their ranks and points", OwnerOnly: true)
     ];
 }
