@@ -17,6 +17,12 @@ const CONTAINER_NAME = 'api-v9'
 // answers 503 with the last failure reason, so a build that cannot start doesn't restart in a loop.
 const MAX_CONSECUTIVE_START_FAILURES = 3
 const START_FAILURE_COOLDOWN_MS = 60_000
+// A container whose /build-id differs from this deploy's BUILD_ID runs an older image. The new
+// image can reach Cloudflare minutes after the Worker goes live, so replace it again every
+// cooldown for a window after the first mismatch, then serve it anyway so a build mismatch never
+// takes the site down.
+const BUILD_RESTART_COOLDOWN_MS = 5 * 60_000
+const BUILD_RESTART_WINDOW_MS = 30 * 60_000
 // Startup = .NET boot + full event replay into the projections; the API only listens after that.
 const READY_TIMEOUT_MS = 240_000
 const READY_PROBE_INTERVAL_MS = 200
@@ -30,6 +36,10 @@ export class ApiContainer extends DurableObject<Env> {
   private consecutiveStartFailures = 0
   private lastStartFailure: { at: number; reason: string } | undefined
   private lastExit: string | undefined
+  private verifiedBuild: string | undefined
+  private verifying: Promise<void> | undefined
+  private firstBuildMismatch = 0
+  private lastBuildRestart = 0
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
@@ -59,6 +69,76 @@ export class ApiContainer extends DurableObject<Env> {
       // Don't start yet another container for a build that keeps failing.
       throw new Error(`API failed to start ${this.consecutiveStartFailures} times; last: ${failure.reason}`)
     }
+    await this.startShared()
+    await this.ensureCurrentBuild()
+
+    const url = new URL(request.url)
+    url.protocol = 'http:'
+    url.host = 'container'
+    const forwarded = new Request(url, request)
+    forwarded.headers.delete('host')
+    return this.ctx.container!.getTcpPort(API_PORT).fetch(forwarded)
+  }
+
+  /**
+   * Replacing on a Worker version change can start the old image when the new one has not reached
+   * the container app yet, and then never retries. So check what the container really runs: its
+   * /build-id (the commit baked into the image) must equal this deploy's BUILD_ID.
+   */
+  private ensureCurrentBuild(): Promise<void> {
+    const expected = this.env.BUILD_ID
+    if (!expected || this.verifiedBuild === expected) return Promise.resolve()
+    this.verifying ??= this.verifyBuild(expected).finally(() => {
+      this.verifying = undefined
+    })
+    return this.verifying
+  }
+
+  private async verifyBuild(expected: string): Promise<void> {
+    const container = this.ctx.container!
+    const actual = await this.probeBuildId()
+    if (actual === expected) {
+      this.verifiedBuild = expected
+      return
+    }
+    const now = Date.now()
+    this.firstBuildMismatch ||= now
+    if (
+      now - this.firstBuildMismatch > BUILD_RESTART_WINDOW_MS ||
+      now - this.lastBuildRestart < BUILD_RESTART_COOLDOWN_MS
+    ) {
+      console.error(`API container runs build ${actual}, expected ${expected}; not restarting again yet`)
+      return
+    }
+    this.lastBuildRestart = now
+    console.log(`API container runs build ${actual}, expected ${expected}; replacing it`)
+    await container.destroy()
+    await this.monitoring
+    for (let attempt = 0; container.running && attempt < STOP_ATTEMPTS; attempt++)
+      await scheduler.wait(READY_PROBE_INTERVAL_MS)
+    await this.startShared()
+    const after = await this.probeBuildId()
+    if (after === expected) this.verifiedBuild = expected
+    else console.error(`After replacing it the API container still runs build ${after}, expected ${expected}`)
+  }
+
+  private async probeBuildId(): Promise<string> {
+    try {
+      const response = await this.ctx.container!.getTcpPort(API_PORT).fetch('http://container/build-id', {
+        headers: { 'x-forwarded-proto': 'https' },
+        signal: AbortSignal.timeout(2000),
+      })
+      if (!response.ok) {
+        await response.body?.cancel()
+        return `none (HTTP ${response.status})`
+      }
+      return (await response.text()).trim()
+    } catch (error) {
+      return `unreachable (${String(error)})`
+    }
+  }
+
+  private async startShared(): Promise<void> {
     // Share one startup across concurrent requests; retry on the next request if it failed.
     this.starting ??= this.startAndWaitUntilReady()
       .then(() => {
@@ -84,13 +164,6 @@ export class ApiContainer extends DurableObject<Env> {
         this.starting = undefined
       })
     await this.starting
-
-    const url = new URL(request.url)
-    url.protocol = 'http:'
-    url.host = 'container'
-    const forwarded = new Request(url, request)
-    forwarded.headers.delete('host')
-    return this.ctx.container!.getTcpPort(API_PORT).fetch(forwarded)
   }
 
   private idleTimeoutMs(): number {
@@ -214,6 +287,7 @@ export class ApiContainer extends DurableObject<Env> {
       .container!.monitor()
       .then((exit) => {
         this.lastExit = JSON.stringify(exit) ?? 'exited'
+        this.verifiedBuild = undefined
         console.log(`API container exited: ${JSON.stringify(exit)}`)
       })
       .catch((error: unknown) => console.error('API container failed:', error))
