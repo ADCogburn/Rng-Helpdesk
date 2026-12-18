@@ -116,7 +116,10 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   ranks, so changes apply with no restart. A new projection that caches ranks must implement that
   interface and be registered as one. `UpdateRankThresholdHandler` keeps point-rank thresholds unique and the lowest at 0; staff-rank guides are unconstrained.
 - Nothing calls `Database.Migrate()` at runtime; migrations are applied by hand, locally
-  (`docs/dev/local-setup.md`) and in production (`docs/dev/deploy-cloudflare.md`).
+  (`docs/dev/local-setup.md`) and in production (`docs/dev/deploy-cloudflare.md`). The deploy workflow
+  (`.github/scripts/check-migrations.sh`) fails before `wrangler deploy` if any migration class in
+  `RngHelpdesk.Infrastructure/Migrations` is missing from production's `__EFMigrationsHistory`, so a
+  migration's SQL must insert its id there and be run before merging.
 - Development startup seeds an Owner user and `admin`/`password` credentials. Both halves are
   idempotent.
 - Outside Development, `StartupConfiguration.Validate` (`Api/Startup/`) refuses to start if
