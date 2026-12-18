@@ -55,6 +55,9 @@
   "vars": {
     // Minutes without requests before the container sleeps. The next request then waits for a
     // cold start (boot + event replay). Max 360.
-    "CONTAINER_IDLE_MINUTES": "30"
+    "CONTAINER_IDLE_MINUTES": "30",
+    // The commit being deployed; CI overrides it (`wrangler deploy --var BUILD_ID:<sha>`). Empty
+    // skips the check that the container runs the matching image.
+    "BUILD_ID": ""
   }
 }
