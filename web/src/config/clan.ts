@@ -37,9 +37,20 @@ export const clan = {
       body: 'Use the invite link and say hello in the welcome channel.',
     },
     {
-      title: 'Share your RSN',
-      body: 'Tell an admin your RuneScape name so we can link your account.',
+      title: 'Run /apply',
+      body: 'Type /apply in any channel of the server to open the application form.',
     },
-    { title: 'Start earning points', body: 'Take part in events and watch your rank climb.' },
+    {
+      title: 'Fill in the form',
+      body: 'Tell us your RuneScape names, your favorite boss, what you are into and how you found us.',
+    },
+    {
+      title: 'Admins review it',
+      body: 'Your application goes to a private channel where our admins look it over.',
+    },
+    {
+      title: 'Get your answer',
+      body: 'The bot sends you a DM with the result. Welcome aboard, and start earning points!',
+    },
   ],
 } as const

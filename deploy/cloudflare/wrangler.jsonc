@@ -48,7 +48,8 @@
   // Set with `wrangler secret put <NAME>`. The optional BOOTSTRAP_OWNER_DISCORD_ID,
   // BOOTSTRAP_OWNER_USERNAME and BOOTSTRAP_OWNER_PASSWORD (all three or none) create the first
   // Owner on first start; delete them afterwards. The optional DISCORD_PUBLIC_KEY,
-  // DISCORD_APPLICATION_ID and DISCORD_BOT_TOKEN (all three or none) turn on the Discord bot.
+  // DISCORD_APPLICATION_ID and DISCORD_BOT_TOKEN (all three or none) turn on the Discord bot;
+  // the optional DISCORD_REVIEW_CHANNEL_ID turns on /apply.
   "secrets": {
     "required": ["JWT_KEY", "DB_CONNECTION_STRING"]
   },

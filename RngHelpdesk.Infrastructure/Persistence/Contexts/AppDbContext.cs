@@ -202,6 +202,23 @@ public sealed class AppDbContext : DbContext
             e.HasIndex(x => x.RecordedUtc);
         });
 
+        model.Entity<ApplicationRow>(e =>
+        {
+            e.ToTable("applications", "discord");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.DiscordUsername).IsRequired();
+            e.Property(x => x.Rsns).IsRequired();
+            e.Property(x => x.FavoriteBoss).IsRequired();
+            e.Property(x => x.Interests).IsRequired();
+            e.Property(x => x.HowFound).IsRequired();
+            e.Property(x => x.Status).IsRequired();
+            e.Property(x => x.CreatedUtc).HasColumnType("timestamp with time zone");
+            e.Property(x => x.DecidedUtc).HasColumnType("timestamp with time zone");
+            // One open application per Discord ID.
+            e.HasIndex(x => x.DiscordId).IsUnique().HasFilter("\"Status\" = 'Pending'");
+        });
+
         model.Entity<ItemIconRow>(e =>
         {
             e.ToTable("item_icons", "dink");

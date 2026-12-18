@@ -5,6 +5,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Npgsql;
 using RngHelpdesk.Api.Discord;
+using RngHelpdesk.Api.Discord.Applications;
+using RngHelpdesk.Contracts.Applications;
+using RngHelpdesk.Infrastructure.Persistence.Discord;
 using RngHelpdesk.Api.Security;
 using RngHelpdesk.Api.Serialization;
 using RngHelpdesk.Api.Startup;
@@ -273,6 +276,20 @@ builder.Services.AddScoped<ICredentialStore, PostgresCredentialStore>();
 builder.Services.Configure<DiscordOptions>(builder.Configuration.GetSection("Discord"));
 builder.Services.AddSingleton<IDiscordSignatureVerifier, Ed25519DiscordSignatureVerifier>();
 builder.Services.AddSingleton<IReadOnlyList<DiscordCommand>>(DiscordCommands.All);
+builder.Services.AddScoped<IApplicationStore, PostgresApplicationStore>();
+builder.Services.AddSingleton<IDiscordBackground, DiscordBackground>();
+builder.Services.AddHttpClient<IHiscoresClient, OsrsHiscoresClient>(client =>
+{
+    client.BaseAddress = new Uri("https://secure.runescape.com/m=hiscore_oldschool/");
+    client.Timeout = TimeSpan.FromSeconds(10);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("RngHelpdesk/1.0");
+});
+builder.Services.AddHttpClient<IDiscordApi, DiscordApi>(client =>
+{
+    client.BaseAddress = new Uri("https://discord.com/api/v10/");
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddScoped<DiscordApplicationFlow>();
 builder.Services.AddScoped<DiscordInteractionHandler>();
 builder.Services.AddHttpClient<DiscordCommandRegistrar>(client =>
 {
