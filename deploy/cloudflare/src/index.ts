@@ -193,6 +193,8 @@ export class ApiContainer extends DurableObject<Env> {
       env.Discord__ApplicationId = DISCORD_APPLICATION_ID
       env.Discord__BotToken = DISCORD_BOT_TOKEN
     }
+    // Shared secret for the monthly members export; without it that endpoint is off.
+    if (this.env.EXPORT_TRIGGER_KEY) env.Export__TriggerKey = this.env.EXPORT_TRIGGER_KEY
     return env
   }
 
