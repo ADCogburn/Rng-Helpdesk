@@ -50,7 +50,7 @@ cold-starts on the next request; the Worker waits on `GET /health`, which answer
 projection replay. `ApiContainer.replaceIfOutdated` replaces a running container after a deploy, and
 `ensureCurrentBuild` then checks that the container's `GET /build-id` (the commit CI wrote to
 `build-id.txt` before building the image) equals the Worker's `BUILD_ID` (`wrangler deploy --var`),
-replacing it up to 3 times, once a minute, when it doesn't (never rename the Durable Object to force
+replacing it when it doesn't, at most every 5 minutes for 30 minutes after the first mismatch (the image can arrive after the Worker) (never rename the Durable Object to force
 it); a container that never becomes healthy is destroyed
 and restarted, at most 3 failed starts in a row per minute, and the 503 body carries the reason. Configuration reaches the container as environment variables when it starts
 (`ApiContainer.containerEnv` in `deploy/cloudflare/src/index.ts`): a new required config key

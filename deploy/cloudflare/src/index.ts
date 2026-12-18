@@ -17,11 +17,12 @@ const CONTAINER_NAME = 'api-v8'
 // answers 503 with the last failure reason, so a build that cannot start doesn't restart in a loop.
 const MAX_CONSECUTIVE_START_FAILURES = 3
 const START_FAILURE_COOLDOWN_MS = 60_000
-// A container whose /build-id differs from this deploy's BUILD_ID runs an older image. Replace it,
-// at most this many times per object lifetime and no more than once per cooldown, then serve it
-// anyway so a build mismatch never takes the site down.
-const MAX_BUILD_RESTARTS = 3
-const BUILD_RESTART_COOLDOWN_MS = 60_000
+// A container whose /build-id differs from this deploy's BUILD_ID runs an older image. The new
+// image can reach Cloudflare minutes after the Worker goes live, so replace it again every
+// cooldown for a window after the first mismatch, then serve it anyway so a build mismatch never
+// takes the site down.
+const BUILD_RESTART_COOLDOWN_MS = 5 * 60_000
+const BUILD_RESTART_WINDOW_MS = 30 * 60_000
 // Startup = .NET boot + full event replay into the projections; the API only listens after that.
 const READY_TIMEOUT_MS = 240_000
 const READY_PROBE_INTERVAL_MS = 200
@@ -37,7 +38,7 @@ export class ApiContainer extends DurableObject<Env> {
   private lastExit: string | undefined
   private verifiedBuild: string | undefined
   private verifying: Promise<void> | undefined
-  private buildRestarts = 0
+  private firstBuildMismatch = 0
   private lastBuildRestart = 0
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -100,15 +101,16 @@ export class ApiContainer extends DurableObject<Env> {
       this.verifiedBuild = expected
       return
     }
+    const now = Date.now()
+    this.firstBuildMismatch ||= now
     if (
-      this.buildRestarts >= MAX_BUILD_RESTARTS ||
-      Date.now() - this.lastBuildRestart < BUILD_RESTART_COOLDOWN_MS
+      now - this.firstBuildMismatch > BUILD_RESTART_WINDOW_MS ||
+      now - this.lastBuildRestart < BUILD_RESTART_COOLDOWN_MS
     ) {
       console.error(`API container runs build ${actual}, expected ${expected}; not restarting again yet`)
       return
     }
-    this.buildRestarts++
-    this.lastBuildRestart = Date.now()
+    this.lastBuildRestart = now
     console.log(`API container runs build ${actual}, expected ${expected}; replacing it`)
     await container.destroy()
     await this.monitoring

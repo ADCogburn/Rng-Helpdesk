@@ -131,7 +131,7 @@ address; the site is unreachable until one is attached.
 - **Deploy:** merge a PR into `master`. Apply any new migrations first (step 3); the deploy job fails if you didn't.
 - **A deploy replaces the API container, and the Worker verifies it.** After a replace the Worker
   compares the container's `GET /build-id` with the commit CI deployed (`BUILD_ID`) and replaces a
-  container on an older image (Worker log: `API container runs build …`). Local `docker build`
+  container on an older image, retrying every 5 minutes for 30 minutes since the image can land after the Worker (Worker log: `API container runs build …`). Local `docker build`
   images report `dev`; leaving `BUILD_ID` empty skips the check.
 - **Replacement details.** `ApiContainer.replaceIfOutdated` stops a container
   that an older Worker version started, so there is no name to bump. A container that never
