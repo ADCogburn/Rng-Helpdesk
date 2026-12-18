@@ -1,0 +1,71 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using RngHelpdesk.Contracts.Security;
+using RngHelpdesk.Infrastructure.Users;
+
+namespace RngHelpdesk.Api.Discord;
+
+/// <summary>Turns a verified Discord interaction into its response. Discord allows 3 seconds, so everything here reads from memory.</summary>
+public sealed class DiscordInteractionHandler(
+    IUserSummaryReadStore users,
+    IReadOnlyList<DiscordCommand> commands)
+{
+    private const int Ping = 1;
+    private const int ApplicationCommand = 2;
+    private const int Pong = 1;
+    private const int ChannelMessage = 4;
+    private const int EphemeralFlag = 64;
+
+    /// <summary>Null when the body is not an interaction this endpoint understands.</summary>
+    public async Task<JsonObject?> HandleAsync(string body, CancellationToken ct)
+    {
+        JsonNode? root;
+        try { root = JsonNode.Parse(body); }
+        catch (JsonException) { return null; }
+
+        if (root is not JsonObject interaction || interaction["type"] is not JsonValue typeNode || !typeNode.TryGetValue<int>(out var type))
+            return null;
+
+        if (type == Ping)
+            return new JsonObject { ["type"] = Pong };
+
+        if (type != ApplicationCommand)
+            return null;
+
+        var name = interaction["data"]?["name"]?.GetValue<string>();
+        var command = commands.FirstOrDefault(c => c.Name == name);
+        if (command is null)
+            return Reply("I don't know that command.");
+
+        // In a server the caller is under "member"; in a DM, directly under "user".
+        var callerId = (interaction["member"]?["user"]?["id"] ?? interaction["user"]?["id"])?.GetValue<string>();
+        if (!ulong.TryParse(callerId, out var discordId))
+            return Reply("I couldn't tell who you are.");
+
+        var member = await users.GetByIdAsync(discordId, ct);
+        if (member is null || !member.IsActive)
+            return Reply("You aren't a linked, active member of the clan site, so I can't do that for you.");
+
+        if (command.OwnerOnly && !member.AppRole.HasOwnerAccess())
+            return Reply("Only the clan owner can use that command.");
+
+        return command.Name == DiscordCommands.WhoAmI ? Reply(WhoAmI(member)) : Reply("I don't know that command.");
+    }
+
+    private static string WhoAmI(UserSummaryReadModel member)
+    {
+        // The Site Administrator's role shows as Administrator, except to another Site Administrator.
+        var role = member.AppRole.VisibleTo(member.AppRole);
+        var rsns = member.RunescapeAccounts.Count == 0
+            ? "none linked"
+            : string.Join(", ", member.RunescapeAccounts.Select(a => a.Username));
+
+        return $"**RuneScape accounts:** {rsns}\n**Rank:** {member.Rank.Name}\n**Points:** {member.ClanPoints:N0}\n**Role:** {role}";
+    }
+
+    private static JsonObject Reply(string content) => new()
+    {
+        ["type"] = ChannelMessage,
+        ["data"] = new JsonObject { ["content"] = content, ["flags"] = EphemeralFlag }
+    };
+}

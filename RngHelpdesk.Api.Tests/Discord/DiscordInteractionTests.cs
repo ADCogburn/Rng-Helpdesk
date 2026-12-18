@@ -1,0 +1,210 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using Org.BouncyCastle.Math.EC.Rfc8032;
+using RngHelpdesk.Api.Controllers;
+using RngHelpdesk.Api.Discord;
+using RngHelpdesk.Api.Tests.Controllers;
+using RngHelpdesk.Contracts.Security;
+using RngHelpdesk.Domain.Users;
+
+namespace RngHelpdesk.Api.Tests.Discord;
+
+public class DiscordInteractionTests
+{
+    private const string Timestamp = "1700000000";
+    private static readonly byte[] PrivateKey = Enumerable.Range(1, 32).Select(i => (byte)i).ToArray();
+    private static readonly byte[] PublicKey = DerivePublicKey();
+
+    private static byte[] DerivePublicKey()
+    {
+        var key = new byte[Ed25519.PublicKeySize];
+        Ed25519.GeneratePublicKey(PrivateKey, 0, key, 0);
+        return key;
+    }
+
+    private static string Sign(string timestamp, string body)
+    {
+        var message = Encoding.UTF8.GetBytes(timestamp + body);
+        var signature = new byte[Ed25519.SignatureSize];
+        Ed25519.Sign(PrivateKey, 0, message, 0, message.Length, signature, 0);
+        return Convert.ToHexString(signature).ToLowerInvariant();
+    }
+
+    private static IOptions<DiscordOptions> Options(bool configured = true) => Microsoft.Extensions.Options.Options.Create(
+        configured
+            ? new DiscordOptions { PublicKey = Convert.ToHexString(PublicKey), ApplicationId = "1", BotToken = "t" }
+            : new DiscordOptions());
+
+    private static IReadOnlyList<DiscordCommand> TestCommands { get; } =
+    [
+        .. DiscordCommands.All,
+        new("secret", "Owner only", OwnerOnly: true)
+    ];
+
+    private static (DiscordInteractionsController Controller, ApiTestFixture Fixture) Build(
+        string body, string? signature, string? timestamp = Timestamp, bool configured = true)
+    {
+        var fixture = new ApiTestFixture();
+        var options = Options(configured);
+        var controller = new DiscordInteractionsController(
+            options,
+            new Ed25519DiscordSignatureVerifier(options),
+            new DiscordInteractionHandler(fixture.UserSummaryProjection, TestCommands));
+
+        var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        http.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body));
+        if (signature is not null) http.Request.Headers["X-Signature-Ed25519"] = signature;
+        if (timestamp is not null) http.Request.Headers["X-Signature-Timestamp"] = timestamp;
+        controller.ControllerContext = new ControllerContext { HttpContext = http };
+        return (controller, fixture);
+    }
+
+    private static JsonObject Json(IActionResult result) =>
+        JsonNode.Parse(Assert.IsType<ContentResult>(result).Content!)!.AsObject();
+
+    private static string Command(string name, ulong callerId) =>
+        "{\"type\":2,\"data\":{\"name\":\"" + name + "\"},\"member\":{\"user\":{\"id\":\"" + callerId + "\"}}}";
+
+    private static string Content(JsonObject response) => response["data"]!["content"]!.GetValue<string>();
+
+    [Fact]
+    public async Task Ping_with_valid_signature_gets_pong()
+    {
+        const string body = """{"type":1}""";
+        var (controller, _) = Build(body, Sign(Timestamp, body));
+
+        var response = Json(await controller.Post(default));
+
+        Assert.Equal(1, response["type"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task Invalid_signature_is_401()
+    {
+        const string body = """{"type":1}""";
+        var (controller, _) = Build(body, Sign(Timestamp, """{"type":2}"""));
+
+        Assert.IsType<UnauthorizedResult>(await controller.Post(default));
+    }
+
+    [Fact]
+    public async Task Signature_for_another_timestamp_is_401()
+    {
+        const string body = """{"type":1}""";
+        var (controller, _) = Build(body, Sign("1", body));
+
+        Assert.IsType<UnauthorizedResult>(await controller.Post(default));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("not-hex")]
+    [InlineData("abcd")]
+    public async Task Missing_or_malformed_signature_is_401(string? signature)
+    {
+        var (controller, _) = Build("""{"type":1}""", signature);
+
+        Assert.IsType<UnauthorizedResult>(await controller.Post(default));
+    }
+
+    [Fact]
+    public async Task Missing_timestamp_is_401()
+    {
+        const string body = """{"type":1}""";
+        var (controller, _) = Build(body, Sign(Timestamp, body), timestamp: null);
+
+        Assert.IsType<UnauthorizedResult>(await controller.Post(default));
+    }
+
+    [Fact]
+    public async Task Endpoint_is_404_when_not_configured()
+    {
+        const string body = """{"type":1}""";
+        var (controller, _) = Build(body, Sign(Timestamp, body), configured: false);
+
+        Assert.IsType<NotFoundResult>(await controller.Post(default));
+    }
+
+    private static async Task<JsonObject> Run(ApiTestFixture fixture, string body)
+    {
+        var handler = new DiscordInteractionHandler(fixture.UserSummaryProjection, TestCommands);
+        return (await handler.HandleAsync(body, default))!;
+    }
+
+    [Fact]
+    public async Task Whoami_replies_ephemerally_with_rsns_rank_points_and_role()
+    {
+        var fixture = new ApiTestFixture();
+        await fixture.CreateAndDispatchUserAsync(1, TestUsers.ValidDiscordAccount(500), [new RunescapeAccount("Alpha"), new RunescapeAccount("Beta")]);
+
+        var response = await Run(fixture, Command("whoami", 500));
+
+        Assert.Equal(64, response["data"]!["flags"]!.GetValue<int>());
+        var text = Content(response);
+        Assert.Contains("Alpha, Beta", text);
+        Assert.Contains("Rank:", text);
+        Assert.Contains("Points:", text);
+        Assert.Contains("Role:** Member", text);
+    }
+
+    [Fact]
+    public async Task Whoami_shows_site_administrator_as_administrator_to_the_caller()
+    {
+        var fixture = new ApiTestFixture();
+        await fixture.CreateAndDispatchUserAsync(1, TestUsers.ValidDiscordAccount(501));
+        fixture.EventDispatcher.Dispatch(await fixture.UserRoleService.ChangeRoleAsync(501, 501, AppRole.Member, AppRole.SiteAdministrator));
+
+        var text = Content(await Run(fixture, Command("whoami", 501)));
+
+        Assert.Contains("Role:** SiteAdministrator", text);
+    }
+
+    [Fact]
+    public async Task Unlinked_caller_is_refused_politely()
+    {
+        var response = await Run(new ApiTestFixture(), Command("whoami", 999));
+
+        Assert.Contains("aren't a linked", Content(response));
+    }
+
+    [Fact]
+    public async Task Deactivated_caller_is_refused()
+    {
+        var fixture = new ApiTestFixture();
+        var user = await fixture.CreateAndDispatchUserAsync(1, TestUsers.ValidDiscordAccount(502));
+        user.Deactivate(1);
+        fixture.EventDispatcher.Dispatch(await fixture.UserRepository.SaveAsync(user));
+
+        Assert.Contains("aren't a linked", Content(await Run(fixture, Command("whoami", 502))));
+    }
+
+    [Theory]
+    [InlineData(AppRole.Member, false)]
+    [InlineData(AppRole.Administrator, false)]
+    [InlineData(AppRole.Owner, true)]
+    [InlineData(AppRole.SiteAdministrator, true)]
+    public async Task Owner_only_command_is_gated_by_site_role(AppRole role, bool allowed)
+    {
+        var fixture = new ApiTestFixture();
+        await fixture.CreateAndDispatchUserAsync(1, TestUsers.ValidDiscordAccount(600));
+        if (role != AppRole.Member)
+            fixture.EventDispatcher.Dispatch(await fixture.UserRoleService.ChangeRoleAsync(600, 600, AppRole.Member, role));
+
+        var text = Content(await Run(fixture, Command("secret", 600)));
+
+        Assert.Equal(!allowed, text.Contains("Only the clan owner"));
+    }
+
+    [Fact]
+    public async Task Caller_in_a_dm_is_read_from_user()
+    {
+        var fixture = new ApiTestFixture();
+        await fixture.CreateAndDispatchUserAsync(1, TestUsers.ValidDiscordAccount(503), [new RunescapeAccount("Solo")]);
+
+        var text = Content(await Run(fixture, """{"type":2,"data":{"name":"whoami"},"user":{"id":"503"}}"""));
+
+        Assert.Contains("Solo", text);
+    }
+}

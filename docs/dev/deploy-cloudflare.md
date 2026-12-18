@@ -5,7 +5,7 @@ outside Cloudflare (Neon is assumed below; any Postgres works).
 
 ```
 browser ──► Worker "rnghelpdesk"
-              ├─ /api/*  ──► strips /api ──► Durable Object "api-v8" ──► RngHelpdesk.Api container (:8080)
+              ├─ /api/*  ──► strips /api ──► Durable Object "api-v9" ──► RngHelpdesk.Api container (:8080)
               └─ else    ──► web/dist static assets (index.html fallback for client routes)
 RngHelpdesk.Api container ──► Postgres (Neon) over the internet
 ```
@@ -116,6 +116,20 @@ npx wrangler secret put BOOTSTRAP_OWNER_PASSWORD     # temporary; you must chang
 After the first deploy (step 6), load the site and log in once so the container starts and creates the Owner, then delete the
 bootstrap secrets: `npx wrangler secret delete BOOTSTRAP_OWNER_PASSWORD` (and the other two).
 The bootstrap never overwrites an existing user, so leaving them is safe but pointless.
+
+To turn on the Discord bot (slash commands), create an application in the Discord Developer Portal and set
+all three (the API leaves the endpoint disabled, returning 404, unless all are set):
+
+```powershell
+npx wrangler secret put DISCORD_PUBLIC_KEY       # General Information -> Public Key
+npx wrangler secret put DISCORD_APPLICATION_ID   # General Information -> Application ID
+npx wrangler secret put DISCORD_BOT_TOKEN        # Bot -> Reset Token
+```
+
+Then set the **Interactions Endpoint URL** to `https://rnghelpdesk.com/api/discord/interactions` (apex, not www;
+Discord sends a signed PING when you save) and invite the bot with the `applications.commands` scope. The API
+registers its commands with Discord each time the container starts. Locally, put the same keys under `Discord:` in
+user-secrets.
 
 ### 6. First deploy
 Merge to `master`, or run the workflow by hand (**Actions → Deploy to Cloudflare → Run

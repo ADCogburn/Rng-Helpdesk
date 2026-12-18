@@ -12,7 +12,7 @@ import { DurableObject } from 'cloudflare:workers'
 const API_PORT = 8080
 // The one Durable Object every request goes to. Do not rename it to force a fresh container:
 // replaceIfOutdated and the unhealthy-container restart below do that in place.
-const CONTAINER_NAME = 'api-v8'
+const CONTAINER_NAME = 'api-v9'
 // After this many failed starts in a row the Worker stops starting containers for a cooldown and
 // answers 503 with the last failure reason, so a build that cannot start doesn't restart in a loop.
 const MAX_CONSECUTIVE_START_FAILURES = 3
@@ -185,6 +185,13 @@ export class ApiContainer extends DurableObject<Env> {
       env.Bootstrap__OwnerDiscordId = BOOTSTRAP_OWNER_DISCORD_ID ?? ''
       env.Bootstrap__OwnerUsername = BOOTSTRAP_OWNER_USERNAME ?? ''
       env.Bootstrap__OwnerPassword = BOOTSTRAP_OWNER_PASSWORD ?? ''
+    }
+    // Discord slash commands: the API disables its interactions endpoint unless all three are set.
+    const { DISCORD_PUBLIC_KEY, DISCORD_APPLICATION_ID, DISCORD_BOT_TOKEN } = this.env
+    if (DISCORD_PUBLIC_KEY && DISCORD_APPLICATION_ID && DISCORD_BOT_TOKEN) {
+      env.Discord__PublicKey = DISCORD_PUBLIC_KEY
+      env.Discord__ApplicationId = DISCORD_APPLICATION_ID
+      env.Discord__BotToken = DISCORD_BOT_TOKEN
     }
     return env
   }
