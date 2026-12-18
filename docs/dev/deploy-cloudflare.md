@@ -105,6 +105,20 @@ After the first deploy (step 6), load the site and log in once so the container 
 bootstrap secrets: `npx wrangler secret delete BOOTSTRAP_OWNER_PASSWORD` (and the other two).
 The bootstrap never overwrites an existing user, so leaving them is safe but pointless.
 
+To turn on the Discord bot (slash commands), create an application in the Discord Developer Portal and set
+all three (the API leaves the endpoint disabled, returning 404, unless all are set):
+
+```powershell
+npx wrangler secret put DISCORD_PUBLIC_KEY       # General Information -> Public Key
+npx wrangler secret put DISCORD_APPLICATION_ID   # General Information -> Application ID
+npx wrangler secret put DISCORD_BOT_TOKEN        # Bot -> Reset Token
+```
+
+Then set the **Interactions Endpoint URL** to `https://rnghelpdesk.com/api/discord/interactions` (apex, not www;
+Discord sends a signed PING when you save) and invite the bot with the `applications.commands` scope. The API
+registers its commands with Discord each time the container starts. Locally, put the same keys under `Discord:` in
+user-secrets.
+
 ### 6. First deploy
 Merge to `master`, or run the workflow by hand (**Actions → Deploy to Cloudflare → Run
 workflow**). The first container rollout can take a few minutes to start answering.

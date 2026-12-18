@@ -7,8 +7,7 @@ guidance here.
 
 RngHelpdesk tracks a RuneScape clan's Discord members, their linked RuneScape accounts, and a
 clan-points/rank system. `RngHelpdesk.Api` is a .NET 10 event-sourced CQRS backend; `web/` is the
-React frontend; `RngHelpdesk.DiscordBot` is a standalone microservice for resolving Discord
-usernames.
+React frontend; the Discord bot (slash commands) is part of `RngHelpdesk.Api`.
 
 ## Commands
 
@@ -16,7 +15,6 @@ usernames.
 dotnet build RngHelpdesk.slnx
 dotnet test RngHelpdesk.slnx
 dotnet run --project RngHelpdesk.Api         # needs Postgres, even in Development
-dotnet run --project RngHelpdesk.DiscordBot  # needs Discord:BotToken
 ```
 
 Frontend commands are in `web/package.json`, run from `web/`.
@@ -63,8 +61,7 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
 
 `Api/Program.cs` is the composition root and the source of truth for what is wired.
 
-- `RngHelpdesk.DiscordBot` references nothing and nothing references it. The Api has a
-  `DiscordBot:BaseUrl` key and commented-out resolver wiring, but the integration is not connected.
+- There is no separate bot host: Discord calls `POST discord/interactions` (`Api/Discord/`).
 - `web/` is a standalone npm project, not in `RngHelpdesk.slnx`; `dotnet build`/`test` never touch it.
 
 ## Event sourcing / CQRS
@@ -151,7 +148,7 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   `PUT admin/{id}/role`; only a Site Administrator may assign or remove `SiteAdministrator`; the
   Owner role is never assigned there.
 - Auth policies (`Security/AuthPolicies.cs`): `AdminPlus` (every staff role),
-  `OwnerOnly` (Owner and Site Administrator), `DiscordBotOnly` (`client_type` claim). Use `User.GetUserId()`
+  `OwnerOnly` (Owner and Site Administrator). Use `User.GetUserId()`
   (`Api/Helpers/ClaimsPrincipalExtensions`) for the acting user's id.
 - JWT: tokens expire after 8 hours, and expiry is enforced everywhere except Development
   (`StartupConfiguration.JwtValidationParameters`), where long-lived local sessions are deliberate.
@@ -173,6 +170,7 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   strings or numbers. Enums are strings. Tests and Bruno bodies use string ids. See ADR 0007.
 - `GET dink/config` (`DinkConfigController`) is anonymous because Dink fetches one URL with no credentials; it returns the stored JSON verbatim (`{}` until saved). `PUT dink/config` takes the raw JSON body, `OwnerOnly` and re-checked in `SaveDinkConfigHandler`; invalid JSON or over 256 KB is a 400.
 - `POST dink/ingest/{token}` (`DinkIngestController`) is anonymous and relays Dink notifications to Discord. `IngestDinkNotificationHandler` checks in order: URL token (only its SHA-256 is stored; none issued means every request is rejected), payload (`type`, `playerName`, `dinkAccountHash`), RSN linked to an active member, per-RSN rate limit (`DinkRsnRateLimiter`, in memory), then the hash (bound to the RSN on first use). Every request is appended to `dink.request_log` (payload JSON kept forever, never screenshots) and a rejected one never reaches Discord. Routing is a fixed, code-defined list of Dink payload types (`DinkTypes.All`; update it in code when Dink changes). It leaves out the metadata handler's `LOGIN`, `LOGOUT`, `TOA_UNIQUE` and `GROUP_BANK_CONTENTS` on purpose, so a request carrying one (once its token is valid) is answered 204 and thrown away with no log row, relay, rate-limit or hash binding (`DinkTypes.IsDiscarded`). One Primary webhook (`dink.primary_webhook`) takes every type unless the type has its own override in `dink.type_webhooks`; a blank override means "use Primary" (`DinkRouting.Resolve`), and a per-type `Drop` flag switches a type off. A dropped type, a type with neither override nor Primary, or a type not in the list is logged as accepted and never sent. Webhook URLs must be Discord ones (`DiscordWebhookUrl`). A failed relay is retried (3 attempts) before a 502. An accepted `LOOT` request (relayed, or switched off) also feeds the landing page's big drops: `BigDropRecorder` reads `extra.items` and `extra.source` from the payload, stores every item with `priceEach` of at least `BigDrops.MinimumValueEach` (1M gp) in `dink.big_drops`, and downloads the icon of any item without one from the OSRS Wiki into `dink.item_icons` (by item name, 5 s timeout). A failed recording or icon download never fails ingest. `GET public/big-drops` (the latest 3, with RSN, current rank, no ids) and `GET public/items/{itemId}/icon` are anonymous; the page falls back to the wiki image, then a loot-bag icon, when an icon isn't stored. Outcomes map to 204, 404 (bad token), 400, 403, 429 and 502 in the controller; the per-IP limit is the `dink-ingest` rate-limiter policy. `DinkRoutingController` is `OwnerOnly`, re-checked in each handler: `GET dink/routing` (Primary plus every type, webhooks masked), `PUT dink/routing/primary` (set or clear Primary), `PUT dink/routing/types/{type}` (`webhookUrl` override, blank = Primary, and `drop`), `GET dink/token` (exists and last rotated), `POST dink/token/rotate` (returns the new token once) and `GET dink/log` (paged, newest first; filters `outcome` (a `DinkIngestOutcome` name), `type`, `rsn`, `from`, `to`; each entry carries its payload JSON). The UI is one tabbed page, `/admin/dink` (`web/src/pages/admin/DinkAdminPage.tsx`: Config, Token, Webhooks, Request log), shown to Owner-level staff only.
+- `POST discord/interactions` (`DiscordInteractionsController`) is anonymous; Discord's Ed25519 signature over timestamp + body, checked against `Discord:PublicKey`, is the credential (401 if missing or wrong). It answers PING and slash commands within Discord's 3 s limit, with ephemeral replies. If `Discord:PublicKey`, `Discord:ApplicationId` or `Discord:BotToken` is unset the endpoint is 404 and startup is unaffected. The caller's Discord id is the member id; unlinked or deactivated callers get a refusal. Commands are the `DiscordCommands.All` list; a `DiscordCommand` with `OwnerOnly` is gated on the member's site role (`HasOwnerAccess`), never Discord permissions. `DiscordCommandRegistrationService` bulk-overwrites the global commands at startup in the background and only logs on failure. `/whoami` shows RSNs, rank, points and role (`AppRole.VisibleTo`). The three keys reach the container via `containerEnv`.
 - `PublicController` is `[AllowAnonymous]` and must expose only RSN/rank/points aggregates: no ids,
   no Discord data (ADR 0007).
 - CORS: the `DevCors` policy reads `Cors:AllowedOrigins`; empty (the committed default) allows no

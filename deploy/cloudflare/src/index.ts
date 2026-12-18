@@ -79,6 +79,13 @@ export class ApiContainer extends DurableObject<Env> {
       env.Bootstrap__OwnerUsername = BOOTSTRAP_OWNER_USERNAME ?? ''
       env.Bootstrap__OwnerPassword = BOOTSTRAP_OWNER_PASSWORD ?? ''
     }
+    // Discord slash commands: the API disables its interactions endpoint unless all three are set.
+    const { DISCORD_PUBLIC_KEY, DISCORD_APPLICATION_ID, DISCORD_BOT_TOKEN } = this.env
+    if (DISCORD_PUBLIC_KEY && DISCORD_APPLICATION_ID && DISCORD_BOT_TOKEN) {
+      env.Discord__PublicKey = DISCORD_PUBLIC_KEY
+      env.Discord__ApplicationId = DISCORD_APPLICATION_ID
+      env.Discord__BotToken = DISCORD_BOT_TOKEN
+    }
     return env
   }
 

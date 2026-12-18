@@ -1,0 +1,14 @@
+namespace RngHelpdesk.Api.Discord;
+
+/// <summary>The Discord application's settings. The interactions endpoint is off until all three are set.</summary>
+public sealed class DiscordOptions
+{
+    public string PublicKey { get; set; } = "";
+    public string ApplicationId { get; set; } = "";
+    public string BotToken { get; set; } = "";
+
+    public bool IsConfigured =>
+        !string.IsNullOrWhiteSpace(PublicKey)
+        && !string.IsNullOrWhiteSpace(ApplicationId)
+        && !string.IsNullOrWhiteSpace(BotToken);
+}
