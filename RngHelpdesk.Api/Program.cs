@@ -297,6 +297,19 @@ builder.Services.AddHttpClient<DiscordCommandRegistrar>(client =>
     client.Timeout = TimeSpan.FromSeconds(15);
 });
 builder.Services.AddHostedService<DiscordCommandRegistrationService>();
+builder.Services.Configure<ExportOptions>(builder.Configuration.GetSection("Export"));
+builder.Services.AddHttpClient<IDiscordDirectMessenger, HttpDiscordDirectMessenger>(client =>
+{
+    client.BaseAddress = new Uri("https://discord.com/api/v10/");
+    client.Timeout = TimeSpan.FromSeconds(20);
+});
+builder.Services.AddHttpClient(ExportCommandRunner.HttpClientName, client =>
+{
+    client.BaseAddress = new Uri("https://discord.com/api/v10/");
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddScoped<MembersExportService>();
+builder.Services.AddSingleton<IExportCommandRunner, ExportCommandRunner>();
 
 // -- Projection (Singleton so read models are shared; SynchronousEventDispatcher captures them) --
 
@@ -494,5 +507,12 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapHealthChecks("/health").AllowAnonymous();
+
+// The commit the running image was built from (build-id.txt, written by CI). The Worker compares it
+// with its own build id to detect a container left running on an older image.
+var buildId = File.Exists(Path.Combine(AppContext.BaseDirectory, "build-id.txt"))
+    ? File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "build-id.txt")).Trim()
+    : "unknown";
+app.MapGet("/build-id", () => Results.Text(buildId)).AllowAnonymous();
 
 app.Run();

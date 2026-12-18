@@ -93,7 +93,7 @@ public class DiscordApplicationTests
                 NullLogger<DiscordApplicationFlow>.Instance);
             Background = new QueuedBackground(new Services(flow));
             var final = flow;
-            Handler = new DiscordInteractionHandler(Fixture.UserSummaryProjection, DiscordCommands.All, final);
+            Handler = new DiscordInteractionHandler(Fixture.UserSummaryProjection, DiscordCommands.All, applications: final);
         }
 
         private sealed class Deferred(Func<IDiscordBackground> target) : IDiscordBackground

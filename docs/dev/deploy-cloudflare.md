@@ -140,6 +140,17 @@ Discord sends a signed PING when you save) and invite the bot with the `applicat
 registers its commands with Discord each time the container starts. Locally, put the same keys under `Discord:` in
 user-secrets.
 
+**Members export (`/export` and the monthly DM).** `/export` needs nothing extra beyond the bot. The monthly send needs a
+shared secret: pick a long random value and set it in both places (the API leaves the endpoint disabled, 404, without it):
+
+```powershell
+npx wrangler secret put EXPORT_TRIGGER_KEY       # Worker secret, passed to the API as Export:TriggerKey
+```
+
+and add the same value as the GitHub repository secret `EXPORT_TRIGGER_KEY`. Then run **Actions -> Monthly members
+export -> Run workflow** once to confirm the DM arrives; after that it runs on the 1st of each month. Owners must allow
+direct messages from server members. Locally, put the value under `Export:TriggerKey` in user-secrets.
+
 ### 6. First deploy
 Merge to `master`, or run the workflow by hand (**Actions → Deploy to Cloudflare → Run
 workflow**). The first container rollout can take a few minutes to start answering.
@@ -152,7 +163,11 @@ address; the site is unreachable until one is attached.
 ## Day to day
 
 - **Deploy:** merge a PR into `master`. Apply any new migrations first (step 3); the deploy job fails if you didn't.
-- **A deploy replaces the API container.** `ApiContainer.replaceIfOutdated` stops a container
+- **A deploy replaces the API container, and the Worker verifies it.** After a replace the Worker
+  compares the container's `GET /build-id` with the commit CI deployed (`BUILD_ID`) and replaces a
+  container on an older image, retrying every 5 minutes for 30 minutes since the image can land after the Worker (Worker log: `API container runs build …`). Local `docker build`
+  images report `dev`; leaving `BUILD_ID` empty skips the check.
+- **Replacement details.** `ApiContainer.replaceIfOutdated` stops a container
   that an older Worker version started, so there is no name to bump. A container that never
   answers `/health` is destroyed, and after 3 failed starts in a row the Worker waits 60 s before
   trying again. The 503 body says why (exit result, last probe error); the container's own log

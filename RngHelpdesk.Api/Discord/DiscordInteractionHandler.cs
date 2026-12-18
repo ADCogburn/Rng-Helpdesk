@@ -10,6 +10,7 @@ namespace RngHelpdesk.Api.Discord;
 public sealed class DiscordInteractionHandler(
     IUserSummaryReadStore users,
     IReadOnlyList<DiscordCommand> commands,
+    IExportCommandRunner? exports = null,
     DiscordApplicationFlow? applications = null)
 {
     private const int Ping = 1;
@@ -18,6 +19,7 @@ public sealed class DiscordInteractionHandler(
     private const int ModalSubmit = 5;
     private const int Pong = 1;
     private const int ChannelMessage = 4;
+    private const int DeferredChannelMessage = 5;
     private const int EphemeralFlag = 64;
 
     /// <summary>Null when the body is not an interaction this endpoint understands.</summary>
@@ -70,6 +72,13 @@ public sealed class DiscordInteractionHandler(
 
         if (command.OwnerOnly && !member.AppRole.HasOwnerAccess())
             return Reply("Only the clan owner can use that command.");
+
+        if (command.Name == DiscordCommands.Export && exports is not null)
+        {
+            // Building and DMing the file can outlast Discord's 3 seconds, so acknowledge now and edit the reply when done.
+            exports.Start(discordId, interaction["token"]?.GetValue<string>() ?? "");
+            return new JsonObject { ["type"] = DeferredChannelMessage, ["data"] = new JsonObject { ["flags"] = EphemeralFlag } };
+        }
 
         return command.Name == DiscordCommands.WhoAmI ? Reply(WhoAmI(member)) : Reply("I don't know that command.");
     }

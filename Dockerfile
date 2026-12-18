@@ -23,6 +23,9 @@ FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:10.0
 
 WORKDIR /app
 COPY --from=build /app .
+# The commit this image was built from: CI overwrites build-id.txt before `wrangler deploy`, and
+# the Worker compares it with its own BUILD_ID to catch a container running an older image.
+COPY build-id.txt /app/build-id.txt
 
 # Plain HTTP on 8080; TLS ends at Cloudflare. FORWARDEDHEADERS_ENABLED makes the API trust the
 # X-Forwarded-Proto the Worker sends, so it sees requests as HTTPS and UseHttpsRedirection is a
