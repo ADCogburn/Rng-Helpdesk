@@ -11,17 +11,14 @@ import { DurableObject } from 'cloudflare:workers'
 
 const API_PORT = 8080
 // Every request goes to one Durable Object, which owns the one container. The object is named
-// after the deployed build (BUILD_ID, the commit CI deploys), so each deploy starts a fresh object
-// and therefore a fresh container on the new image. This is deliberate: an object that is already
-// running keeps executing the Worker code it was created with (its container monitor keeps it
-// alive), so after a deploy it can't tell the container is outdated. The previous deploy's object
-// gets no more requests; its container stops after its inactivity timeout. Without a BUILD_ID
-// (local runs) the fixed name below is used.
-const LOCAL_CONTAINER_NAME = 'api-local'
-
+// after the Worker version (CF_VERSION_METADATA.id), so every new version starts a fresh object and
+// therefore a fresh container: a code deploy gets the new image, and a secret or variable change
+// (which is also a new version) gets the new environment and re-registers the Discord commands.
+// This is deliberate: an object that is already running keeps executing the Worker code it was
+// created with (its container monitor keeps it alive), so it can't tell it is outdated. The previous
+// version's object gets no more requests; its container stops after its inactivity timeout.
 function containerName(env: Env): string {
-  const build: string = env.BUILD_ID
-  return build ? `api-${build.slice(0, 12)}` : LOCAL_CONTAINER_NAME
+  return `api-${env.CF_VERSION_METADATA.id.slice(0, 12)}`
 }
 // After this many failed starts in a row the Worker stops starting containers for a cooldown and
 // answers 503 with the last failure reason, so a build that cannot start doesn't restart in a loop.
@@ -47,6 +44,7 @@ export class ApiContainer extends DurableObject<Env> {
   private lastStartFailure: { at: number; reason: string } | undefined
   private lastExit: string | undefined
   private verifiedBuild: string | undefined
+  private ready = false
   private verifying: Promise<void> | undefined
   private firstBuildMismatch = 0
   private lastBuildRestart = 0
@@ -148,10 +146,39 @@ export class ApiContainer extends DurableObject<Env> {
     }
   }
 
+  /** True when a request would be answered at once: the container runs and has passed its health check. */
+  isWarm(): boolean {
+    return this.ready && this.ctx.container?.running === true
+  }
+
+  /** Starts the container in the background without waiting; for a request that has already been answered. */
+  warm(): void {
+    void this.startShared().catch((error: unknown) => console.error('Background warm-up failed:', error))
+  }
+
+  /**
+   * Hands a Discord interaction that Discord has already been answered for (with a "thinking" reply)
+   * to the container once it is ready, and returns at once. The API then edits that reply itself.
+   */
+  deferInteraction(body: string, headers: Record<string, string>): void {
+    void (async () => {
+      await this.startShared()
+      await this.ensureCurrentBuild()
+      const response = await this.ctx.container!.getTcpPort(API_PORT).fetch('http://container/discord/interactions', {
+        method: 'POST',
+        headers: { ...headers, 'x-deferred-interaction': '1', 'x-forwarded-proto': 'https' },
+        body,
+      })
+      if (!response.ok) console.error(`Deferred Discord interaction answered ${response.status}`)
+      await response.body?.cancel()
+    })().catch((error: unknown) => console.error('Deferred Discord interaction failed:', error))
+  }
+
   private async startShared(): Promise<void> {
     // Share one startup across concurrent requests; retry on the next request if it failed.
     this.starting ??= this.startAndWaitUntilReady()
       .then(() => {
+        this.ready = true
         this.consecutiveStartFailures = 0
         this.lastStartFailure = undefined
       })
@@ -301,6 +328,7 @@ export class ApiContainer extends DurableObject<Env> {
       .container!.monitor()
       .then((exit) => {
         this.lastExit = JSON.stringify(exit) ?? 'exited'
+        this.ready = false
         this.verifiedBuild = undefined
         console.log(`API container exited: ${JSON.stringify(exit)}`)
       })
@@ -312,9 +340,88 @@ export class ApiContainer extends DurableObject<Env> {
   }
 }
 
+const DISCORD_PING = 1
+const DISCORD_APPLICATION_COMMAND = 2
+const DISCORD_EPHEMERAL = 64
+// Commands whose answer is a modal can't be deferred: Discord wants the modal as the first reply.
+const NON_DEFERRABLE_COMMANDS = new Set(['apply'])
+
+function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(new ArrayBuffer(hex.length / 2))
+  for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16)
+  return bytes
+}
+
+async function validDiscordSignature(request: Request, body: string, publicKeyHex: string): Promise<boolean> {
+  const signature = request.headers.get('x-signature-ed25519')
+  const timestamp = request.headers.get('x-signature-timestamp')
+  if (!signature || !timestamp || !/^[0-9a-fA-F]{128}$/.test(signature) || !/^[0-9a-fA-F]{64}$/.test(publicKeyHex.trim()))
+    return false
+  const key = await crypto.subtle.importKey('raw', hexToBytes(publicKeyHex.trim()), { name: 'Ed25519' }, false, ['verify'])
+  return crypto.subtle.verify('Ed25519', key, hexToBytes(signature), new TextEncoder().encode(timestamp + body))
+}
+
+function json(value: unknown): Response {
+  return new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } })
+}
+
+/**
+ * Discord gives a slash command 3 seconds, and a cold container takes longer. So this checks Discord's
+ * signature itself and, when the container is not warm, answers at once ("thinking") and lets the
+ * container finish the job and edit the reply. A warm container is called directly, as before.
+ * Returns undefined to fall through to the plain forward (not configured, or not a call it can judge).
+ */
+async function handleDiscordInteraction(request: Request, env: Env, ctx: ExecutionContext): Promise<Response | undefined> {
+  const publicKey: string = env.DISCORD_PUBLIC_KEY ?? ''
+  if (!publicKey) return undefined
+
+  const body = await request.clone().text()
+  if (!(await validDiscordSignature(request, body, publicKey)))
+    return new Response('invalid request signature', { status: 401 })
+
+  let interaction: { type?: number; data?: { name?: string } }
+  try {
+    interaction = JSON.parse(body)
+  } catch {
+    return undefined
+  }
+  if (interaction.type === DISCORD_PING) return json({ type: 1 })
+
+  const stub = env.API.getByName(containerName(env))
+  if (await stub.isWarm()) return undefined
+
+  const command = interaction.type === DISCORD_APPLICATION_COMMAND ? interaction.data?.name : undefined
+  if (command && !NON_DEFERRABLE_COMMANDS.has(command)) {
+    const headers: Record<string, string> = {
+      'content-type': 'application/json',
+      'x-signature-ed25519': request.headers.get('x-signature-ed25519') ?? '',
+      'x-signature-timestamp': request.headers.get('x-signature-timestamp') ?? '',
+    }
+    ctx.waitUntil(Promise.resolve(stub.deferInteraction(body, headers)))
+    return json({ type: 5, data: { flags: DISCORD_EPHEMERAL } })
+  }
+
+  // A modal or button can't wait for a cold start: say so, and wake the container for the retry.
+  ctx.waitUntil(Promise.resolve(stub.warm()))
+  return json({
+    type: 4,
+    data: { content: 'The site was asleep and is starting up. Please try again in about a minute.', flags: DISCORD_EPHEMERAL },
+  })
+}
+
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     const url = new URL(request.url)
+
+    if (request.method === 'POST' && url.pathname === '/api/discord/interactions') {
+      try {
+        const answered = await handleDiscordInteraction(request, env, ctx)
+        if (answered) return answered
+      } catch (error) {
+        // Fall back to the plain forward: the API checks the signature again.
+        console.error('Discord interaction pre-check failed:', error)
+      }
+    }
 
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
       url.pathname = url.pathname.slice('/api'.length) || '/'

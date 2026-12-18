@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
+using System.Text.Json.Nodes;
 using RngHelpdesk.Api.Discord;
+using RngHelpdesk.Api.Discord.Applications;
 
 namespace RngHelpdesk.Api.Controllers;
 
@@ -11,7 +13,9 @@ namespace RngHelpdesk.Api.Controllers;
 public sealed class DiscordInteractionsController(
     IOptions<DiscordOptions> options,
     IDiscordSignatureVerifier verifier,
-    DiscordInteractionHandler handler) : ControllerBase
+    DiscordInteractionHandler handler,
+    IDiscordApi discordApi,
+    ILogger<DiscordInteractionsController> logger) : ControllerBase
 {
     [HttpPost]
     [AllowAnonymous]
@@ -29,6 +33,41 @@ public sealed class DiscordInteractionsController(
             return Unauthorized();
 
         var response = await handler.HandleAsync(System.Text.Encoding.UTF8.GetString(body), cancellationToken);
-        return response is null ? BadRequest() : Content(response.ToJsonString(), "application/json");
+        if (response is null)
+            return BadRequest();
+
+        // The Worker already answered Discord ("thinking") while this container started, so the answer
+        // is delivered by editing that reply instead of by this response.
+        if (Request.Headers["X-Deferred-Interaction"] == "1")
+        {
+            await CompleteDeferredAsync(System.Text.Encoding.UTF8.GetString(body), response, cancellationToken);
+            return NoContent();
+        }
+
+        return Content(response.ToJsonString(), "application/json");
     }
+
+    private async Task CompleteDeferredAsync(string body, JsonObject response, CancellationToken ct)
+    {
+        var token = JsonNode.Parse(body)?["token"]?.GetValue<string>();
+        var type = response["type"]?.GetValue<int>();
+        if (string.IsNullOrEmpty(token) || type == DeferredChannelMessage)
+            return; // a deferred reply (/export) edits its own answer when done
+
+        try
+        {
+            // Only a plain message can be shown here; anything else (a modal) needs a fresh interaction.
+            var edit = type == ChannelMessage && response["data"] is JsonObject data
+                ? new JsonObject { ["content"] = data["content"]?.DeepClone(), ["embeds"] = data["embeds"]?.DeepClone(), ["components"] = data["components"]?.DeepClone() }
+                : new JsonObject { ["content"] = "The site was asleep when you asked. Please run the command again." };
+            await discordApi.EditOriginalResponseAsync(token, edit, ct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Could not edit the deferred Discord reply");
+        }
+    }
+
+    private const int ChannelMessage = 4;
+    private const int DeferredChannelMessage = 5;
 }
