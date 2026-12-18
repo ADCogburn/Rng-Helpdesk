@@ -21,8 +21,7 @@ warns that edits apply after an API restart).
 - Stack: **React 19 + Vite + TypeScript (strict) + Tailwind CSS v4 + React Router + TanStack
   Query**, Vitest + Testing Library for tests. App lives in **`web/`** (old `RngHelpdesk.Website/`,
   `RngHelpdesk.Web/`, `web/` leftovers were deleted).
-- Landing page data comes from **new anonymous `/public/*` endpoints** (stats, rank ladder,
-  leaderboard). No Discord IDs or Discord usernames are exposed publicly — RSN, rank, points only.
+- Landing page data comes from **new anonymous `/public/*` endpoints** (stats, rank ladder). No Discord IDs or Discord usernames are exposed publicly — RSN, rank, points only.
 - `ulong` IDs (Discord snowflakes) are **serialized as JSON strings** API-wide. They exceed
   `Number.MAX_SAFE_INTEGER`; as numbers they are silently corrupted by any JS client. The API must
   also accept them as strings (and numbers, for backwards compat) on input.
@@ -139,8 +138,7 @@ projects green. Every frontend task: `npm run build`, `npm run lint`, `npm test`
   converter. Done when: `GET /users` returns `"id":"123456789012345678"`.
 - **B2 (S) — public endpoints.** Contracts (`Contracts/Public/...` queries + responses matching the
   table above), Operations query handlers reading `IUserSummaryReadStore` + `IRankThresholdProvider`,
-  `PublicController` with `[AllowAnonymous]`, route `public`. Leaderboard: active users with ≥1 RSN,
-  ordered by points desc then RSN, first RSN shown, `top` clamped 1..100 default 25. Overview counts
+  `PublicController` with `[AllowAnonymous]`, route `public`. Overview counts
   active users only; distribution covers every point-based rank (zero counts included). Tests in
   Operations.Tests and Api.Tests following existing patterns (ADR-0004: add Postgres-tier tests only
   if the existing query handlers have them).
