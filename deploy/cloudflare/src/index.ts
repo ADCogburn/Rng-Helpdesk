@@ -10,11 +10,13 @@
 import { DurableObject } from 'cloudflare:workers'
 
 const API_PORT = 8080
-// The one Durable Object every request goes to. Changing the name moves all traffic to a fresh
-// object, which must start a new container from the current image; the old object's container
-// then gets no requests and stops after its inactivity timeout. 'api' was retired after a deploy
-// left its container serving the previous image (see replaceIfOutdated).
+// The one Durable Object every request goes to. Do not rename it to force a fresh container:
+// replaceIfOutdated and the unhealthy-container restart below do that in place.
 const CONTAINER_NAME = 'api-v8'
+// After this many failed starts in a row the Worker stops starting containers for a cooldown and
+// answers 503 with the last failure reason, so a build that cannot start doesn't restart in a loop.
+const MAX_CONSECUTIVE_START_FAILURES = 3
+const START_FAILURE_COOLDOWN_MS = 60_000
 // Startup = .NET boot + full event replay into the projections; the API only listens after that.
 const READY_TIMEOUT_MS = 240_000
 const READY_PROBE_INTERVAL_MS = 200
@@ -25,6 +27,9 @@ const STARTED_BY_VERSION_KEY = 'containerStartedByVersion'
 export class ApiContainer extends DurableObject<Env> {
   private starting: Promise<void> | undefined
   private monitoring: Promise<void> | undefined
+  private consecutiveStartFailures = 0
+  private lastStartFailure: { at: number; reason: string } | undefined
+  private lastExit: string | undefined
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
@@ -45,10 +50,39 @@ export class ApiContainer extends DurableObject<Env> {
   }
 
   override async fetch(request: Request): Promise<Response> {
+    const failure = this.lastStartFailure
+    if (
+      failure &&
+      this.consecutiveStartFailures >= MAX_CONSECUTIVE_START_FAILURES &&
+      Date.now() - failure.at < START_FAILURE_COOLDOWN_MS
+    ) {
+      // Don't start yet another container for a build that keeps failing.
+      throw new Error(`API failed to start ${this.consecutiveStartFailures} times; last: ${failure.reason}`)
+    }
     // Share one startup across concurrent requests; retry on the next request if it failed.
-    this.starting ??= this.startAndWaitUntilReady().finally(() => {
-      this.starting = undefined
-    })
+    this.starting ??= this.startAndWaitUntilReady()
+      .then(() => {
+        this.consecutiveStartFailures = 0
+        this.lastStartFailure = undefined
+      })
+      .catch(async (error: unknown) => {
+        this.consecutiveStartFailures++
+        const reason = error instanceof Error ? error.message : String(error)
+        this.lastStartFailure = { at: Date.now(), reason }
+        // A container that is running but never became healthy would otherwise be probed again
+        // by the next request. Destroy it so that request starts a fresh one.
+        const container = this.ctx.container
+        if (container?.running) {
+          console.error(`Destroying the unhealthy API container: ${reason}`)
+          await container.destroy().catch((destroyError: unknown) =>
+            console.error('Destroying the unhealthy API container failed:', destroyError),
+          )
+        }
+        throw error
+      })
+      .finally(() => {
+        this.starting = undefined
+      })
     await this.starting
 
     const url = new URL(request.url)
@@ -142,7 +176,7 @@ export class ApiContainer extends DurableObject<Env> {
       await scheduler.wait(READY_PROBE_INTERVAL_MS)
     }
     throw new Error(
-      `API container did not become ready on port ${API_PORT} within ${READY_TIMEOUT_MS} ms (container running: ${container.running}; last probe: ${lastProbe})`,
+      `API container did not become ready on port ${API_PORT} within ${READY_TIMEOUT_MS} ms (container running: ${container.running}; last exit: ${this.lastExit ?? 'none'}; last probe: ${lastProbe}). The container's own log (Cloudflare dashboard, Containers) has the startup error.`,
     )
   }
 
@@ -178,7 +212,10 @@ export class ApiContainer extends DurableObject<Env> {
     if (this.monitoring) return
     this.monitoring = this.ctx
       .container!.monitor()
-      .then((exit) => console.log(`API container exited: ${JSON.stringify(exit)}`))
+      .then((exit) => {
+        this.lastExit = JSON.stringify(exit) ?? 'exited'
+        console.log(`API container exited: ${JSON.stringify(exit)}`)
+      })
       .catch((error: unknown) => console.error('API container failed:', error))
       .finally(() => {
         this.monitoring = undefined
@@ -203,7 +240,12 @@ export default {
         return await env.API.getByName(CONTAINER_NAME).fetch(forwarded)
       } catch (error) {
         console.error('API request failed:', error)
-        return new Response('The API is unavailable. Try again in a moment.', { status: 503 })
+        // Say why, in a short form for anonymous callers: the reason is built from exit codes and
+        // probe results only, never from configuration or the container's output.
+        const reason = error instanceof Error ? error.message.slice(0, 300) : 'unknown error'
+        return new Response(`The API is unavailable. Try again in a moment.\n\nReason: ${reason}`, {
+          status: 503,
+        })
       }
     }
 

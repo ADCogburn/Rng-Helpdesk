@@ -5,7 +5,7 @@ outside Cloudflare (Neon is assumed below; any Postgres works).
 
 ```
 browser ──► Worker "rnghelpdesk"
-              ├─ /api/*  ──► strips /api ──► Durable Object "api-v6" ──► RngHelpdesk.Api container (:8080)
+              ├─ /api/*  ──► strips /api ──► Durable Object "api-v8" ──► RngHelpdesk.Api container (:8080)
               └─ else    ──► web/dist static assets (index.html fallback for client routes)
 RngHelpdesk.Api container ──► Postgres (Neon) over the internet
 ```
@@ -55,6 +55,14 @@ exported or in user-secrets, or a later plain `database update` would target pro
 This also seeds the rank thresholds. Repeat it whenever a PR adds a migration, **before** that
 PR's code reaches `master`.
 
+**The deploy enforces this.** Before `wrangler deploy`, the workflow
+(`.github/scripts/check-migrations.sh`) compares every migration class in
+`RngHelpdesk.Infrastructure/Migrations` with the rows in `"__EFMigrationsHistory"` and fails,
+naming the missing ones, if any isn't applied. Nothing is deployed in that case. So when a PR adds
+a migration: write its SQL so it ends by inserting the migration id into `"__EFMigrationsHistory"`
+(`dotnet ef migrations script` output does), run it in Neon, then merge. If you merged first,
+run the SQL and re-run the failed workflow (**Actions → Deploy to Cloudflare → Re-run**).
+
 **Onyx and Zenyte are staff ranks, not point ranks.** The migration that removes their thresholds
 makes every member who held Onyx or Zenyte by points show as Dragonstone after the API restarts.
 Before deploying, assign anyone who should stay at one of those ranks the matching staff rank
@@ -69,6 +77,10 @@ the API so the projections replay.
 In the repo's **Settings → Secrets and variables → Actions**, add:
 
 - `CLOUDFLARE_ACCOUNT_ID`: from the Cloudflare dashboard (Workers & Pages overview, right side).
+- `MIGRATION_CHECK_DATABASE_URL`: a **read-only** Postgres URL
+  (`postgresql://user:pass@host/db?sslmode=require`) the deploy uses to confirm migrations are
+  applied before it deploys. Use the `backup_reader` role (`migrations/pr156-backup-reader-role.sql`)
+  or any role that can `SELECT` from `"__EFMigrationsHistory"`; never a role that can write.
 - `CLOUDFLARE_API_TOKEN`: create one under **User settings → API tokens** from the
   "Edit Cloudflare Workers" template. The template adds Zone, Account and User policies:
   - **Account policy** (pencil): include your account, and make sure its permissions include
@@ -130,15 +142,13 @@ address; the site is unreachable until one is attached.
 
 ## Day to day
 
-- **Deploy:** merge a PR into `master`. Apply any new migrations first (step 3).
-- **Check that a deploy reached the API.** `ApiContainer.replaceIfOutdated` is meant to replace a
-  container that an older Worker version started, but on the first deploy that shipped it the
-  running container kept serving the previous image. Until that is understood, after a deploy
-  that changes the API, confirm a new endpoint answers (or that **Containers → Instances** shows
-  a fresh start). If it doesn't, change `CONTAINER_NAME` in `deploy/cloudflare/src/index.ts`
-  (for example `api-v4` → `api-v5`) and deploy: all traffic moves to a new Durable Object, which
-  starts the current image, and the old container stops once idle. The Worker logs an
-  `ApiContainer starting: …` line each time the object starts, to help diagnose this.
+- **Deploy:** merge a PR into `master`. Apply any new migrations first (step 3); the deploy job fails if you didn't.
+- **A deploy replaces the API container.** `ApiContainer.replaceIfOutdated` stops a container
+  that an older Worker version started, so there is no name to bump. A container that never
+  answers `/health` is destroyed, and after 3 failed starts in a row the Worker waits 60 s before
+  trying again. The 503 body says why (exit result, last probe error); the container's own log
+  (**Containers → instance → Logs**) has the startup exception. If a deploy still looks stale,
+  check the `ApiContainer starting: …` line in the Worker log.
 - **Rank threshold edits only take effect when the container starts.** The running container
   keeps the thresholds it loaded until it sleeps (no traffic for `CONTAINER_IDLE_MINUTES`) or the
   next deploy.

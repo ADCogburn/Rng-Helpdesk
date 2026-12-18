@@ -328,7 +328,11 @@ builder.Services.AddScoped<ProjectionRunner>(sp =>
         GetProjectionInstances(sp),
         (projection, position, ex) => sp.GetRequiredService<ILoggerFactory>()
             .CreateLogger<ProjectionRunner>()
-            .LogError(ex, "Projection {Projection} failed on event at global position {Position}; the event is skipped for it", projection, position)));
+            .LogError(ex, "Projection {Projection} failed on event at global position {Position}; the event is skipped for it", projection, position),
+        (stored, ex) => sp.GetRequiredService<ILoggerFactory>()
+            .CreateLogger<ProjectionRunner>()
+            .LogError(ex, "Unreadable stored event skipped during replay: stream {StreamType}/{StreamId}, version {StreamVersion}, global position {Position}, type {EventType}",
+                stored.StreamType, stored.StreamId, stored.StreamVersion, stored.GlobalPosition, stored.EventType)));
 
 // Register the mapped Domain Events -> String names for permanent linkage, even if the classes change over time.
 var registry = EventStoreRegistration.CreateRegistry();

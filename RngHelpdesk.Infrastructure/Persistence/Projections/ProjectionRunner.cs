@@ -13,6 +13,7 @@ public sealed class ProjectionRunner
     private readonly IProjectionCheckpointStore _checkpoints;
     private readonly IEnumerable<object> _projectionInstances;
     private readonly Action<string, long, Exception>? _onHandlerError;
+    private readonly Action<StoredEvent, Exception>? _onUnreadableEvent;
 
     private readonly ConcurrentDictionary<Type, List<(object instance, MethodInfo method, string projectionName)>> _dispatchMap = new();
 
@@ -21,8 +22,10 @@ public sealed class ProjectionRunner
         EventTypeRegistry registry,
         IProjectionCheckpointStore checkpoints,
         IEnumerable<object> projectionInstances,
-        Action<string, long, Exception>? onHandlerError = null)
+        Action<string, long, Exception>? onHandlerError = null,
+        Action<StoredEvent, Exception>? onUnreadableEvent = null)
     {
+        _onUnreadableEvent = onUnreadableEvent;
         _onHandlerError = onHandlerError;
         _eventStore = eventStore;
         _registry = registry;
@@ -56,11 +59,25 @@ public sealed class ProjectionRunner
             {
                 ct.ThrowIfCancellationRequested();
 
-                var clrType = _registry.GetType(stored.EventType);
-                if (!TryGetHandlersFor(projectionName, clrType, out var handlers))
-                    continue;
+                IEvent deserializedEvent;
+                List<(object instance, MethodInfo method, string projectionName)> handlers;
+                try
+                {
+                    var clrType = _registry.GetType(stored.EventType);
+                    if (!TryGetHandlersFor(projectionName, clrType, out handlers))
+                        continue;
 
-                var deserializedEvent = StoredEventDeserializer.Deserialize(stored, clrType);
+                    deserializedEvent = StoredEventDeserializer.Deserialize(stored, clrType);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // An event that cannot be read is skipped, not fatal: one bad stored event must
+                    // not stop the API from starting. This projection misses it, and the checkpoint
+                    // advances like it does for a handler that throws.
+                    _onUnreadableEvent?.Invoke(stored, ex);
+                    await _checkpoints.SavePositionAsync(projectionName, stored.GlobalPosition);
+                    continue;
+                }
 
                 foreach (var (instance, method, _) in handlers)
                 {
