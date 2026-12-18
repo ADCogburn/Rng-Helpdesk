@@ -44,21 +44,38 @@ public class DiscordInteractionTests
     ];
 
     private static (DiscordInteractionsController Controller, ApiTestFixture Fixture) Build(
-        string body, string? signature, string? timestamp = Timestamp, bool configured = true)
+        string body, string? signature, string? timestamp = Timestamp, bool configured = true, RecordingApi? api = null,
+        bool deferred = false)
     {
         var fixture = new ApiTestFixture();
         var options = Options(configured);
         var controller = new DiscordInteractionsController(
             options,
             new Ed25519DiscordSignatureVerifier(options),
-            new DiscordInteractionHandler(fixture.UserSummaryProjection, TestCommands));
+            new DiscordInteractionHandler(fixture.UserSummaryProjection, TestCommands),
+            api ?? new RecordingApi(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<DiscordInteractionsController>.Instance);
 
         var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
         http.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body));
         if (signature is not null) http.Request.Headers["X-Signature-Ed25519"] = signature;
         if (timestamp is not null) http.Request.Headers["X-Signature-Timestamp"] = timestamp;
+        if (deferred) http.Request.Headers["X-Deferred-Interaction"] = "1";
         controller.ControllerContext = new ControllerContext { HttpContext = http };
         return (controller, fixture);
+    }
+
+    private sealed class RecordingApi : RngHelpdesk.Api.Discord.Applications.IDiscordApi
+    {
+        public List<(string Token, JsonObject Message)> Edits { get; } = [];
+        public Task<string> PostChannelMessageAsync(string channelId, JsonObject message, CancellationToken ct) => Task.FromResult("m");
+        public Task EditOriginalResponseAsync(string interactionToken, JsonObject message, CancellationToken ct)
+        {
+            Edits.Add((interactionToken, message));
+            return Task.CompletedTask;
+        }
+        public Task FollowUpAsync(string interactionToken, string content, CancellationToken ct) => Task.CompletedTask;
+        public Task<bool> TrySendDirectMessageAsync(ulong userId, string content, CancellationToken ct) => Task.FromResult(true);
     }
 
     private static JsonObject Json(IActionResult result) =>
@@ -131,6 +148,23 @@ public class DiscordInteractionTests
     {
         var handler = new DiscordInteractionHandler(fixture.UserSummaryProjection, TestCommands);
         return (await handler.HandleAsync(body, default))!;
+    }
+
+    [Fact]
+    public async Task Deferred_command_edits_the_original_reply_instead_of_answering_inline()
+    {
+        var body = "{\"type\":2,\"token\":\"tok123\",\"data\":{\"name\":\"whoami\"},\"member\":{\"user\":{\"id\":\"510\"}}}";
+        var api = new RecordingApi();
+        var (controller, fixture) = Build(body, Sign(Timestamp, body), api: api, deferred: true);
+        await fixture.CreateAndDispatchUserAsync(1, TestUsers.ValidDiscordAccount(510), [new RunescapeAccount("Gamma")]);
+
+        var result = await controller.Post(default);
+
+        Assert.IsType<NoContentResult>(result);
+        var edit = Assert.Single(api.Edits);
+        Assert.Equal("tok123", edit.Token);
+        Assert.Contains("Gamma", edit.Message["content"]!.GetValue<string>());
+        Assert.Null(edit.Message["flags"]);
     }
 
     [Fact]

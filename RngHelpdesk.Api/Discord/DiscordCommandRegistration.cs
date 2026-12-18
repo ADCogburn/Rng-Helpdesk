@@ -20,7 +20,11 @@ public sealed class DiscordCommandRegistrar(
         request.Headers.Authorization = new AuthenticationHeaderValue("Bot", settings.BotToken);
 
         using var response = await http.SendAsync(request, ct);
-        response.EnsureSuccessStatusCode();
+        if (!response.IsSuccessStatusCode)
+        {
+            var detail = await response.Content.ReadAsStringAsync(ct);
+            throw new HttpRequestException($"Discord answered {(int)response.StatusCode}: {(detail.Length > 500 ? detail[..500] : detail)}");
+        }
     }
 }
 
@@ -38,15 +42,22 @@ public sealed class DiscordCommandRegistrationService(
             return;
         }
 
-        try
+        // A failed attempt (Discord hiccup, rate limit) is retried, since a container only registers when it starts.
+        TimeSpan[] waits = [TimeSpan.Zero, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)];
+        for (var attempt = 0; attempt < waits.Length; attempt++)
         {
-            using var scope = scopes.CreateScope();
-            await scope.ServiceProvider.GetRequiredService<DiscordCommandRegistrar>().RegisterAsync(stoppingToken);
-            logger.LogInformation("Registered Discord slash commands.");
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            logger.LogWarning(ex, "Could not register Discord slash commands; continuing without.");
+            try
+            {
+                await Task.Delay(waits[attempt], stoppingToken);
+                using var scope = scopes.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<DiscordCommandRegistrar>().RegisterAsync(stoppingToken);
+                logger.LogInformation("Registered {Count} Discord slash commands.", DiscordCommands.All.Count);
+                return;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Could not register Discord slash commands (attempt {Attempt} of {Max}).", attempt + 1, waits.Length);
+            }
         }
     }
 }

@@ -45,9 +45,9 @@ stripped, to a single `RngHelpdesk.Api` container built from the root `Dockerfil
 external. The Worker routes every request to one Durable Object, so exactly one API instance runs,
 which the in-memory projections require. Keep it that way. The container sleeps when idle and
 cold-starts on the next request; the Worker waits on `GET /health`, which answers only after
-projection replay. The Worker names the Durable Object after the deployed commit (`containerName`, from `BUILD_ID`),
-so every deploy starts a fresh object and container on the new image: a running object keeps its
-old Worker code, so it can't replace its own container. `ApiContainer.replaceIfOutdated` replaces a running container after a Worker version change, and
+projection replay. The Worker names the Durable Object after its own version (`containerName`, from `CF_VERSION_METADATA`),
+so every deploy and every secret or variable change starts a fresh object and container (new image, new environment, Discord commands re-registered at start): a running object keeps its
+old Worker code, so it can't replace its own container. For Discord, the Worker checks the Ed25519 signature itself (`DISCORD_PUBLIC_KEY`), answers PING, and while the container is cold answers a slash command with a deferred reply and hands it to the container with `X-Deferred-Interaction: 1`, whose controller then edits that reply; `/apply` and buttons get a "starting up, try again" message instead because a modal can't be deferred. `ApiContainer.replaceIfOutdated` replaces a running container after a Worker version change, and
 `ensureCurrentBuild` then checks that the container's `GET /build-id` (the commit CI wrote to
 `build-id.txt` before building the image) equals the Worker's `BUILD_ID` (`wrangler deploy --var`),
 replacing it when it doesn't, at most every 5 minutes for 30 minutes after the first mismatch (the image can arrive after the Worker) (never bump a name by hand); a container that never becomes healthy is destroyed

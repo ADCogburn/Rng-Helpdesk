@@ -163,11 +163,16 @@ address; the site is unreachable until one is attached.
 ## Day to day
 
 - **Deploy:** merge a PR into `master`. Apply any new migrations first (step 3); the deploy job fails if you didn't.
-- **Every deploy starts a new container.** The Durable Object is named `api-<first 12 chars of the
-  commit>` (`BUILD_ID`), so the first request after a deploy cold-starts a container on the new image
-  (a running object keeps the Worker code it was created with, which is why replacing in place
-  failed). Old objects and their containers just go idle; **Containers → instances** lists them all
-  (cleanup is optional). The Worker below still verifies the build.
+- **Every Worker version starts a new container.** The Durable Object is named `api-<first 12
+  chars of the Worker version id>`, so a deploy, `wrangler secret put` or a variable change cold-starts
+  a container on the new image and environment on its first request (a running object keeps the
+  Worker code it was created with, which is why replacing in place failed). Old objects and their
+  containers just go idle; **Containers → instances** lists them all (cleanup is optional). A
+  rollback also changes the version, so it starts a container too.
+- **Discord cold starts.** Discord allows a slash command 3 seconds, a cold container needs longer.
+  The Worker verifies Discord's signature, and while the container is not warm answers `/whoami` and
+  `/export` with a "thinking" reply, then the container edits it; `/apply` and buttons get a
+  "starting up, try again" message. A container registers the slash commands when it starts (4 tries).
 - **The Worker verifies the container.** After a replace the Worker
   compares the container's `GET /build-id` with the commit CI deployed (`BUILD_ID`) and replaces a
   container on an older image, retrying every 5 minutes for 30 minutes since the image can land after the Worker (Worker log: `API container runs build …`). Local `docker build`
