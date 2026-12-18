@@ -138,13 +138,13 @@ const COPY: Record<Action, { title: string; description: string; label: string; 
   },
   deactivate: {
     title: 'Deactivate this member?',
-    description: 'They will be hidden from the public leaderboard and counts.',
+    description: 'They will be hidden from the public counts.',
     label: 'Deactivate',
     done: 'Member deactivated.',
   },
   reactivate: {
     title: 'Reactivate this member?',
-    description: 'They will count towards the public leaderboard and totals again.',
+    description: 'They will count towards the public totals again.',
     label: 'Reactivate',
     done: 'Member reactivated.',
   },

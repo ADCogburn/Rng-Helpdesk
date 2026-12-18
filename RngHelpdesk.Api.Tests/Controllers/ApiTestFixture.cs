@@ -131,9 +131,6 @@ internal sealed class ApiTestFixture
     public GetPublicRanksHandler CreateGetPublicRanksHandler()
         => new(RankThresholdProvider);
 
-    public GetPublicLeaderboardHandler CreateGetPublicLeaderboardHandler()
-        => new(UserSummaryProjection);
-
     public InMemoryBigDropStore BigDrops { get; } = new();
 
     public GetPublicBigDropsHandler CreateGetPublicBigDropsHandler()

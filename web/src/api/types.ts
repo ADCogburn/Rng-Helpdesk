@@ -181,15 +181,6 @@ export interface PublicOverviewResponse {
 export interface PublicRanksResponse {
   ranks: RankThreshold[]
 }
-export interface LeaderboardEntry {
-  position: number
-  runescapeUsername: string
-  rank: Rank
-  clanPoints: number
-}
-export interface PublicLeaderboardResponse {
-  entries: LeaderboardEntry[]
-}
 export interface BigDrop {
   runescapeUsername: string
   /** Null when the RSN is no longer linked to an active member. */

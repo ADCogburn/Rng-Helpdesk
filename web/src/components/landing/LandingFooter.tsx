@@ -18,11 +18,6 @@ export function LandingFooter() {
             </a>
           </li>
           <li>
-            <a href="#leaderboard" className="hover:text-fg transition">
-              Leaderboard
-            </a>
-          </li>
-          <li>
             <a
               href={clan.discordInviteUrl}
               target="_blank"

@@ -118,40 +118,4 @@ public class PublicHandlerTests
         Assert.Equal(RankRef.Point(12, "Dragonstone"), result.Value.Ranks[^1].Rank);
         Assert.Equal(result.Value.Ranks.OrderBy(r => r.PointsRequired).ToList(), result.Value.Ranks);
     }
-
-    // -- Leaderboard --
-
-    [Fact]
-    public async Task Leaderboard_OrdersByPointsThenRsn_AndExcludesInactiveAndRsnLess()
-    {
-        await CreateMemberAsync(101, "Zed", points: 50);
-        await CreateMemberAsync(102, "Amy", points: 50);
-        await CreateMemberAsync(103, "Top", points: 200);
-        await CreateMemberAsync(104, null, points: 999);
-        await CreateMemberAsync(105, "Gone", points: 999, active: false);
-        var handler = new GetPublicLeaderboardHandler(_fixture.UserSummaryProjection);
-
-        var result = await handler.Handle(new GetPublicLeaderboardQuery());
-
-        Assert.Equal(ResultStatus.Success, result.Status);
-        Assert.Equal(["Top", "Amy", "Zed"], result.Value!.Entries.Select(e => e.RunescapeUsername));
-        Assert.Equal([1, 2, 3], result.Value.Entries.Select(e => e.Position));
-        Assert.Equal(200, result.Value.Entries[0].ClanPoints);
-    }
-
-    [Theory]
-    [InlineData(0, 1)]
-    [InlineData(-5, 1)]
-    [InlineData(2, 2)]
-    [InlineData(1000, 3)]
-    public async Task Leaderboard_ClampsTop(int top, int expectedCount)
-    {
-        for (ulong i = 1; i <= 3; i++)
-            await CreateMemberAsync(100 + i, $"Player{i}", points: (int)i);
-        var handler = new GetPublicLeaderboardHandler(_fixture.UserSummaryProjection);
-
-        var result = await handler.Handle(new GetPublicLeaderboardQuery { Top = top });
-
-        Assert.Equal(expectedCount, result.Value!.Entries.Count);
-    }
 }

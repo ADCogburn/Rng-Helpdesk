@@ -7,7 +7,6 @@ import { AccountNavActions } from './AccountNavActions'
 
 const sectionLinks = [
   { href: '#ranks', label: 'Ranks' },
-  { href: '#leaderboard', label: 'Leaderboard' },
   { href: '#join', label: 'Join' },
 ]
 

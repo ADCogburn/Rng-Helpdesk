@@ -6,7 +6,7 @@ reviewed + committed by the orchestrator. **Workers never commit, push, or open 
 
 ## Goals
 
-1. A beautiful, public **landing page** for the clan — live stats, the rank ladder, a leaderboard,
+1. A beautiful, public **landing page** for the clan — live stats, the rank ladder,
    and a "join us" call to action.
 2. A proper **login** (JWT via `POST /auth/login`), and an **admin console** for `AdminPlus` roles
    that covers every admin capability the API exposes.
@@ -41,7 +41,6 @@ Errors: `400` body is a plain string (handler error) or a ValidationProblemDetai
 | POST | `/auth/change-password` | any JWT | `{currentPassword,newPassword}` → 204 (added in B3) |
 | GET | `/public/overview` | anon | → `{activeMemberCount,totalClanPoints,rankDistribution:[{rank,count}]}` (B2) |
 | GET | `/public/ranks` | anon | → `{ranks:[{rank,pointsRequired}]}` ascending (B2) |
-| GET | `/public/leaderboard?top=25` | anon | → `{entries:[{position,runescapeUsername,rank,clanPoints}]}` (B2) |
 | GET | `/users` | AdminPlus | → `{totalCount, users: GetUserResponse[]}` |
 | GET | `/users/{id}` | AdminPlus | → `GetUserResponse` |
 | GET | `/users/by-rsn/{rsn}` | AdminPlus | → `GetUserResponse` |
@@ -102,10 +101,9 @@ about copy, values/feature bullets). Placeholders are fine; the user fills them 
 ## Information architecture
 
 Public:
-- `/` — Landing: sticky nav (logo, Ranks, Leaderboard, Join, "Sign in"), hero (clan name, tagline,
+- `/` — Landing: sticky nav (logo, Ranks, Join, "Sign in"), hero (clan name, tagline,
   Join Discord CTA, live stat chips), "About the clan" feature cards, **Rank ladder** (14 tiers,
-  coloured, points required, member count per tier from `rankDistribution`), **Leaderboard** (top 25,
-  podium styling for top 3), "How to join" steps, footer.
+  coloured, points required, member count per tier from `rankDistribution`), "How to join" steps, footer.
 - `/login` — centered card, error states, redirects to `?next=` or role home.
 
 Authenticated:

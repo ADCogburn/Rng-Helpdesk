@@ -3,7 +3,6 @@
   BigDrops,
   Hero,
   JoinSection,
-  Leaderboard,
   LandingFooter,
   RankLadder,
 } from '@/components/landing'
@@ -17,7 +16,6 @@ export function Component() {
         <Hero />
         <AboutSection />
         <RankLadder />
-        <Leaderboard />
         <BigDrops />
         <JoinSection />
       </main>

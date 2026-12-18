@@ -2,6 +2,5 @@
 export * from './BigDrops'
 export * from './Hero'
 export * from './JoinSection'
-export * from './Leaderboard'
 export * from './LandingFooter'
 export * from './RankLadder'

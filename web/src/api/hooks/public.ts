@@ -3,7 +3,6 @@ import { api } from '../client'
 import { queryKeys } from '../queryKeys'
 import type {
   PublicBigDropsResponse,
-  PublicLeaderboardResponse,
   PublicOverviewResponse,
   PublicRanksResponse,
 } from '../types'
@@ -20,13 +19,6 @@ export const usePublicRanks = () =>
     queryKey: queryKeys.public.ranks,
     queryFn: () => api.get<PublicRanksResponse>('/public/ranks'),
     staleTime: 5 * 60_000,
-  })
-
-export const usePublicLeaderboard = (top = 25) =>
-  useQuery({
-    queryKey: queryKeys.public.leaderboard(top),
-    queryFn: () => api.get<PublicLeaderboardResponse>('/public/leaderboard', { query: { top } }),
-    staleTime: 60_000,
   })
 
 export const usePublicBigDrops = () =>
