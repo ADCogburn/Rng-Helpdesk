@@ -47,9 +47,9 @@ stripped, to a single `RngHelpdesk.Api` container built from the root `Dockerfil
 external. The Worker routes every request to one Durable Object, so exactly one API instance runs,
 which the in-memory projections require. Keep it that way. The container sleeps when idle and
 cold-starts on the next request; the Worker waits on `GET /health`, which answers only after
-projection replay. `ApiContainer.replaceIfOutdated` is meant to replace a running container
-after a deploy but has not yet been seen to work; see "Check that a deploy reached the API" in
-`docs/dev/deploy-cloudflare.md`. Configuration reaches the container as environment variables when it starts
+projection replay. `ApiContainer.replaceIfOutdated` replaces a running container after a deploy
+(never rename the Durable Object to force it); a container that never becomes healthy is destroyed
+and restarted, at most 3 failed starts in a row per minute, and the 503 body carries the reason. Configuration reaches the container as environment variables when it starts
 (`ApiContainer.containerEnv` in `deploy/cloudflare/src/index.ts`): a new required config key
 needs a Worker secret and an entry there.
 
@@ -107,6 +107,8 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   reach the same instances through `SynchronousEventDispatcher`.
 - A projection handler that throws during replay is caught, logged and skipped, but the checkpoint still
   advances, so a poison event is permanently missed by that one projection (no retry/dead-letter).
+  A stored event that cannot be read (unknown type or deserialization failure) is treated the same
+  way: logged with its stream, version, position and type, skipped, and startup continues.
 - `RankResolver` is a singleton seeded from a threshold snapshot taken once at startup (before
   `builder.Build()`). Every threshold write (`RankThresholdsController`) ends with
   `IRankReloader.ReloadAsync`, which refreshes the resolver from the database and has each
