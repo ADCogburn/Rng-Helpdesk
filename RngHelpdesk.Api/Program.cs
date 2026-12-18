@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Npgsql;
+using RngHelpdesk.Api.Discord;
 using RngHelpdesk.Api.Security;
 using RngHelpdesk.Api.Serialization;
 using RngHelpdesk.Api.Startup;
@@ -117,9 +118,6 @@ builder.Services.AddAuthorization(opt =>
 
     opt.AddPolicy(AuthPolicies.OwnerOnly, policy =>
         policy.RequireRole(AppRoleExtensions.OwnerAccessRoleNames.ToArray()));
-
-    opt.AddPolicy(AuthPolicies.DiscordBotOnly, policy =>
-        policy.RequireClaim("client_type", "discord_bot"));
 });
 
 // Per-IP limit on the anonymous Dink ingest endpoint (the per-RSN limit is in the handler).
@@ -272,13 +270,16 @@ builder.Services.AddSingleton<IUserRepository, PostgresUserRepository>();
 // IRankThresholdProvider above.
 builder.Services.AddScoped<ICredentialStore, PostgresCredentialStore>();
 
-//builder.Services.AddHttpClient<RngHelpdesk.Infrastructure.Discord.HttpDiscordUsernameResolver>(client =>
-//{
-//    var baseUrl = builder.Configuration["DiscordBot:BaseUrl"] ?? "http://localhost:59854";
-//    client.BaseAddress = new Uri(baseUrl);
-//});
-//builder.Services.AddScoped<RngHelpdesk.Contracts.Discord.IDiscordUsernameResolver>(
-//    sp => sp.GetRequiredService<RngHelpdesk.Infrastructure.Discord.HttpDiscordUsernameResolver>());
+builder.Services.Configure<DiscordOptions>(builder.Configuration.GetSection("Discord"));
+builder.Services.AddSingleton<IDiscordSignatureVerifier, Ed25519DiscordSignatureVerifier>();
+builder.Services.AddSingleton<IReadOnlyList<DiscordCommand>>(DiscordCommands.All);
+builder.Services.AddScoped<DiscordInteractionHandler>();
+builder.Services.AddHttpClient<DiscordCommandRegistrar>(client =>
+{
+    client.BaseAddress = new Uri("https://discord.com/api/v10/");
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddHostedService<DiscordCommandRegistrationService>();
 
 // -- Projection (Singleton so read models are shared; SynchronousEventDispatcher captures them) --
 
