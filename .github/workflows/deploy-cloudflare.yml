@@ -55,6 +55,13 @@ jobs:
         if: github.event_name == 'pull_request'
         run: npx wrangler deploy --dry-run
 
+      - name: Check production schema is up to date
+        if: github.event_name != 'pull_request'
+        working-directory: .
+        run: .github/scripts/check-migrations.sh
+        env:
+          MIGRATION_CHECK_DATABASE_URL: ${{ secrets.MIGRATION_CHECK_DATABASE_URL }}
+
       - name: Deploy
         if: github.event_name != 'pull_request'
         run: npx wrangler deploy
