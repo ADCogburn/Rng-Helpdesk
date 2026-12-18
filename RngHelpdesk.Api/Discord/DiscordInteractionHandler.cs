@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using RngHelpdesk.Api.Discord.Applications;
 using RngHelpdesk.Contracts.Security;
 using RngHelpdesk.Infrastructure.Users;
 
@@ -9,10 +10,13 @@ namespace RngHelpdesk.Api.Discord;
 public sealed class DiscordInteractionHandler(
     IUserSummaryReadStore users,
     IReadOnlyList<DiscordCommand> commands,
-    IExportCommandRunner? exports = null)
+    IExportCommandRunner? exports = null,
+    DiscordApplicationFlow? applications = null)
 {
     private const int Ping = 1;
     private const int ApplicationCommand = 2;
+    private const int MessageComponent = 3;
+    private const int ModalSubmit = 5;
     private const int Pong = 1;
     private const int ChannelMessage = 4;
     private const int DeferredChannelMessage = 5;
@@ -31,6 +35,26 @@ public sealed class DiscordInteractionHandler(
         if (type == Ping)
             return new JsonObject { ["type"] = Pong };
 
+        if (type is not (ApplicationCommand or MessageComponent or ModalSubmit))
+            return null;
+
+        // In a server the caller is under "member"; in a DM, directly under "user".
+        var callerId = (interaction["member"]?["user"]?["id"] ?? interaction["user"]?["id"])?.GetValue<string>();
+        if (!ulong.TryParse(callerId, out var discordId))
+            return Reply("I couldn't tell who you are.");
+
+        // Applications are the one flow open to people who aren't members yet.
+        if (type == ModalSubmit && interaction["data"]?["custom_id"]?.GetValue<string>() == DiscordApplicationFlow.ModalId)
+            return applications is null ? Reply("Applications aren't available right now.") : applications.Submit(interaction, discordId);
+
+        if (type == MessageComponent)
+        {
+            var customId = interaction["data"]?["custom_id"]?.GetValue<string>();
+            return applications is not null && DiscordApplicationFlow.IsApplicationComponent(customId)
+                ? await applications.PressAsync(interaction, customId!, discordId, ct)
+                : Reply("I don't know that button.");
+        }
+
         if (type != ApplicationCommand)
             return null;
 
@@ -39,10 +63,8 @@ public sealed class DiscordInteractionHandler(
         if (command is null)
             return Reply("I don't know that command.");
 
-        // In a server the caller is under "member"; in a DM, directly under "user".
-        var callerId = (interaction["member"]?["user"]?["id"] ?? interaction["user"]?["id"])?.GetValue<string>();
-        if (!ulong.TryParse(callerId, out var discordId))
-            return Reply("I couldn't tell who you are.");
+        if (command.Name == DiscordCommands.Apply)
+            return applications is null ? Reply("Applications aren't available right now.") : await applications.StartAsync(discordId, ct);
 
         var member = await users.GetByIdAsync(discordId, ct);
         if (member is null || !member.IsActive)
@@ -72,7 +94,7 @@ public sealed class DiscordInteractionHandler(
         return $"**RuneScape accounts:** {rsns}\n**Rank:** {member.Rank.Name}\n**Points:** {member.ClanPoints:N0}\n**Role:** {role}";
     }
 
-    private static JsonObject Reply(string content) => new()
+    internal static JsonObject Reply(string content) => new()
     {
         ["type"] = ChannelMessage,
         ["data"] = new JsonObject { ["content"] = content, ["flags"] = EphemeralFlag }

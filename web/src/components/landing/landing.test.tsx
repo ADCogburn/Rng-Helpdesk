@@ -79,6 +79,18 @@ describe('LandingPage', () => {
     expect(screen.getByRole('heading', { name: 'How to join' })).toBeInTheDocument()
   })
 
+  it('explains the /apply application process', () => {
+    renderPage()
+    const join = document.getElementById('join')!
+    const steps = within(join).getAllByRole('listitem')
+    expect(steps).toHaveLength(5)
+    expect(within(join).getByRole('heading', { name: 'Run /apply' })).toBeInTheDocument()
+    expect(within(join).getByText(/favorite boss/)).toBeInTheDocument()
+    expect(within(join).getByText(/private channel/)).toBeInTheDocument()
+    expect(within(join).getByText(/DM with the result/)).toBeInTheDocument()
+    expect(within(join).getByRole('link', { name: 'Join our Discord' })).toBeInTheDocument()
+  })
+
   it('shows skeletons while loading', () => {
     vi.mocked(hooks.usePublicRanks).mockReturnValue(q({ isPending: true }))
     vi.mocked(hooks.usePublicLeaderboard).mockReturnValue(q({ isPending: true }))

@@ -126,6 +126,15 @@ npx wrangler secret put DISCORD_APPLICATION_ID   # General Information -> Applic
 npx wrangler secret put DISCORD_BOT_TOKEN        # Bot -> Reset Token
 ```
 
+To turn on `/apply`, create a private channel only admins can see, give the bot permission to view it and send
+messages there, copy the channel id (Developer Mode → right-click → Copy Channel ID) and set it as a Secret:
+
+```powershell
+npx wrangler secret put DISCORD_REVIEW_CHANNEL_ID
+```
+
+Before merging a change that adds `discord.applications`, run `migrations/pr140-apply-applications.sql` in Neon.
+
 Then set the **Interactions Endpoint URL** to `https://rnghelpdesk.com/api/discord/interactions` (apex, not www;
 Discord sends a signed PING when you save) and invite the bot with the `applications.commands` scope. The API
 registers its commands with Discord each time the container starts. Locally, put the same keys under `Discord:` in

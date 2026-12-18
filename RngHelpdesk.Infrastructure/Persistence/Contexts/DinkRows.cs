@@ -71,3 +71,21 @@ public sealed class ItemIconRow
     public string ContentType { get; set; } = default!;
     public DateTime FetchedUtc { get; set; }
 }
+
+/// <summary>A clan application made through Discord's /apply command.</summary>
+public sealed class ApplicationRow
+{
+    public long Id { get; set; }
+    public long DiscordId { get; set; }
+    public string DiscordUsername { get; set; } = default!;
+    /// <summary>One RSN per line.</summary>
+    public string Rsns { get; set; } = default!;
+    public string FavoriteBoss { get; set; } = default!;
+    /// <summary>Comma-separated.</summary>
+    public string Interests { get; set; } = default!;
+    public string HowFound { get; set; } = default!;
+    public string Status { get; set; } = default!;
+    public DateTime CreatedUtc { get; set; }
+    public DateTime? DecidedUtc { get; set; }
+    public long? DecidedBy { get; set; }
+}

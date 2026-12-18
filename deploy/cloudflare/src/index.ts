@@ -202,6 +202,8 @@ export class ApiContainer extends DurableObject<Env> {
       env.Discord__PublicKey = DISCORD_PUBLIC_KEY
       env.Discord__ApplicationId = DISCORD_APPLICATION_ID
       env.Discord__BotToken = DISCORD_BOT_TOKEN
+      // Optional: the admin-only channel /apply posts applications to. /apply stays off without it.
+      if (this.env.DISCORD_REVIEW_CHANNEL_ID) env.Discord__ReviewChannelId = this.env.DISCORD_REVIEW_CHANNEL_ID
     }
     // Shared secret for the monthly members export; without it that endpoint is off.
     if (this.env.EXPORT_TRIGGER_KEY) env.Export__TriggerKey = this.env.EXPORT_TRIGGER_KEY

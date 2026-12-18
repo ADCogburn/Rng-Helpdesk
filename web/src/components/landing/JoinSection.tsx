@@ -9,9 +9,9 @@ export function JoinSection() {
         <SectionHeading
           eyebrow="Get started"
           title="How to join"
-          description="Three steps and you are one of us."
+          description="Five quick steps and you are one of us."
         />
-        <ol className="grid gap-4 md:grid-cols-3">
+        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {clan.joinSteps.map((s, i) => (
             <li
               key={s.title}
