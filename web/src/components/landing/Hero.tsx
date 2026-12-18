@@ -75,13 +75,8 @@ export function Hero() {
         <p className="text-muted mx-auto mt-6 max-w-2xl text-lg sm:text-xl">{clan.tagline}</p>
 
         <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <a
-            href={clan.discordInviteUrl}
-            target="_blank"
-            rel="noreferrer"
-            className={buttonClass('primary', 'lg', false, 'w-full sm:w-auto')}
-          >
-            Join our Discord
+          <a href="#join" className={buttonClass('primary', 'lg', false, 'w-full sm:w-auto')}>
+            Join clan
           </a>
           <a href="#ranks" className={buttonClass('secondary', 'lg', false, 'w-full sm:w-auto')}>
             Explore the ranks
