@@ -12,7 +12,7 @@ import { DurableObject } from 'cloudflare:workers'
 const API_PORT = 8080
 // The one Durable Object every request goes to. Do not rename it to force a fresh container:
 // replaceIfOutdated and the unhealthy-container restart below do that in place.
-const CONTAINER_NAME = 'api-v8'
+const CONTAINER_NAME = 'api-v9'
 // After this many failed starts in a row the Worker stops starting containers for a cooldown and
 // answers 503 with the last failure reason, so a build that cannot start doesn't restart in a loop.
 const MAX_CONSECUTIVE_START_FAILURES = 3
