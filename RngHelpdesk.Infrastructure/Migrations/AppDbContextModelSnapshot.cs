@@ -377,6 +377,31 @@ namespace RngHelpdesk.Infrastructure.Migrations
                     b.ToTable("type_webhooks", "dink");
                 });
 
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.DiscordEventRow", b =>
+                {
+                    b.Property<long>("EventId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("DoneUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastAttemptUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ScheduledEventId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SyncedHash")
+                        .HasColumnType("text");
+
+                    b.HasKey("EventId");
+
+                    b.ToTable("discord_events", "events");
+                });
+
             modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.EventRecordRow", b =>
                 {
                     b.Property<long>("GlobalPosition")
@@ -589,6 +614,15 @@ namespace RngHelpdesk.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.ClanEventParticipantRow", b =>
+                {
+                    b.HasOne("RngHelpdesk.Infrastructure.Persistence.Contexts.ClanEventRow", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.DiscordEventRow", b =>
                 {
                     b.HasOne("RngHelpdesk.Infrastructure.Persistence.Contexts.ClanEventRow", null)
                         .WithMany()

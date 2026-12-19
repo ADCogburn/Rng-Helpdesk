@@ -139,3 +139,14 @@ public sealed class WomCompetitionRow
     public DateTime? LastAttemptUtc { get; set; }
     public DateTime? DeletedUtc { get; set; }
 }
+
+/// <summary>An event's Discord scheduled event (<c>events.discord_events</c>).</summary>
+public sealed class DiscordEventRow
+{
+    public long EventId { get; set; }
+    public string? ScheduledEventId { get; set; }
+    public string? SyncedHash { get; set; }
+    public string? LastError { get; set; }
+    public DateTime? LastAttemptUtc { get; set; }
+    public DateTime? DoneUtc { get; set; }
+}
