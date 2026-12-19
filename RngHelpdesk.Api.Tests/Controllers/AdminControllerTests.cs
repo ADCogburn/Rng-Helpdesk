@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Mvc;
+using RngHelpdesk.Api.Discord.Applications;
 using RngHelpdesk.Api.Controllers;
 using RngHelpdesk.Api.DTOs;
 using RngHelpdesk.Contracts.Models.Users.Dtos;
@@ -10,6 +12,21 @@ namespace RngHelpdesk.Api.Tests.Controllers;
 public class AdminControllerTests
 {
     private readonly ApiTestFixture _fixture = new();
+    private readonly FakeDmApi _dm = new();
+
+    private sealed class FakeDmApi : IDiscordApi
+    {
+        public bool DmsOpen { get; set; }
+        public List<(ulong User, string Content)> Dms { get; } = [];
+        public Task<string> PostChannelMessageAsync(string channelId, JsonObject message, CancellationToken ct) => Task.FromResult("");
+        public Task EditOriginalResponseAsync(string interactionToken, JsonObject message, CancellationToken ct) => Task.CompletedTask;
+        public Task FollowUpAsync(string interactionToken, string content, CancellationToken ct) => Task.CompletedTask;
+        public Task<bool> TrySendDirectMessageAsync(ulong userId, string content, CancellationToken ct)
+        {
+            Dms.Add((userId, content));
+            return Task.FromResult(DmsOpen);
+        }
+    }
 
     private AdminController CreateController()
     {
@@ -20,7 +37,9 @@ public class AdminControllerTests
             _fixture.CreateReactivateUserHandler(),
             _fixture.CreateChangeMemberSignInNameHandler(),
             _fixture.CreateGetMemberSignInNameHandler(),
-            _fixture.CreateResetMemberPasswordHandler());
+            _fixture.CreateResetMemberPasswordHandler(),
+            _dm,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<AdminController>.Instance);
 
         ControllerTestHelpers.SetActingUser(controller, TestUsers.DefaultActingUserId);
         return controller;
@@ -264,6 +283,45 @@ public class AdminControllerTests
         var authenticated = await _fixture.CredentialStore.ValidateCredentialsAsync("forgetful", response.TemporaryPassword);
         Assert.NotNull(authenticated);
         Assert.True(authenticated!.MustChangePassword);
+    }
+
+    [Fact]
+    public async Task ResetPassword_DmDelivered_PasswordGoesToMemberAndIsNotReturned()
+    {
+        await CreateMemberWithCredentialsAsync(TestUsers.DefaultActingUserId, AppRole.Administrator, "staff");
+        var target = await CreateMemberWithCredentialsAsync(200, AppRole.Member, "forgetful");
+        _dm.DmsOpen = true;
+
+        var result = await CreateController().ResetPassword(target, CancellationToken.None);
+
+        var response = Assert.IsType<ResetMemberPasswordResponse>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.True(response.DirectMessageSent);
+        Assert.Null(response.TemporaryPassword);
+        var dm = Assert.Single(_dm.Dms);
+        Assert.Equal(target, dm.User);
+        Assert.Contains("forgetful", dm.Content);
+        Assert.NotNull(await _fixture.CredentialStore.ValidateCredentialsAsync("forgetful", ExtractPassword(dm.Content)));
+    }
+
+    [Fact]
+    public async Task ResetPassword_DmFails_PasswordIsReturnedToStaffOnce()
+    {
+        await CreateMemberWithCredentialsAsync(TestUsers.DefaultActingUserId, AppRole.Administrator, "staff");
+        var target = await CreateMemberWithCredentialsAsync(200, AppRole.Member, "forgetful");
+        _dm.DmsOpen = false;
+
+        var result = await CreateController().ResetPassword(target, CancellationToken.None);
+
+        var response = Assert.IsType<ResetMemberPasswordResponse>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.False(response.DirectMessageSent);
+        Assert.False(string.IsNullOrEmpty(response.TemporaryPassword));
+    }
+
+    private static string ExtractPassword(string dm)
+    {
+        const string marker = "**Temporary password:** `";
+        var start = dm.IndexOf(marker, StringComparison.Ordinal) + marker.Length;
+        return dm[start..dm.IndexOf('`', start)];
     }
 
     [Fact]

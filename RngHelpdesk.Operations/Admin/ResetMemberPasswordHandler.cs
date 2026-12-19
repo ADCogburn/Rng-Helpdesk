@@ -40,6 +40,8 @@ public sealed class ResetMemberPasswordHandler(
         if (temporaryPassword is null)
             return CommandResult<ResetMemberPasswordResponse>.NotFound("This member has no sign-in credentials.");
 
-        return CommandResult<ResetMemberPasswordResponse>.Ok(new ResetMemberPasswordResponse(temporaryPassword));
+        var signInName = await credentialStore.GetSignInNameAsync(command.TargetUserId, cancellationToken) ?? "";
+
+        return CommandResult<ResetMemberPasswordResponse>.Ok(new ResetMemberPasswordResponse(temporaryPassword, signInName));
     }
 }

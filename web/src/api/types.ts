@@ -141,7 +141,10 @@ export interface CreateUserResponse {
 
 /** A member's new temporary password after a staff reset. Shown once. */
 export interface ResetMemberPasswordResponse {
-  temporaryPassword: string
+  /** Set only when the Discord DM failed; shown to staff once. */
+  temporaryPassword: string | null
+  signInName: string
+  directMessageSent: boolean
 }
 
 // --- rank thresholds ---

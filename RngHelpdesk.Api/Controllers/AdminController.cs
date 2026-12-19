@@ -1,5 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RngHelpdesk.Api.Discord;
+using RngHelpdesk.Api.Discord.Applications;
 using RngHelpdesk.Api.DTOs;
 using RngHelpdesk.Api.Helpers;
 using RngHelpdesk.Api.Security;
@@ -20,7 +22,9 @@ public sealed class AdminController(
                         ICommandHandler<ReactivateUserRequest> reactivateUserHandler,
                         ICommandHandler<ChangeMemberSignInNameCommand> changeMemberSignInNameHandler,
                         IQueryHandler<GetMemberSignInNameQuery, GetMemberSignInNameResponse> getMemberSignInNameHandler,
-                        ICommandHandler<ResetMemberPasswordCommand, ResetMemberPasswordResponse> resetMemberPasswordHandler) : ControllerBase
+                        ICommandHandler<ResetMemberPasswordCommand, ResetMemberPasswordResponse> resetMemberPasswordHandler,
+                        IDiscordApi discordApi,
+                        ILogger<AdminController> logger) : ControllerBase
 {
     /// <summary>
     /// Creates a new user and generates temporary login credentials.
@@ -171,7 +175,7 @@ public sealed class AdminController(
     /// <summary>
     /// Resets a member's password to a new temporary one, returned once, which they must change at
     /// their next sign-in. The member must rank below the acting staff member; their sign-in name is
-    /// left as it is.
+    /// left as it is. The member is DMed the password; staff only see it when that DM fails.
     /// </summary>
     [HttpPost("{id:long}/reset-password")]
     public async Task<ActionResult<ResetMemberPasswordResponse>> ResetPassword(ulong id, CancellationToken cancellationToken)
@@ -180,9 +184,21 @@ public sealed class AdminController(
 
         return result.Status switch
         {
-            ResultStatus.Success => Ok(result.Value),
+            ResultStatus.Success => Ok(await DeliverAsync(id, result.Value!, cancellationToken)),
             ResultStatus.NotFound => NotFound(result.Error),
             _ => BadRequest(result.Error)
         };
+    }
+
+    private async Task<ResetMemberPasswordResponse> DeliverAsync(ulong id, ResetMemberPasswordResponse reset, CancellationToken cancellationToken)
+    {
+        var sent = await CredentialDirectMessage.TrySendAsync(
+            discordApi, id,
+            "An RNG admin has reset your password.",
+            reset.SignInName, reset.TemporaryPassword!, cancellationToken);
+        // Outcome only; the password never reaches a log line.
+        logger.LogInformation("Password reset for member {MemberId}; credentials DM {Outcome}.", id, sent ? "sent" : "failed");
+
+        return sent ? reset with { TemporaryPassword = null, DirectMessageSent = true } : reset;
     }
 }
