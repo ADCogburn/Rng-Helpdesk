@@ -42,7 +42,7 @@ public class DinkIngestHandlerTests
         public bool Fail { get; set; }
         public List<string> Fetched { get; } = [];
 
-        public Task<ItemIcon?> FetchAsync(string itemName, CancellationToken ct = default)
+        public Task<ItemIcon?> FetchAsync(int itemId, string itemName, CancellationToken ct = default)
         {
             Fetched.Add(itemName);
             return Task.FromResult<ItemIcon?>(Fail ? null : new ItemIcon([1], "image/png"));

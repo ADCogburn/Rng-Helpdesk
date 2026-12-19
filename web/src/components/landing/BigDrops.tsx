@@ -16,11 +16,12 @@ function wikiIconUrl(itemName: string) {
   return `https://oldschool.runescape.wiki/images/${encodeURIComponent(name.charAt(0).toUpperCase() + name.slice(1))}.png`
 }
 
-/** Stored icon first, the wiki as a backup, a loot bag when neither loads. */
+/** Stored icon first, the wiki and then the RuneLite icon cache as backups, a loot bag when neither loads. */
 function ItemIcon({ drop }: { drop: BigDrop }) {
   const sources = [
     ...(drop.hasIcon ? [`${API_BASE}/public/items/${drop.itemId}/icon`] : []),
     wikiIconUrl(drop.itemName),
+    `https://static.runelite.net/cache/item/icon/${drop.itemId}.png`,
   ]
   const [failed, setFailed] = useState(0)
   const src = sources[failed]
