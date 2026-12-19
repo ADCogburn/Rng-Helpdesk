@@ -303,7 +303,13 @@ public class DiscordApplicationTests
         Assert.NotNull(member);
         Assert.Equal(["Alpha"], member!.RunescapeAccounts.Select(a => a.Username));
         Assert.Equal(ApplicationStatus.Approved, h.Store.All[0].Status);
-        Assert.Contains("approved", Assert.Single(h.Api.Dms).Content);
+        var dm = Assert.Single(h.Api.Dms).Content;
+        Assert.Contains("approved", dm);
+        Assert.Contains("**Sign-in name:**", dm);
+        Assert.Contains("**Temporary password:**", dm);
+        Assert.Contains(CredentialDirectMessage.SignInUrl, dm);
+        Assert.Empty(h.Api.FollowUps);
+        Assert.DoesNotContain("Temporary password", h.Api.Edits.Last().Message.ToJsonString());
         Assert.Empty(h.Api.Edits.Last().Message["components"]!.AsArray());
     }
 
@@ -399,5 +405,11 @@ public class DiscordApplicationTests
 
         var last = h.Api.Edits.Last().Message["embeds"]!.AsArray().Last()!["description"]!.GetValue<string>();
         Assert.Contains("couldn't DM", last);
+        Assert.DoesNotContain("Temporary password", h.Api.Edits.Last().Message.ToJsonString());
+        var handoff = Assert.Single(h.Api.FollowUps);
+        Assert.Contains("**Temporary password:**", handoff);
+        Assert.Contains("**Sign-in name:**", handoff);
+        Assert.NotNull(await h.Fixture.UserSummaryProjection.GetByIdAsync(700, default));
+        Assert.Equal(ApplicationStatus.Approved, h.Store.All[0].Status);
     }
 }
