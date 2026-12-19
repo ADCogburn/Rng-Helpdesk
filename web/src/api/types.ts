@@ -197,3 +197,51 @@ export interface BigDrop {
 export interface PublicBigDropsResponse {
   drops: BigDrop[]
 }
+
+export type EventCategory = 'XpRace' | 'Skilling' | 'Bossing'
+export type EventStatus = 'Upcoming' | 'Live' | 'Finalizing' | 'Completed' | 'Cancelled'
+export interface ClanEvent {
+  id: number
+  name: string
+  description: string
+  category: EventCategory
+  startUtc: string
+  endUtc: string
+  metrics: string[]
+  targetAmount: number | null
+  autoEnroll: boolean
+  minimumGain: number
+  points: { participation: number; third: number; second: number; first: number }
+  status: EventStatus
+  participantCount: number
+  enrolled: boolean
+}
+export interface EventParticipant {
+  userId: string
+  rsn: string | null
+  gain: number | null
+  place: number | null
+  pointsAwarded: number
+}
+export interface EventDetail {
+  event: ClanEvent
+  participants: EventParticipant[]
+}
+export interface PublicEventStanding {
+  place: number
+  rsn: string
+  gain: number
+}
+export interface PublicCurrentEvent {
+  id: number
+  name: string
+  category: EventCategory
+  metrics: string[]
+  targetAmount: number | null
+  startUtc: string
+  endUtc: string
+  standings: PublicEventStanding[]
+}
+export interface PublicCurrentEventResponse {
+  event: PublicCurrentEvent | null
+}

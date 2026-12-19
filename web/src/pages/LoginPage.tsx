@@ -66,6 +66,14 @@ export function Component() {
         </div>
         <Card padding="lg" className="shadow-xl shadow-black/20">
           <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+            {next && !failure && (
+              <div
+                role="note"
+                className="border-line bg-raised text-muted rounded-lg border px-3 py-2 text-sm"
+              >
+                This page is only visible to members. Sign in to continue.
+              </div>
+            )}
             {failure && (
               <div
                 role="alert"

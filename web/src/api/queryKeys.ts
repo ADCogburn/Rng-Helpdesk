@@ -4,6 +4,7 @@ export const queryKeys = {
     overview: ['public', 'overview'] as const,
     ranks: ['public', 'ranks'] as const,
     bigDrops: ['public', 'big-drops'] as const,
+    currentEvent: ['public', 'current-event'] as const,
   },
   users: {
     all: ['users'] as const,
@@ -17,6 +18,11 @@ export const queryKeys = {
     rsPrevious: (id: string) => ['users', id, 'rs-accounts', 'previous'] as const,
     rsHistory: (id: string) => ['users', id, 'rs-accounts', 'history'] as const,
     signInName: (id: string) => ['users', id, 'sign-in-name'] as const,
+  },
+  events: {
+    all: ['events'] as const,
+    list: ['events', 'list'] as const,
+    detail: (id: number) => ['events', 'detail', id] as const,
   },
   rankThresholds: ['rank-thresholds'] as const,
   dinkConfig: ['dink-config'] as const,

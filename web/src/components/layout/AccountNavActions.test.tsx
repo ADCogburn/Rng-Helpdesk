@@ -37,6 +37,7 @@ describe('AccountNavActions', () => {
     expect(screen.queryByRole('link', { name: 'My profile' })).not.toBeInTheDocument()
     openMenu()
     expect(screen.getByRole('link', { name: 'My profile' })).toHaveAttribute('href', '/me')
+    expect(screen.getByRole('link', { name: 'Events' })).toHaveAttribute('href', '/events')
     expect(screen.queryByRole('link', { name: 'Admin portal' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
   })
