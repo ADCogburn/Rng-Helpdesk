@@ -32,3 +32,13 @@ export function useCancelEvent() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.events.all }),
   })
 }
+
+/** Join (`join` true) or leave an event. Refreshes every event view. */
+export function useEnrollment(id: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (join: boolean) =>
+      join ? api.post(`/events/${id}/enroll`) : api.delete(`/events/${id}/enroll`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.events.all }),
+  })
+}

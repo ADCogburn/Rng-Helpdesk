@@ -251,3 +251,21 @@ export interface SaveEventRequest {
   minimumGain: number | null
   points: EventPoints
 }
+export interface PublicEventStanding {
+  place: number
+  rsn: string
+  gain: number
+}
+export interface PublicCurrentEvent {
+  id: number
+  name: string
+  category: EventCategory
+  metrics: string[]
+  targetAmount: number | null
+  startUtc: string
+  endUtc: string
+  standings: PublicEventStanding[]
+}
+export interface PublicCurrentEventResponse {
+  event: PublicCurrentEvent | null
+}

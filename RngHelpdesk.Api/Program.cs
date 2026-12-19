@@ -267,6 +267,8 @@ builder.Services.AddScoped<IQueryHandler<GetPublicOverviewQuery, GetPublicOvervi
 builder.Services.AddScoped<IQueryHandler<GetPublicRanksQuery, GetPublicRanksResponse>, GetPublicRanksHandler>();
 builder.Services.AddScoped<IQueryHandler<GetPublicBigDropsQuery, GetPublicBigDropsResponse>, GetPublicBigDropsHandler>();
 builder.Services.AddScoped<IQueryHandler<GetItemIconQuery, GetItemIconResponse>, GetItemIconHandler>();
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<IQueryHandler<GetPublicCurrentEventQuery, GetPublicCurrentEventResponse>, GetPublicCurrentEventHandler>();
 
 // -- Repositories --
 
