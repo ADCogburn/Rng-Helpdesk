@@ -7,7 +7,7 @@ namespace RngHelpdesk.Operations.Dink;
 
 /// <summary>
 /// Reads the items of a Dink LOOT payload (<c>extra.items</c>, each with id, quantity, priceEach, name; <c>extra.source</c>),
-/// stores every item worth at least <see cref="BigDrops.MinimumValueEach"/> and downloads the icon of any item that has none yet.
+/// stores every item whose stack (quantity x priceEach) is worth at least <see cref="BigDrops.MinimumStackValue"/> and downloads the icon of any item that has none yet.
 /// A failed icon download is skipped; nothing here throws.
 /// </summary>
 public sealed class BigDropRecorder(IBigDropStore drops, IItemIconStore icons, IItemIconFetcher fetcher) : IBigDropRecorder
@@ -53,15 +53,18 @@ public sealed class BigDropRecorder(IBigDropStore drops, IItemIconStore icons, I
         {
             if (item.ValueKind != JsonValueKind.Object
                 || !TryGetLong(item, "id", out var id) || id <= 0 || id > int.MaxValue
-                || !TryGetLong(item, "priceEach", out var price) || price < BigDrops.MinimumValueEach)
+                || !TryGetLong(item, "priceEach", out var price) || price <= 0)
+                continue;
+
+            var quantity = TryGetLong(item, "quantity", out var q) && q is > 0 and <= int.MaxValue ? (int)q : 1;
+
+            if (price * quantity < BigDrops.MinimumStackValue)
                 continue;
 
             var name = item.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
 
             if (string.IsNullOrWhiteSpace(name))
                 continue;
-
-            var quantity = TryGetLong(item, "quantity", out var q) && q is > 0 and <= int.MaxValue ? (int)q : 1;
 
             result.Add(new NewBigDrop(now, rsn, (int)id, name.Trim(), quantity, price,
                 string.IsNullOrWhiteSpace(source) ? null : source));

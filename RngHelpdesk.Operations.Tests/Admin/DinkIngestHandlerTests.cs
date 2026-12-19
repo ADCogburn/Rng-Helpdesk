@@ -96,6 +96,17 @@ public class DinkIngestHandlerTests
     }
 
     [Fact]
+    public async Task Loot_StackWorthOneMillionInTotal_Counts()
+    {
+        await SetUpAsync();
+
+        await IngestAsync(LootPayload("""[{"id":9342,"quantity":130,"priceEach":8358,"name":"Onyx bolts"},{"id":560,"quantity":300,"priceEach":210,"name":"Death rune"}]"""));
+
+        var drop = Assert.Single(await _bigDrops.GetLatestAsync(10));
+        Assert.Equal(("Onyx bolts", 130, 8358L), (drop.ItemName, drop.Quantity, drop.PriceEach));
+    }
+
+    [Fact]
     public async Task IconDownloadFailure_StillRecordsDropAndRelays()
     {
         await SetUpAsync();

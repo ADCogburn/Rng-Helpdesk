@@ -50,7 +50,7 @@ public sealed class DinkRequestLogRow
     public string? PayloadJson { get; set; }
 }
 
-/// <summary>One item worth at least 1M gp from an accepted LOOT notification.</summary>
+/// <summary>One item stack worth at least 1M gp in total from an accepted LOOT notification.</summary>
 public sealed class BigDropRow
 {
     public long Id { get; set; }
