@@ -309,6 +309,13 @@ builder.Services.AddHttpClient<IWomClient, HttpWomClient>(client =>
     client.DefaultRequestHeaders.UserAgent.ParseAdd("protoklatos");
 });
 builder.Services.AddScoped<IWomCompetitionStore, PostgresWomCompetitionStore>();
+builder.Services.AddScoped<IDiscordEventLinkStore, PostgresDiscordEventLinkStore>();
+builder.Services.AddHttpClient<IDiscordEventClient, HttpDiscordEventClient>(client =>
+{
+    client.BaseAddress = new Uri("https://discord.com/api/v10/");
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddScoped<DiscordEventSync>();
 builder.Services.AddScoped<WomSync>();
 builder.Services.AddScoped<IEventProgressSource, WomEventProgressSource>();
 builder.Services.AddScoped<ICommandHandler<SaveEventCommand, long>, SaveEventHandler>();
