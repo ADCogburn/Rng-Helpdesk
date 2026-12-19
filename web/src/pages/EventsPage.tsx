@@ -1,14 +1,14 @@
 import { CalendarDays } from 'lucide-react'
 import { Link } from 'react-router'
 import { useEvents } from '@/api/hooks/events'
-import type { ClanEvent } from '@/api/types'
+import type { EventView } from '@/api/types'
 import { EnrollButton } from '@/components/events/EnrollButton'
 import { SiteNav } from '@/components/layout/SiteNav'
 import { Badge, Card, EmptyState, ErrorState, PageHeader, Skeleton } from '@/components/ui'
 import { categoryLabel, statusLabel } from '@/lib/events'
 import { formatDateTime } from '@/lib/format'
 
-function EventRow({ event }: { event: ClanEvent }) {
+function EventRow({ event }: { event: EventView }) {
   return (
     <Card className="flex flex-wrap items-center justify-between gap-4">
       <div className="min-w-0">
@@ -35,7 +35,7 @@ function EventRow({ event }: { event: ClanEvent }) {
 /** Members-only dashboard of current and upcoming events, with past ones below. */
 export function Component() {
   const query = useEvents()
-  const events = query.data ?? []
+  const events = query.data?.events ?? []
   const current = events.filter((e) => ['Live', 'Upcoming', 'Finalizing'].includes(e.status))
   const past = events.filter((e) => ['Completed', 'Cancelled'].includes(e.status))
 

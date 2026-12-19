@@ -1,10 +1,10 @@
 import { useEnrollment } from '@/api/hooks/events'
 import { errorMessage } from '@/api/errors'
-import type { ClanEvent } from '@/api/types'
+import type { EventView } from '@/api/types'
 import { Button, useToast } from '@/components/ui'
 
 /** Join or leave an event. Not offered once the event is over; auto-enrolled events can still be left. */
-export function EnrollButton({ event }: { event: ClanEvent }) {
+export function EnrollButton({ event }: { event: EventView }) {
   const toast = useToast()
   const enrollment = useEnrollment(event.id)
 

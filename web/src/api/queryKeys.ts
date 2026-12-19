@@ -19,14 +19,10 @@ export const queryKeys = {
     rsHistory: (id: string) => ['users', id, 'rs-accounts', 'history'] as const,
     signInName: (id: string) => ['users', id, 'sign-in-name'] as const,
   },
-  events: {
-    all: ['events'] as const,
-    list: ['events', 'list'] as const,
-    detail: (id: number) => ['events', 'detail', id] as const,
-  },
   rankThresholds: ['rank-thresholds'] as const,
   dinkConfig: ['dink-config'] as const,
   dinkRouting: ['dink-routing'] as const,
   dinkToken: ['dink-token'] as const,
+  events: { all: ['events'] as const, detail: (id: number) => ['events', id] as const },
   dinkLog: (params: object) => ['dink-log', params] as const,
 }
