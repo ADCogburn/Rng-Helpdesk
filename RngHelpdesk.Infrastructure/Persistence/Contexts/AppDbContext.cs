@@ -273,5 +273,15 @@ public sealed class AppDbContext : DbContext
             e.Property(x => x.ContentType).IsRequired();
             e.Property(x => x.FetchedUtc).HasColumnType("timestamp with time zone");
         });
+
+        model.Entity<NpcImageRow>(e =>
+        {
+            e.ToTable("npc_images", "dink");
+            e.HasKey(x => x.Key);
+            e.Property(x => x.Key).ValueGeneratedNever();
+            e.Property(x => x.Content).IsRequired();
+            e.Property(x => x.ContentType).IsRequired();
+            e.Property(x => x.FetchedUtc).HasColumnType("timestamp with time zone");
+        });
     }
 }

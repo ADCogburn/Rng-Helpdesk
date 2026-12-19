@@ -139,6 +139,21 @@ internal sealed class ApiTestFixture
     public GetPublicLootHiscoresHandler CreateGetPublicLootHiscoresHandler()
         => new(BigDrops, BigDrops, UserSummaryProjection, TimeProvider.System);
 
+    public InMemoryDinkIngestStore DinkIngest { get; } = new();
+    public InMemoryNpcImageStore NpcImages { get; } = new();
+
+    public GetPublicDeathHiscoresHandler CreateGetPublicDeathHiscoresHandler()
+        => new(DinkIngest, NpcImages, new NoNpcImageFetcher(), UserSummaryProjection, TimeProvider.System);
+
+    public GetNpcImageHandler CreateGetNpcImageHandler()
+        => new(NpcImages);
+
+    private sealed class NoNpcImageFetcher : RngHelpdesk.Contracts.Dink.INpcImageFetcher
+    {
+        public Task<RngHelpdesk.Contracts.Dink.NpcImage?> FetchAsync(string npcName, CancellationToken ct = default)
+            => Task.FromResult<RngHelpdesk.Contracts.Dink.NpcImage?>(null);
+    }
+
     public GetItemIconHandler CreateGetItemIconHandler()
         => new(BigDrops);
 

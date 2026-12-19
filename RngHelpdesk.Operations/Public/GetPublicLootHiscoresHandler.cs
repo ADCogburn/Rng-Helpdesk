@@ -17,9 +17,8 @@ public sealed class GetPublicLootHiscoresHandler(
     public async Task<QueryResult<GetPublicLootHiscoresResponse>> Handle(
         GetPublicLootHiscoresQuery query, CancellationToken cancellationToken = default)
     {
-        var now = clock.GetUtcNow();
-        var start = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
-        var inMonth = await drops.GetInRangeAsync(start, start.AddMonths(1), cancellationToken);
+        var (start, end) = MonthWindow.Of(clock.GetUtcNow());
+        var inMonth = await drops.GetInRangeAsync(start, end, cancellationToken);
 
         var ranked = new List<(BigDropItem Drop, UserSummaryReadModel? User)>();
 

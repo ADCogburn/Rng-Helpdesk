@@ -195,6 +195,13 @@ builder.Services.AddHttpClient<IItemIconFetcher, WikiItemIconFetcher>(client =>
     client.DefaultRequestHeaders.UserAgent.ParseAdd("RngHelpdesk/1.0");
 });
 builder.Services.AddScoped<IBigDropRecorder, BigDropRecorder>();
+builder.Services.AddScoped<IDinkDeathStore, PostgresDinkDeathStore>();
+builder.Services.AddScoped<INpcImageStore, PostgresNpcImageStore>();
+builder.Services.AddHttpClient<INpcImageFetcher, WikiNpcImageFetcher>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(5);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("RngHelpdesk/1.0");
+});
 builder.Services.AddHttpClient<IDiscordWebhookClient, HttpDiscordWebhookClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(15));
 // One API instance runs, so an in-memory per-RSN window is enough.
@@ -267,7 +274,9 @@ builder.Services.AddScoped<IQueryHandler<GetPublicOverviewQuery, GetPublicOvervi
 builder.Services.AddScoped<IQueryHandler<GetPublicRanksQuery, GetPublicRanksResponse>, GetPublicRanksHandler>();
 builder.Services.AddScoped<IQueryHandler<GetPublicBigDropsQuery, GetPublicBigDropsResponse>, GetPublicBigDropsHandler>();
 builder.Services.AddScoped<IQueryHandler<GetPublicLootHiscoresQuery, GetPublicLootHiscoresResponse>, GetPublicLootHiscoresHandler>();
+builder.Services.AddScoped<IQueryHandler<GetPublicDeathHiscoresQuery, GetPublicDeathHiscoresResponse>, GetPublicDeathHiscoresHandler>();
 builder.Services.AddScoped<IQueryHandler<GetItemIconQuery, GetItemIconResponse>, GetItemIconHandler>();
+builder.Services.AddScoped<IQueryHandler<GetNpcImageQuery, GetNpcImageResponse>, GetNpcImageHandler>();
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<IQueryHandler<GetPublicCurrentEventQuery, GetPublicCurrentEventResponse>, GetPublicCurrentEventHandler>();
 

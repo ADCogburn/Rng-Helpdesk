@@ -1,6 +1,7 @@
 ﻿import {
   AboutSection,
   BigDrops,
+  DeathHiscores,
   CurrentEvent,
   Hero,
   JoinSection,
@@ -20,6 +21,7 @@ export function Component() {
         <RankLadder />
         <BigDrops />
         <LootHiscores />
+        <DeathHiscores />
         <CurrentEvent />
         <JoinSection />
       </main>

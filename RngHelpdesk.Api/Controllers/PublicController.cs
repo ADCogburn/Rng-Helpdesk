@@ -17,7 +17,9 @@ public sealed class PublicController(
     IQueryHandler<GetPublicRanksQuery, GetPublicRanksResponse> getRanksHandler,
     IQueryHandler<GetPublicBigDropsQuery, GetPublicBigDropsResponse> getBigDropsHandler,
     IQueryHandler<GetPublicLootHiscoresQuery, GetPublicLootHiscoresResponse> getLootHiscoresHandler,
-    IQueryHandler<GetItemIconQuery, GetItemIconResponse> getItemIconHandler) : ControllerBase
+    IQueryHandler<GetPublicDeathHiscoresQuery, GetPublicDeathHiscoresResponse> getDeathHiscoresHandler,
+    IQueryHandler<GetItemIconQuery, GetItemIconResponse> getItemIconHandler,
+    IQueryHandler<GetNpcImageQuery, GetNpcImageResponse> getNpcImageHandler) : ControllerBase
 {
     /// <summary>
     /// Gets clan-wide headline stats: active member count, total clan points and members per rank.
@@ -71,6 +73,31 @@ public sealed class PublicController(
             return BadRequest(result.Error);
 
         return Ok(result.Value);
+    }
+
+    /// <summary>Gets this calendar month's (UTC) top five members by deaths, each with their most frequent killer. No member ids.</summary>
+    [HttpGet("death-hiscores")]
+    public async Task<ActionResult<GetPublicDeathHiscoresResponse>> GetDeathHiscores(CancellationToken cancellationToken)
+    {
+        var result = await getDeathHiscoresHandler.Handle(new GetPublicDeathHiscoresQuery(), cancellationToken);
+
+        if (!result.Success)
+            return BadRequest(result.Error);
+
+        return Ok(result.Value);
+    }
+
+    /// <summary>Gets a stored NPC image (PNG) by key (its lower-cased name), or 404 when none is stored.</summary>
+    [HttpGet("npcs/{key}/image")]
+    [ResponseCache(Duration = 86400)]
+    public async Task<IActionResult> GetNpcImage(string key, CancellationToken cancellationToken)
+    {
+        var result = await getNpcImageHandler.Handle(new GetNpcImageQuery(key), cancellationToken);
+
+        if (!result.Success)
+            return NotFound();
+
+        return File(result.Value!.Content, result.Value.ContentType);
     }
 
     /// <summary>Gets a stored item icon (PNG) by item id, or 404 when none is stored.</summary>

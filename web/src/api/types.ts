@@ -207,6 +207,24 @@ export interface PublicLootHiscoresResponse {
   entries: BigDrop[]
 }
 
+export interface PublicTopKiller {
+  name: string
+  /** A path under the API (starts with `/`) or an absolute wiki URL. */
+  imageUrl: string
+  deaths: number
+}
+export interface PublicDeathHiscore {
+  runescapeUsername: string
+  rank: Rank | null
+  deaths: number
+  topKiller: PublicTopKiller | null
+}
+export interface PublicDeathHiscoresResponse {
+  /** First instant (UTC) of the month the entries cover. */
+  monthStartUtc: string
+  entries: PublicDeathHiscore[]
+}
+
 // --- events ---
 export type EventCategory = 'XpRace' | 'Skilling' | 'Bossing'
 export type EventStatus = 'Upcoming' | 'Live' | 'Finalizing' | 'Completed' | 'Cancelled'
