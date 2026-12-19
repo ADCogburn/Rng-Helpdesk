@@ -234,6 +234,12 @@ export class ApiContainer extends DurableObject<Env> {
     }
     // Shared secret for the monthly members export; without it that endpoint is off.
     if (this.env.EXPORT_TRIGGER_KEY) env.Export__TriggerKey = this.env.EXPORT_TRIGGER_KEY
+    // Wise Old Man: all optional. The key raises the rate limit; the group pair links event competitions to the clan's group.
+    if (this.env.WOM_API_KEY) env.Wom__ApiKey = this.env.WOM_API_KEY
+    if (this.env.WOM_GROUP_ID && this.env.WOM_GROUP_VERIFICATION_CODE) {
+      env.Wom__GroupId = this.env.WOM_GROUP_ID
+      env.Wom__GroupVerificationCode = this.env.WOM_GROUP_VERIFICATION_CODE
+    }
     return env
   }
 

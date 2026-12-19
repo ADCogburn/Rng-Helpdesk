@@ -183,7 +183,7 @@ public class EventLifecycleTests
         _source.Data = new EventFinalData([new ParticipantProgress(a, 9_000, null)]);
         await Lifecycle().AdvanceAsync(Now.AddDays(2));
 
-        var detail = await new GetEventHandler(_store, _fixture.UserSummaryProjection).Handle(new GetEventQuery(a, id));
+        var detail = await new GetEventHandler(_store, _fixture.UserSummaryProjection, new InMemoryWomCompetitionStore()).Handle(new GetEventQuery(a, id));
 
         Assert.True(detail.Success);
         Assert.True(detail.Value!.Event.Enrolled);

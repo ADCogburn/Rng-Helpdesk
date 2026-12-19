@@ -9,4 +9,7 @@ interface Env {
   DISCORD_BOT_TOKEN?: string
   DISCORD_REVIEW_CHANNEL_ID?: string
   EXPORT_TRIGGER_KEY?: string
+  WOM_API_KEY?: string
+  WOM_GROUP_ID?: string
+  WOM_GROUP_VERIFICATION_CODE?: string
 }

@@ -301,8 +301,16 @@ builder.Services.AddHttpClient<DiscordCommandRegistrar>(client =>
 });
 builder.Services.AddHostedService<DiscordCommandRegistrationService>();
 builder.Services.AddScoped<IClanEventStore, PostgresClanEventStore>();
-// Until the Wise Old Man sync (#197) provides final data, events stay Finalizing.
-builder.Services.AddScoped<IEventProgressSource, UnavailableEventProgressSource>();
+builder.Services.Configure<WomOptions>(builder.Configuration.GetSection("Wom"));
+builder.Services.AddHttpClient<IWomClient, HttpWomClient>(client =>
+{
+    client.BaseAddress = new Uri("https://api.wiseoldman.net/v2/");
+    client.Timeout = TimeSpan.FromSeconds(30);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("RngHelpdesk (rnghelpdesk.com)");
+});
+builder.Services.AddScoped<IWomCompetitionStore, PostgresWomCompetitionStore>();
+builder.Services.AddScoped<WomSync>();
+builder.Services.AddScoped<IEventProgressSource, WomEventProgressSource>();
 builder.Services.AddScoped<ICommandHandler<SaveEventCommand, long>, SaveEventHandler>();
 builder.Services.AddScoped<ICommandHandler<CancelEventCommand>, CancelEventHandler>();
 builder.Services.AddScoped<ICommandHandler<EnrollInEventCommand>, EnrollInEventHandler>();

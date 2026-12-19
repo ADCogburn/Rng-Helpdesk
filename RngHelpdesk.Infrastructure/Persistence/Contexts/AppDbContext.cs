@@ -245,6 +245,15 @@ public sealed class AppDbContext : DbContext
             e.HasOne<ClanEventRow>().WithMany().HasForeignKey(x => x.EventId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        model.Entity<WomCompetitionRow>(e =>
+        {
+            e.ToTable("wom_competitions", "events");
+            e.HasKey(x => new { x.EventId, x.Metric });
+            e.Property(x => x.LastAttemptUtc).HasColumnType("timestamp with time zone");
+            e.Property(x => x.DeletedUtc).HasColumnType("timestamp with time zone");
+            e.HasOne<ClanEventRow>().WithMany().HasForeignKey(x => x.EventId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         model.Entity<ItemIconRow>(e =>
         {
             e.ToTable("item_icons", "dink");
