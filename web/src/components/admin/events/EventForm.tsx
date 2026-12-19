@@ -2,11 +2,13 @@ import { useState, type FormEvent } from 'react'
 import { errorMessage } from '@/api/errors'
 import { useSaveEvent } from '@/api/hooks/events'
 import type { EventCategory, EventPoints, EventStatus } from '@/api/types'
-import { Button, FormField, Input, Select, Textarea } from '@/components/ui'
+import { Button, FormField, Input, MultiSelect, Select, Textarea } from '@/components/ui'
+import { bosses, skills } from '@/lib/womMetrics'
 import {
   categoryLabels,
   defaultMinimumGain,
   hasErrors,
+  parseMetrics,
   toRequest,
   validateDraft,
   type EventDraft,
@@ -43,6 +45,8 @@ export function EventForm({ eventId, status, initial, onSaved }: EventFormProps)
     setDraft((d) => ({
       ...d,
       category,
+      // Bosses and skills are different lists, so a new category starts the picks over.
+      metrics: (category === 'Bossing') === (d.category === 'Bossing') ? d.metrics : '',
       // Keep the default in step with the category until staff type their own.
       minimumGain:
         d.minimumGain === String(defaultMinimumGain(d.category))
@@ -117,15 +121,19 @@ export function EventForm({ eventId, status, initial, onSaved }: EventFormProps)
         <FormField
           label={draft.category === 'Bossing' ? 'Bosses' : 'Skills'}
           required
-          hint="Comma separated. One Wise Old Man competition per entry."
+          hint="Search and pick any number. One Wise Old Man competition per entry."
           error={submitted ? errors.metrics : null}
         >
           {(c) => (
-            <Input
-              {...c}
-              value={draft.metrics}
+            <MultiSelect
+              id={c.id}
+              invalid={c.invalid}
+              aria-describedby={c['aria-describedby']}
+              options={draft.category === 'Bossing' ? bosses : skills}
+              value={parseMetrics(draft.metrics)}
               disabled={live}
-              onChange={(e) => set('metrics', e.target.value)}
+              placeholder={draft.category === 'Bossing' ? 'Search bosses…' : 'Search skills…'}
+              onChange={(m) => set('metrics', m.join(', '))}
             />
           )}
         </FormField>
