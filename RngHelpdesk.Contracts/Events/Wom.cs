@@ -19,6 +19,11 @@ public class WomException(string message, Exception? inner = null) : Exception(m
 /// <summary>The part of the Wise Old Man API (v2) that clan events use.</summary>
 public interface IWomClient
 {
+    /// <summary>
+    /// True when competitions belong to the clan's Wise Old Man group. They then cover every group member,
+    /// so no participant list is sent; the event's own participants are picked out when reading final data.
+    /// </summary>
+    bool LinksToGroup { get; }
     Task<WomCompetition> CreateAsync(WomCompetitionSpec spec, CancellationToken ct = default);
     Task EditAsync(long id, string verificationCode, WomCompetitionSpec spec, CancellationToken ct = default);
     /// <summary>Deletes a competition. One that no longer exists counts as deleted.</summary>

@@ -301,6 +301,7 @@ builder.Services.AddHttpClient<DiscordCommandRegistrar>(client =>
 });
 builder.Services.AddHostedService<DiscordCommandRegistrationService>();
 builder.Services.AddScoped<IClanEventStore, PostgresClanEventStore>();
+builder.Services.Configure<WomOptions>(builder.Configuration.GetSection("Wom"));
 builder.Services.AddHttpClient<IWomClient, HttpWomClient>(client =>
 {
     client.BaseAddress = new Uri("https://api.wiseoldman.net/v2/");

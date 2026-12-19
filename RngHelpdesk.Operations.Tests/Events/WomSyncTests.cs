@@ -19,6 +19,7 @@ public class WomSyncTests
     private sealed class FakeWom : IWomClient
     {
         public bool Down { get; set; }
+        public bool LinksToGroup { get; set; }
         public List<string> Calls { get; } = [];
         public Dictionary<long, List<WomParticipation>> Participations { get; } = [];
         public List<WomValuePoint> Timeline { get; set; } = [];
@@ -99,6 +100,20 @@ public class WomSyncTests
         await Sync().SyncAllAsync(Now);
 
         Assert.Equal(["create:cooking:Alpha,Beta", "create:fishing:Alpha,Beta"], _wom.Calls);
+    }
+
+    [Fact]
+    public async Task Sync_GroupLinked_SendsNoParticipantsAndDoesNotEditWhenMembersChange()
+    {
+        _wom.LinksToGroup = true;
+        await AddMemberAsync(10, "Alpha");
+        await AddEventAsync(["Cooking"]);
+
+        await Sync().SyncAllAsync(Now);
+        await AddMemberAsync(11, "Beta");
+        await Sync().SyncAllAsync(Now.AddMinutes(1));
+
+        Assert.Equal(["create:cooking:"], _wom.Calls);
     }
 
     [Fact]

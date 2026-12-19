@@ -2,13 +2,18 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Options;
 using RngHelpdesk.Contracts.Events;
 
 namespace RngHelpdesk.Infrastructure.Persistence.Events;
 
 /// <summary>Wise Old Man API v2 over HTTP. Any failure surfaces as <see cref="WomException"/>.</summary>
-public sealed class HttpWomClient(HttpClient http) : IWomClient
+public sealed class HttpWomClient(HttpClient http, IOptions<WomOptions> options) : IWomClient
 {
+    private WomOptions Options => options.Value;
+
+    public bool LinksToGroup => Options.GroupId is not null && !string.IsNullOrWhiteSpace(Options.GroupVerificationCode);
+
     public async Task<WomCompetition> CreateAsync(WomCompetitionSpec spec, CancellationToken ct = default)
     {
         var body = await SendAsync(HttpMethod.Post, "competitions", Spec(spec, null), ct);
@@ -71,7 +76,7 @@ public sealed class HttpWomClient(HttpClient http) : IWomClient
         return result;
     }
 
-    private static JsonObject Spec(WomCompetitionSpec s, string? code)
+    private JsonObject Spec(WomCompetitionSpec s, string? code)
     {
         var body = new JsonObject
         {
@@ -79,8 +84,17 @@ public sealed class HttpWomClient(HttpClient http) : IWomClient
             ["metric"] = s.Metric,
             ["startsAt"] = s.StartsAt.UtcDateTime.ToString("O"),
             ["endsAt"] = s.EndsAt.UtcDateTime.ToString("O"),
-            ["participants"] = new JsonArray(s.Participants.Select(p => (JsonNode)JsonValue.Create(p)!).ToArray())
         };
+
+        if (LinksToGroup)
+        {
+            body["groupId"] = Options.GroupId;
+            body["groupVerificationCode"] = Options.GroupVerificationCode;
+        }
+        else
+        {
+            body["participants"] = new JsonArray(s.Participants.Select(p => (JsonNode)JsonValue.Create(p)!).ToArray());
+        }
 
         if (code is not null)
             body["verificationCode"] = code;
@@ -93,6 +107,9 @@ public sealed class HttpWomClient(HttpClient http) : IWomClient
         try
         {
             using var request = new HttpRequestMessage(method, url);
+
+            if (!string.IsNullOrWhiteSpace(Options.ApiKey))
+                request.Headers.TryAddWithoutValidation("x-api-key", Options.ApiKey);
 
             if (body is not null)
                 request.Content = JsonContent.Create(body);

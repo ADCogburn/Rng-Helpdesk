@@ -151,6 +151,18 @@ and add the same value as the GitHub repository secret `EXPORT_TRIGGER_KEY`. The
 export -> Run workflow** once to confirm the DM arrives; after that it runs on the 1st of each month. Owners must allow
 direct messages from server members. Locally, put the value under `Export:TriggerKey` in user-secrets.
 
+**Wise Old Man (events).** Optional; event competitions are created without any of these, but not linked to the clan's group.
+Add them as Worker secrets (type Secret, not plain variables, which deploys wipe):
+
+```powershell
+npx wrangler secret put WOM_API_KEY                      # sent as x-api-key; raises the rate limit
+npx wrangler secret put WOM_GROUP_ID                     # the number in the group's wiseoldman.net URL
+npx wrangler secret put WOM_GROUP_VERIFICATION_CODE      # the group's verification code
+```
+
+The group id and code are both needed to link competitions (they then cover every group member; the site only counts
+enrolled members). Locally, use `Wom:ApiKey`, `Wom:GroupId` and `Wom:GroupVerificationCode` in user-secrets.
+
 ### 6. First deploy
 Merge to `master`, or run the workflow by hand (**Actions → Deploy to Cloudflare → Run
 workflow**). The first container rollout can take a few minutes to start answering.

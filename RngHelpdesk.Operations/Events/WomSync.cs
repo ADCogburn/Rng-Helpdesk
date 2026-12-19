@@ -71,7 +71,7 @@ public sealed class WomSync(
         foreach (var gone in existing.Where(l => !metrics.Contains(l.Metric)))
             await DeleteLinkAsync(gone, now, ct);
 
-        var usernames = await ParticipantUsernamesAsync(ev, ct);
+        var usernames = wom.LinksToGroup ? [] : await ParticipantUsernamesAsync(ev, ct);
 
         foreach (var metric in metrics)
         {
