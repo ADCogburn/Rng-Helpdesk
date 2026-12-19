@@ -21,6 +21,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Shared with the Worker, which opens the same modal while the container is cold. -->
+    <EmbeddedResource Include="..\deploy\discord\apply-modal.json" LogicalName="apply-modal.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\RngHelpdesk.Domain\RngHelpdesk.Domain.csproj" />
     <ProjectReference Include="..\RngHelpdesk.Contracts\RngHelpdesk.Contracts.csproj" />
     <ProjectReference Include="..\RngHelpdesk.Infrastructure\RngHelpdesk.Infrastructure.csproj" />

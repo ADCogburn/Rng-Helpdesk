@@ -51,8 +51,23 @@ public sealed class DiscordInteractionsController(
     {
         var token = JsonNode.Parse(body)?["token"]?.GetValue<string>();
         var type = response["type"]?.GetValue<int>();
-        if (string.IsNullOrEmpty(token) || type == DeferredChannelMessage)
-            return; // a deferred reply (/export) edits its own answer when done
+        if (string.IsNullOrEmpty(token) || type is DeferredChannelMessage or DeferredUpdateMessage)
+            return; // a deferred reply (/export, a modal submit, a button) edits its own answer when done
+
+        // A button press was answered with a deferred update of the review message: a refusal must not overwrite it.
+        if (JsonNode.Parse(body)?["type"]?.GetValue<int>() == MessageComponent)
+        {
+            try
+            {
+                if (type == ChannelMessage && response["data"]?["content"]?.GetValue<string>() is { } text)
+                    await discordApi.FollowUpAsync(token, text, ct);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Could not send the deferred Discord follow-up");
+            }
+            return;
+        }
 
         try
         {
@@ -70,4 +85,6 @@ public sealed class DiscordInteractionsController(
 
     private const int ChannelMessage = 4;
     private const int DeferredChannelMessage = 5;
+    private const int DeferredUpdateMessage = 6;
+    private const int MessageComponent = 3;
 }

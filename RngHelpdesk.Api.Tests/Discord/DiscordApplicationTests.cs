@@ -173,6 +173,19 @@ public class DiscordApplicationTests
     }
 
     [Fact]
+    public async Task Apply_modal_is_the_shared_definition_the_worker_also_returns()
+    {
+        var h = new Harness();
+        var shared = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "../../../../deploy/discord/apply-modal.json")))!;
+
+        var response = await h.Send(Command("apply", 700));
+
+        Assert.True(JsonNode.DeepEquals(shared, response));
+        var ids = response["data"]!["components"]!.AsArray().Select(c => c!["component"]!["custom_id"]!.GetValue<string>());
+        Assert.Equal(["rsns", "boss", "interests", "found"], ids);
+    }
+
+    [Fact]
     public async Task Apply_is_off_without_a_review_channel()
     {
         var h = new Harness(reviewChannel: "");

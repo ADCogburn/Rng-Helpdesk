@@ -1,0 +1,44 @@
+{
+  "type": 9,
+  "data": {
+    "custom_id": "apply:modal",
+    "title": "Apply to join RNG",
+    "components": [
+      {
+        "type": 18,
+        "label": "Your RuneScape names",
+        "description": "One per line, up to 10.",
+        "component": { "type": 4, "custom_id": "rsns", "style": 2, "required": true, "max_length": 200 }
+      },
+      {
+        "type": 18,
+        "label": "Favorite boss",
+        "component": { "type": 4, "custom_id": "boss", "style": 1, "required": true, "max_length": 100 }
+      },
+      {
+        "type": 18,
+        "label": "What are you into?",
+        "description": "Pick as many as you like.",
+        "component": {
+          "type": 3,
+          "custom_id": "interests",
+          "required": true,
+          "min_values": 1,
+          "max_values": 5,
+          "options": [
+            { "label": "PvM / bossing", "value": "pvm" },
+            { "label": "Raids", "value": "raids" },
+            { "label": "Skilling", "value": "skilling" },
+            { "label": "PvP", "value": "pvp" },
+            { "label": "Chilling and chatting", "value": "social" }
+          ]
+        }
+      },
+      {
+        "type": 18,
+        "label": "How did you find us?",
+        "component": { "type": 4, "custom_id": "found", "style": 1, "required": true, "max_length": 200 }
+      }
+    ]
+  }
+}
