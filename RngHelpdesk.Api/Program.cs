@@ -6,6 +6,10 @@ using Microsoft.OpenApi;
 using Npgsql;
 using RngHelpdesk.Api.Discord;
 using RngHelpdesk.Api.Discord.Applications;
+using RngHelpdesk.Contracts.Events;
+using RngHelpdesk.Infrastructure.Persistence.Events;
+using RngHelpdesk.Operations.Events;
+using RngHelpdesk.Api.Events;
 using RngHelpdesk.Contracts.Applications;
 using RngHelpdesk.Infrastructure.Persistence.Discord;
 using RngHelpdesk.Api.Security;
@@ -296,6 +300,17 @@ builder.Services.AddHttpClient<DiscordCommandRegistrar>(client =>
     client.Timeout = TimeSpan.FromSeconds(15);
 });
 builder.Services.AddHostedService<DiscordCommandRegistrationService>();
+builder.Services.AddScoped<IClanEventStore, PostgresClanEventStore>();
+// Until the Wise Old Man sync (#197) provides final data, events stay Finalizing.
+builder.Services.AddScoped<IEventProgressSource, UnavailableEventProgressSource>();
+builder.Services.AddScoped<ICommandHandler<SaveEventCommand, long>, SaveEventHandler>();
+builder.Services.AddScoped<ICommandHandler<CancelEventCommand>, CancelEventHandler>();
+builder.Services.AddScoped<ICommandHandler<EnrollInEventCommand>, EnrollInEventHandler>();
+builder.Services.AddScoped<ICommandHandler<LeaveEventCommand>, LeaveEventHandler>();
+builder.Services.AddScoped<IQueryHandler<GetEventsQuery, GetEventsResponse>, GetEventsHandler>();
+builder.Services.AddScoped<IQueryHandler<GetEventQuery, EventDetailView>, GetEventHandler>();
+builder.Services.AddScoped<EventLifecycle>();
+builder.Services.AddHostedService<EventLifecycleWorker>();
 builder.Services.Configure<ExportOptions>(builder.Configuration.GetSection("Export"));
 builder.Services.AddHttpClient<IDiscordDirectMessenger, HttpDiscordDirectMessenger>(client =>
 {
