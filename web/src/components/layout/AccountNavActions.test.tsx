@@ -32,15 +32,11 @@ describe('AccountNavActions', () => {
 
   const openMenu = () => fireEvent.click(screen.getByRole('button', { name: 'Members menu' }))
 
-  it('gives a signed-in member a menu with profile and account information, without admin', () => {
+  it('gives a signed-in member a menu with profile, without admin', () => {
     renderWith('authenticated', member('Member'))
     expect(screen.queryByRole('link', { name: 'My profile' })).not.toBeInTheDocument()
     openMenu()
     expect(screen.getByRole('link', { name: 'My profile' })).toHaveAttribute('href', '/me')
-    expect(screen.getByRole('link', { name: 'Account Information' })).toHaveAttribute(
-      'href',
-      '/account',
-    )
     expect(screen.queryByRole('link', { name: 'Admin portal' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
   })

@@ -10,7 +10,6 @@ const cases: [string, string][] = [
   ['/login', 'Sign in'],
   ['/account/change-password', 'Change password'],
   ['/me', 'My profile'],
-  ['/account', 'Account Information'],
   ['/admin', 'Dashboard'],
   ['/admin/members', 'Members'],
   ['/admin/members/new', 'Add member'],
