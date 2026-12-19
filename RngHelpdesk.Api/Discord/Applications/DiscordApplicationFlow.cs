@@ -257,6 +257,7 @@ public sealed class DiscordApplicationFlow(
     public async Task DecideAsync(
         ClanApplication application, bool approve, ulong reviewerId, string reviewerName, string token, JsonArray embeds, CancellationToken ct)
     {
+        CreateUserResponse? member = null;
         if (approve)
         {
             string? conflict = null;
@@ -289,16 +290,32 @@ public sealed class DiscordApplicationFlow(
                 await api.FollowUpAsync(token, $"I couldn't create the member: {created.Error}", ct);
                 return;
             }
+
+            member = created.Value;
         }
 
         var status = approve ? ApplicationStatus.Approved : ApplicationStatus.Declined;
         if (!await store.TryDecideAsync(application.Id, status, reviewerId, ct))
             logger.LogWarning("Application {Id} was decided by someone else at the same time.", application.Id);
 
-        var dmText = approve
-            ? "Good news! Your application to join RNG has been **approved**. Welcome to the clan! An admin will be in touch about signing in to the site."
-            : "Thanks for applying to RNG. Unfortunately your application wasn't accepted this time. Feel free to ask an admin if you have questions.";
-        var dmSent = await api.TrySendDirectMessageAsync(application.DiscordId, dmText, ct);
+        bool dmSent;
+        if (member is not null)
+        {
+            dmSent = await CredentialDirectMessage.TrySendAsync(
+                api, application.DiscordId,
+                "Good news! Your application to join RNG has been **approved**. Welcome to the clan!",
+                member.Username, member.TemporaryPassword, ct);
+            // Outcome only; the password never reaches a log line.
+            logger.LogInformation("Application {Id} approved; credentials DM {Outcome}.", application.Id, dmSent ? "sent" : "failed");
+            if (!dmSent)
+                await api.FollowUpAsync(token,
+                    CredentialDirectMessage.ManualHandoff($"<@{application.DiscordId}>", member.Username, member.TemporaryPassword), ct);
+        }
+        else
+        {
+            dmSent = await api.TrySendDirectMessageAsync(application.DiscordId,
+                "Thanks for applying to RNG. Unfortunately your application wasn't accepted this time. Feel free to ask an admin if you have questions.", ct);
+        }
 
         var summary = $"{(approve ? "Approved" : "Declined")} by {reviewerName}" + (dmSent ? "" : " (couldn't DM the applicant: their DMs may be closed)");
         embeds.Add(new JsonObject { ["description"] = summary, ["color"] = approve ? 0x2ECC71 : 0xE74C3C });
