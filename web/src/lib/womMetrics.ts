@@ -1,7 +1,8 @@
 /**
  * Fixed pick lists for the event form, like `DinkTypes.All`: no Wise Old Man call, so the form never
  * depends on WOM being reachable. When OSRS adds a boss, add it here. Each display name normalizes
- * (`normalizeMetric`, mirroring `WomMetrics.Normalize`) to the WOM metric id.
+ * (`normalizeMetric`, mirroring `WomMetrics.Normalize`) to the WOM metric id, checked against
+ * `metric.enum.ts` in wise-old-man/wise-old-man.
  */
 export const skills = [
   'Attack',
@@ -64,6 +65,8 @@ export const bosses = [
   "Kree'Arra",
   "K'ril Tsutsaroth",
   'Lunar Chests',
+  'Mad Angel',
+  'Maggot King',
   'Mimic',
   'Nex',
   'Nightmare',
@@ -80,6 +83,7 @@ export const bosses = [
   'Tempoross',
   'The Gauntlet',
   'The Corrupted Gauntlet',
+  'The Fractured Archive',
   'The Hueycoatl',
   'The Leviathan',
   'The Royal Titans',
@@ -88,7 +92,7 @@ export const bosses = [
   'Theatre of Blood: Hard Mode',
   'Thermonuclear Smoke Devil',
   'Tombs of Amascut',
-  'Tombs of Amascut: Expert Mode',
+  'Tombs of Amascut: Expert',
   'TzKal-Zuk',
   'TzTok-Jad',
   'Vardorvis',
