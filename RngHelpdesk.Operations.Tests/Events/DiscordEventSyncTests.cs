@@ -1,6 +1,5 @@
 using RngHelpdesk.Contracts.Events;
 using RngHelpdesk.Domain.Events;
-using RngHelpdesk.Domain.Users;
 using RngHelpdesk.Infrastructure.Persistence.Events;
 using RngHelpdesk.Operations.Events;
 
@@ -14,10 +13,12 @@ public class DiscordEventSyncTests
     private readonly InMemoryClanEventStore _events = new();
     private readonly InMemoryDiscordEventLinkStore _links = new();
     private readonly FakeDiscord _discord = new();
+    private readonly InMemoryWomCompetitionStore _wom = new();
 
     private sealed class FakeDiscord : IDiscordEventClient
     {
         public bool IsConfigured { get; set; } = true;
+        public List<string> Locations { get; } = [];
         public bool Down { get; set; }
         public List<string> Calls { get; } = [];
 
@@ -30,6 +31,7 @@ public class DiscordEventSyncTests
         {
             Check();
             Calls.Add($"create:{spec.Name}");
+            Locations.Add(spec.Location);
             return Task.FromResult("sched1");
         }
 
@@ -46,16 +48,9 @@ public class DiscordEventSyncTests
             Calls.Add($"delete:{id}");
             return Task.CompletedTask;
         }
-
-        public Task PostAnnouncementAsync(string content, CancellationToken ct = default)
-        {
-            Check();
-            Calls.Add($"post:{content}");
-            return Task.CompletedTask;
-        }
     }
 
-    private DiscordEventSync Sync() => new(_events, _links, _discord, _fixture.UserSummaryProjection);
+    private DiscordEventSync Sync() => new(_events, _links, _discord, _wom);
 
     private async Task<ClanEvent> AddEventAsync(string name = "Cooking week") =>
         await _events.AddAsync(ClanEvent.Create(1, name, null, EventCategory.Skilling, Now.AddHours(1), Now.AddDays(1), ["Cooking"], null, true, 100, null, Now));
@@ -100,20 +95,6 @@ public class DiscordEventSyncTests
     }
 
     [Fact]
-    public async Task Sync_LiveEvent_PostsStartOnce()
-    {
-        var ev = await AddEventAsync();
-        await Sync().SyncAllAsync(Now);
-        ev.Start(Now.AddHours(1));
-        await _events.SaveAsync(ev);
-
-        await Sync().SyncAllAsync(Now.AddHours(1));
-        await Sync().SyncAllAsync(Now.AddHours(2));
-
-        Assert.Single(_discord.Calls, c => c.StartsWith("post:") && c.Contains("has started"));
-    }
-
-    [Fact]
     public async Task Sync_Failure_IsRetriedAfterFiveMinutes()
     {
         await AddEventAsync();
@@ -130,32 +111,21 @@ public class DiscordEventSyncTests
     }
 
     [Fact]
-    public async Task Sync_Completed_PostsWinnersOnce()
+    public async Task Sync_CardLocationLinksTheWomCompetitionWhenThereIsOne()
     {
-        await _fixture.CreateAndDispatchUserAsync(TestUsers.DefaultActingUserId, TestUsers.ValidDiscordAccount(10, "user10"), [new RunescapeAccount("Alpha")]);
         var ev = await AddEventAsync();
-        await _events.EnrollAsync(ev.Id, [10], Now);
+        await _wom.SaveAsync(new WomLink(ev.Id, "cooking", 143064, "code", null, null, null, null));
+
         await Sync().SyncAllAsync(Now);
 
-        var end = ev.EndUtc;
-        ev.Start(ev.StartUtc);
-        ev.BeginFinalizing(end);
-        await _events.SaveResultsAsync(ev.Id, [new ParticipantResult(10, 500_000, null, 1, 25)]);
-        ev.Complete();
-        await _events.SaveAsync(ev);
-
-        await Sync().SyncAllAsync(end);
-        await Sync().SyncAllAsync(end.AddMinutes(1));
-
-        var post = Assert.Single(_discord.Calls, c => c.StartsWith("post:") && c.Contains("is over"));
-        Assert.Contains("Alpha", post);
-        Assert.Contains("+25 points", post);
+        Assert.Equal(["https://wiseoldman.net/competitions/143064"], _discord.Locations);
     }
 
     [Fact]
-    public async Task Sync_CompletedWithoutEarlierLink_PostsNothing()
+    public async Task Sync_Completed_LeavesCardAloneAndStopsTracking()
     {
         var ev = await AddEventAsync();
+        await Sync().SyncAllAsync(Now);
         ev.Start(ev.StartUtc);
         ev.BeginFinalizing(ev.EndUtc);
         ev.Complete();
@@ -163,6 +133,7 @@ public class DiscordEventSyncTests
 
         await Sync().SyncAllAsync(ev.EndUtc);
 
-        Assert.Empty(_discord.Calls);
+        Assert.Equal(["create:Cooking week"], _discord.Calls);
+        Assert.Empty(await _links.ListUnfinishedEventIdsAsync());
     }
 }

@@ -12,28 +12,24 @@ public sealed class HttpDiscordEventClient(HttpClient http, IOptions<DiscordOpti
 {
     private const int EntityTypeExternal = 3;
     private const int PrivacyGuildOnly = 2;
-    private string? _guildId;
 
     private DiscordOptions Options => options.Value;
 
-    public bool IsConfigured => !string.IsNullOrWhiteSpace(Options.BotToken) && !string.IsNullOrWhiteSpace(Options.AnnouncementChannelId);
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(Options.BotToken) && !string.IsNullOrWhiteSpace(Options.GuildId);
+
 
     public async Task<string> CreateScheduledEventAsync(DiscordScheduledEventSpec spec, CancellationToken ct = default)
     {
-        var body = await SendAsync(HttpMethod.Post, $"guilds/{await GuildIdAsync(ct)}/scheduled-events", Body(spec, create: true), ct);
+        var body = await SendAsync(HttpMethod.Post, $"guilds/{Options.GuildId}/scheduled-events", Body(spec, create: true), ct);
         return body?["id"]?.GetValue<string>() ?? throw new DiscordEventException("Discord's answer to creating the event had no id.");
     }
 
     public async Task EditScheduledEventAsync(string scheduledEventId, DiscordScheduledEventSpec spec, CancellationToken ct = default) =>
-        await SendAsync(HttpMethod.Patch, $"guilds/{await GuildIdAsync(ct)}/scheduled-events/{scheduledEventId}", Body(spec, create: false), ct,
+        await SendAsync(HttpMethod.Patch, $"guilds/{Options.GuildId}/scheduled-events/{scheduledEventId}", Body(spec, create: false), ct,
             missingIsOk: false);
 
     public async Task DeleteScheduledEventAsync(string scheduledEventId, CancellationToken ct = default) =>
-        await SendAsync(HttpMethod.Delete, $"guilds/{await GuildIdAsync(ct)}/scheduled-events/{scheduledEventId}", null, ct, missingIsOk: true);
-
-    public async Task PostAnnouncementAsync(string content, CancellationToken ct = default) =>
-        await SendAsync(HttpMethod.Post, $"channels/{Options.AnnouncementChannelId}/messages",
-            new JsonObject { ["content"] = content, ["allowed_mentions"] = new JsonObject { ["parse"] = new JsonArray() } }, ct);
+        await SendAsync(HttpMethod.Delete, $"guilds/{Options.GuildId}/scheduled-events/{scheduledEventId}", null, ct, missingIsOk: true);
 
     private static JsonObject Body(DiscordScheduledEventSpec spec, bool create)
     {
@@ -48,25 +44,15 @@ public sealed class HttpDiscordEventClient(HttpClient http, IOptions<DiscordOpti
         if (create || !spec.Started)
             body["scheduled_start_time"] = spec.StartsAt.UtcDateTime.ToString("o");
 
+        body["entity_metadata"] = new JsonObject { ["location"] = spec.Location };
+
         if (create)
         {
             body["privacy_level"] = PrivacyGuildOnly;
             body["entity_type"] = EntityTypeExternal;
-            body["entity_metadata"] = new JsonObject { ["location"] = "Old School RuneScape" };
         }
 
         return body;
-    }
-
-    /// <summary>The server of the announcement channel; scheduled events belong to a server, not a channel.</summary>
-    private async Task<string> GuildIdAsync(CancellationToken ct)
-    {
-        if (_guildId is not null)
-            return _guildId;
-
-        var channel = await SendAsync(HttpMethod.Get, $"channels/{Options.AnnouncementChannelId}", null, ct);
-        return _guildId = channel?["guild_id"]?.GetValue<string>()
-            ?? throw new DiscordEventException("The announcement channel is not in a server.");
     }
 
     private async Task<JsonObject?> SendAsync(HttpMethod method, string url, JsonObject? body, CancellationToken ct, bool missingIsOk = false)

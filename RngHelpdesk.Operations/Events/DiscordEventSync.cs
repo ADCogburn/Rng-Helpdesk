@@ -3,25 +3,24 @@ using System.Text;
 using RngHelpdesk.Contracts.Common;
 using RngHelpdesk.Contracts.Events;
 using RngHelpdesk.Domain.Events;
-using RngHelpdesk.Infrastructure.Users;
 
 namespace RngHelpdesk.Operations.Events;
 
 /// <summary>
-/// Mirrors clan events onto Discord: a native scheduled event (created, edited, deleted on cancel), a start post
-/// and a results post in the announcement channel. A failed call is stored on the link and retried every few minutes;
-/// it never stops an event. Every step is safe to repeat and each post is made once.
+/// Mirrors clan events onto Discord as a native scheduled event: created for an upcoming event, edited when its
+/// details change, deleted when the event is cancelled and left alone once it completes. A failed call is stored on
+/// the link and retried every few minutes; it never stops an event. Every step is safe to repeat.
 /// </summary>
 public sealed class DiscordEventSync(
     IClanEventStore events,
     IDiscordEventLinkStore links,
     IDiscordEventClient discord,
-    IUserSummaryReadStore users)
+    IWomCompetitionStore wom)
 {
     public static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(5);
     public const int MaxNameLength = 100;
     public const int MaxDescriptionLength = 1000;
-    private const int MaxResultLines = 3;
+    private const string DefaultLocation = "Old School RuneScape";
 
     public async Task SyncAllAsync(DateTimeOffset now, CancellationToken ct = default)
     {
@@ -51,9 +50,9 @@ public sealed class DiscordEventSync(
 
     public async Task SyncEventAsync(ClanEvent ev, DateTimeOffset now, CancellationToken ct = default)
     {
-        var link = await links.GetAsync(ev.Id, ct) ?? new DiscordEventLink(ev.Id, null, null, null, null, null, null, null);
+        var link = await links.GetAsync(ev.Id, ct) ?? new DiscordEventLink(ev.Id, null, null, null, null, null);
 
-        if (link.DeletedUtc is not null || link.ResultsPostedUtc is not null)
+        if (link.DoneUtc is not null)
             return;
 
         if (link.LastError is not null && link.LastAttemptUtc is { } last && now - last < RetryAfter)
@@ -64,26 +63,22 @@ public sealed class DiscordEventSync(
             switch (ev.Status)
             {
                 case EventStatus.Cancelled:
-                    link = await DeleteScheduledAsync(link, now, ct);
+                    if (link.ScheduledEventId is not null)
+                        await discord.DeleteScheduledEventAsync(link.ScheduledEventId, ct);
+
+                    link = link with { DoneUtc = now };
                     break;
 
                 case EventStatus.Upcoming or EventStatus.Live:
-                    link = await PushScheduledAsync(ev, link, now, ct);
-
-                    if (ev.Status == EventStatus.Live && link.StartPostedUtc is null)
-                    {
-                        await discord.PostAnnouncementAsync(StartPost(ev), ct);
-                        link = link with { StartPostedUtc = now };
-                    }
+                    link = await PushAsync(ev, link, now, ct);
                     break;
 
                 case EventStatus.Completed:
-                    // Only events this feature already knows about get a results post.
-                    if (link.LastAttemptUtc is null && link.ScheduledEventId is null && link.StartPostedUtc is null)
+                    // Discord ends the card by itself.
+                    if (link.ScheduledEventId is null)
                         return;
 
-                    await discord.PostAnnouncementAsync(await ResultsPostAsync(ev, ct), ct);
-                    link = link with { ResultsPostedUtc = now };
+                    link = link with { DoneUtc = now };
                     break;
 
                 default:
@@ -98,13 +93,13 @@ public sealed class DiscordEventSync(
         }
     }
 
-    private async Task<DiscordEventLink> PushScheduledAsync(ClanEvent ev, DiscordEventLink link, DateTimeOffset now, CancellationToken ct)
+    private async Task<DiscordEventLink> PushAsync(ClanEvent ev, DiscordEventLink link, DateTimeOffset now, CancellationToken ct)
     {
-        // Discord refuses a new scheduled event that starts in the past; such an event only gets its posts.
+        // Discord refuses a new scheduled event that starts in the past.
         if (link.ScheduledEventId is null && ev.StartUtc <= now)
             return link;
 
-        var spec = Spec(ev);
+        var spec = await SpecAsync(ev, ct);
         var hash = Hash(spec);
 
         if (link.ScheduledEventId is null)
@@ -123,16 +118,13 @@ public sealed class DiscordEventSync(
         return link;
     }
 
-    private async Task<DiscordEventLink> DeleteScheduledAsync(DiscordEventLink link, DateTimeOffset now, CancellationToken ct)
+    private async Task<DiscordScheduledEventSpec> SpecAsync(ClanEvent ev, CancellationToken ct)
     {
-        if (link.ScheduledEventId is not null)
-            await discord.DeleteScheduledEventAsync(link.ScheduledEventId, ct);
-
-        return link with { DeletedUtc = now };
+        // The card links to the event's Wise Old Man competition once there is one.
+        var womId = (await wom.ListAsync(ev.Id, ct)).Where(l => l.DeletedUtc is null && l.WomId is not null).Select(l => l.WomId).FirstOrDefault();
+        var location = womId is { } id ? $"https://wiseoldman.net/competitions/{id}" : DefaultLocation;
+        return new(Cut(ev.Name, MaxNameLength), Cut(Describe(ev), MaxDescriptionLength), ev.StartUtc, ev.EndUtc, ev.Status == EventStatus.Live, location);
     }
-
-    private static DiscordScheduledEventSpec Spec(ClanEvent ev) =>
-        new(Cut(ev.Name, MaxNameLength), Cut(Describe(ev), MaxDescriptionLength), ev.StartUtc, ev.EndUtc, ev.Status == EventStatus.Live);
 
     private static string Describe(ClanEvent ev)
     {
@@ -156,44 +148,13 @@ public sealed class DiscordEventSync(
         _ => "Skilling"
     };
 
-    private static string StartPost(ClanEvent ev) =>
-        $"**{ev.Name}** has started! {CategoryName(ev.Category)}: {string.Join(", ", ev.Metrics)}.\n"
-        + $"It ends <t:{ev.EndUtc.ToUnixTimeSeconds()}:F> (<t:{ev.EndUtc.ToUnixTimeSeconds()}:R>).";
-
-    private async Task<string> ResultsPostAsync(ClanEvent ev, CancellationToken ct)
-    {
-        var participants = await events.GetParticipantsAsync(ev.Id, ct);
-        var placed = participants.Where(p => p.Place is not null).OrderBy(p => p.Place).ThenByDescending(p => p.Gain ?? 0).ToList();
-        var text = new StringBuilder($"**{ev.Name}** is over! Thank you to everyone who took part.");
-
-        if (placed.Count == 0)
-            return text.Append("\nNobody qualified for points this time.").ToString();
-
-        text.Append("\n**Winners**");
-
-        foreach (var p in placed.Where(p => p.Place <= MaxResultLines))
-        {
-            var member = await users.GetByIdAsync(p.UserId, ct);
-            var rsn = member?.RunescapeAccounts.FirstOrDefault()?.Username ?? "A former member";
-            text.Append($"\n{Medal(p.Place!.Value)} {rsn} (<@{p.UserId}>): {p.Gain ?? 0:N0} gained, +{p.PointsAwarded} points");
-        }
-
-        var others = placed.Count(p => p.Place > MaxResultLines);
-        var awarded = participants.Count(p => p.PointsAwarded > 0);
-        text.Append($"\n{awarded} member{(awarded == 1 ? "" : "s")} earned points");
-        text.Append(others > 0 ? $", {others} more placed beyond the podium." : ".");
-        return text.ToString();
-    }
-
-    private static string Medal(int place) => place switch { 1 => "🥇", 2 => "🥈", 3 => "🥉", _ => $"{place}." };
-
     private static string Cut(string text, int max) => text.Length <= max ? text : text[..(max - 1)].TrimEnd() + "…";
 
     private static string Hash(DiscordScheduledEventSpec s)
     {
         // The start is left out once the event has begun, because Discord no longer lets it change.
         var start = s.Started ? "" : s.StartsAt.UtcTicks.ToString();
-        var text = string.Join("\n", s.Name, s.Description, start, s.EndsAt.UtcTicks);
+        var text = string.Join("\n", s.Name, s.Description, start, s.EndsAt.UtcTicks, s.Location);
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
 }

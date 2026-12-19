@@ -133,12 +133,11 @@ messages there, copy the channel id (Developer Mode → right-click → Copy Cha
 npx wrangler secret put DISCORD_REVIEW_CHANNEL_ID
 ```
 
-To post clan events to Discord (a native scheduled event, a start post and a results post), pick the announcement
-channel, give the bot **Manage Events**, view and send permission there, and set its id as a Secret. Without it
-those features stay off:
+To show clan events as native Discord scheduled events, give the bot **Manage Events**, copy the server id
+(Developer Mode → right-click the server → Copy Server ID) and set it as a Secret. Without it those stay off:
 
 ```powershell
-npx wrangler secret put DISCORD_ANNOUNCEMENT_CHANNEL_ID
+npx wrangler secret put DISCORD_GUILD_ID
 ```
 
 Before merging the change that adds `events.discord_events`, run `migrations/pr198-discord-events.sql` in Neon.

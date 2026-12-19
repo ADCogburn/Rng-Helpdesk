@@ -11,13 +11,11 @@ public sealed class InMemoryDiscordEventLinkStore : IDiscordEventLinkStore
         Task.FromResult(_links.GetValueOrDefault(eventId));
 
     public Task<IReadOnlyList<long>> ListUnfinishedEventIdsAsync(CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<long>>(_links.Values.Where(IsUnfinished).Select(l => l.EventId).ToList());
+        Task.FromResult<IReadOnlyList<long>>(_links.Values.Where(l => l.DoneUtc is null).Select(l => l.EventId).ToList());
 
     public Task SaveAsync(DiscordEventLink link, CancellationToken ct = default)
     {
         _links[link.EventId] = link;
         return Task.CompletedTask;
     }
-
-    internal static bool IsUnfinished(DiscordEventLink l) => l.DeletedUtc is null && l.ResultsPostedUtc is null;
 }

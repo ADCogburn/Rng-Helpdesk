@@ -19,11 +19,9 @@ namespace RngHelpdesk.Infrastructure.Migrations
                     EventId = table.Column<long>(type: "bigint", nullable: false),
                     ScheduledEventId = table.Column<string>(type: "text", nullable: true),
                     SyncedHash = table.Column<string>(type: "text", nullable: true),
-                    StartPostedUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    ResultsPostedUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     LastError = table.Column<string>(type: "text", nullable: true),
                     LastAttemptUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    DeletedUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
+                    DoneUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
                 },
                 constraints: table =>
                 {

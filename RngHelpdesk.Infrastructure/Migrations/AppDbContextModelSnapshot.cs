@@ -382,7 +382,7 @@ namespace RngHelpdesk.Infrastructure.Migrations
                     b.Property<long>("EventId")
                         .HasColumnType("bigint");
 
-                    b.Property<DateTime?>("DeletedUtc")
+                    b.Property<DateTime?>("DoneUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("LastAttemptUtc")
@@ -391,14 +391,8 @@ namespace RngHelpdesk.Infrastructure.Migrations
                     b.Property<string>("LastError")
                         .HasColumnType("text");
 
-                    b.Property<DateTime?>("ResultsPostedUtc")
-                        .HasColumnType("timestamp with time zone");
-
                     b.Property<string>("ScheduledEventId")
                         .HasColumnType("text");
-
-                    b.Property<DateTime?>("StartPostedUtc")
-                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("SyncedHash")
                         .HasColumnType("text");

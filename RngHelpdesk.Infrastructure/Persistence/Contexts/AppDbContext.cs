@@ -259,10 +259,8 @@ public sealed class AppDbContext : DbContext
             e.ToTable("discord_events", "events");
             e.HasKey(x => x.EventId);
             e.Property(x => x.EventId).ValueGeneratedNever();
-            e.Property(x => x.StartPostedUtc).HasColumnType("timestamp with time zone");
-            e.Property(x => x.ResultsPostedUtc).HasColumnType("timestamp with time zone");
             e.Property(x => x.LastAttemptUtc).HasColumnType("timestamp with time zone");
-            e.Property(x => x.DeletedUtc).HasColumnType("timestamp with time zone");
+            e.Property(x => x.DoneUtc).HasColumnType("timestamp with time zone");
             e.HasOne<ClanEventRow>().WithMany().HasForeignKey(x => x.EventId).OnDelete(DeleteBehavior.Cascade);
         });
 
