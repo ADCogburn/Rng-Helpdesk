@@ -306,7 +306,7 @@ builder.Services.AddHttpClient<IWomClient, HttpWomClient>(client =>
 {
     client.BaseAddress = new Uri("https://api.wiseoldman.net/v2/");
     client.Timeout = TimeSpan.FromSeconds(30);
-    client.DefaultRequestHeaders.UserAgent.ParseAdd("RngHelpdesk/1.0");
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("RngHelpdesk (rnghelpdesk.com)");
 });
 builder.Services.AddScoped<IWomCompetitionStore, PostgresWomCompetitionStore>();
 builder.Services.AddScoped<WomSync>();
