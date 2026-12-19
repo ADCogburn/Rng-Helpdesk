@@ -20,6 +20,9 @@ public interface IBigDropStore
 
     /// <summary>Newest first.</summary>
     Task<IReadOnlyList<BigDropItem>> GetLatestAsync(int count, CancellationToken ct = default);
+
+    /// <summary>Every drop recorded in [fromUtc, toUtc), in no particular order.</summary>
+    Task<IReadOnlyList<BigDropItem>> GetInRangeAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct = default);
 }
 
 /// <summary>An item's icon image, kept in the database.</summary>

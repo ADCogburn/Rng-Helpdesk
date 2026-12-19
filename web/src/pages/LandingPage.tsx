@@ -5,6 +5,7 @@
   Hero,
   JoinSection,
   LandingFooter,
+  LootHiscores,
   RankLadder,
 } from '@/components/landing'
 import { SiteNav } from '@/components/layout/SiteNav'
@@ -18,6 +19,7 @@ export function Component() {
         <AboutSection />
         <RankLadder />
         <BigDrops />
+        <LootHiscores />
         <CurrentEvent />
         <JoinSection />
       </main>

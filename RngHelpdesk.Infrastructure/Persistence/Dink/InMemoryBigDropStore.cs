@@ -20,6 +20,9 @@ public sealed class InMemoryBigDropStore : IBigDropStore, IItemIconStore
         => Task.FromResult<IReadOnlyList<BigDropItem>>(
             _drops.OrderByDescending(d => d.RecordedUtc).ThenByDescending(d => d.Id).Take(count).ToList());
 
+    public Task<IReadOnlyList<BigDropItem>> GetInRangeAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<BigDropItem>>(_drops.Where(d => d.RecordedUtc >= fromUtc && d.RecordedUtc < toUtc).ToList());
+
     public Task<bool> ExistsAsync(int itemId, CancellationToken ct = default) => Task.FromResult(_icons.ContainsKey(itemId));
 
     public Task<ItemIcon?> GetAsync(int itemId, CancellationToken ct = default)

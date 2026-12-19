@@ -266,6 +266,7 @@ builder.Services.AddScoped<ICommandHandler<DeletePointRankCommand>, DeletePointR
 builder.Services.AddScoped<IQueryHandler<GetPublicOverviewQuery, GetPublicOverviewResponse>, GetPublicOverviewHandler>();
 builder.Services.AddScoped<IQueryHandler<GetPublicRanksQuery, GetPublicRanksResponse>, GetPublicRanksHandler>();
 builder.Services.AddScoped<IQueryHandler<GetPublicBigDropsQuery, GetPublicBigDropsResponse>, GetPublicBigDropsHandler>();
+builder.Services.AddScoped<IQueryHandler<GetPublicLootHiscoresQuery, GetPublicLootHiscoresResponse>, GetPublicLootHiscoresHandler>();
 builder.Services.AddScoped<IQueryHandler<GetItemIconQuery, GetItemIconResponse>, GetItemIconHandler>();
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<IQueryHandler<GetPublicCurrentEventQuery, GetPublicCurrentEventResponse>, GetPublicCurrentEventHandler>();

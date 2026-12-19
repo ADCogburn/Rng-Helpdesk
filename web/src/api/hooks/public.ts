@@ -4,6 +4,7 @@ import { queryKeys } from '../queryKeys'
 import type {
   PublicBigDropsResponse,
   PublicCurrentEventResponse,
+  PublicLootHiscoresResponse,
   PublicOverviewResponse,
   PublicRanksResponse,
 } from '../types'
@@ -33,5 +34,12 @@ export const usePublicCurrentEvent = () =>
   useQuery({
     queryKey: queryKeys.public.currentEvent,
     queryFn: () => api.get<PublicCurrentEventResponse>('/public/current-event'),
+    staleTime: 60_000,
+  })
+
+export const usePublicLootHiscores = () =>
+  useQuery({
+    queryKey: queryKeys.public.lootHiscores,
+    queryFn: () => api.get<PublicLootHiscoresResponse>('/public/loot-hiscores'),
     staleTime: 60_000,
   })

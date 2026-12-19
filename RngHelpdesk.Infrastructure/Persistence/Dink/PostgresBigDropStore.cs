@@ -28,8 +28,21 @@ public sealed class PostgresBigDropStore(AppDbContext db) : IBigDropStore
             .OrderByDescending(x => x.RecordedUtc).ThenByDescending(x => x.Id)
             .Take(count).ToListAsync(ct);
 
-        return rows.Select(x => new BigDropItem(
-            x.Id, new DateTimeOffset(DateTime.SpecifyKind(x.RecordedUtc, DateTimeKind.Utc)),
-            x.Rsn, x.ItemId, x.ItemName, x.Quantity, x.PriceEach, x.Source)).ToList();
+        return rows.Select(ToItem).ToList();
     }
+
+    public async Task<IReadOnlyList<BigDropItem>> GetInRangeAsync(
+        DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct = default)
+    {
+        var from = fromUtc.UtcDateTime;
+        var to = toUtc.UtcDateTime;
+        var rows = await db.Set<BigDropRow>().AsNoTracking()
+            .Where(x => x.RecordedUtc >= from && x.RecordedUtc < to).ToListAsync(ct);
+
+        return rows.Select(ToItem).ToList();
+    }
+
+    private static BigDropItem ToItem(BigDropRow x) => new(
+        x.Id, new DateTimeOffset(DateTime.SpecifyKind(x.RecordedUtc, DateTimeKind.Utc)),
+        x.Rsn, x.ItemId, x.ItemName, x.Quantity, x.PriceEach, x.Source);
 }

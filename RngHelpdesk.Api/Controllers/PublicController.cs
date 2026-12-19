@@ -16,6 +16,7 @@ public sealed class PublicController(
     IQueryHandler<GetPublicOverviewQuery, GetPublicOverviewResponse> getOverviewHandler,
     IQueryHandler<GetPublicRanksQuery, GetPublicRanksResponse> getRanksHandler,
     IQueryHandler<GetPublicBigDropsQuery, GetPublicBigDropsResponse> getBigDropsHandler,
+    IQueryHandler<GetPublicLootHiscoresQuery, GetPublicLootHiscoresResponse> getLootHiscoresHandler,
     IQueryHandler<GetItemIconQuery, GetItemIconResponse> getItemIconHandler) : ControllerBase
 {
     /// <summary>
@@ -53,6 +54,18 @@ public sealed class PublicController(
     public async Task<ActionResult<GetPublicBigDropsResponse>> GetBigDrops(CancellationToken cancellationToken)
     {
         var result = await getBigDropsHandler.Handle(new GetPublicBigDropsQuery(), cancellationToken);
+
+        if (!result.Success)
+            return BadRequest(result.Error);
+
+        return Ok(result.Value);
+    }
+
+    /// <summary>Gets this calendar month's (UTC) best single drop per member, top three. No member ids.</summary>
+    [HttpGet("loot-hiscores")]
+    public async Task<ActionResult<GetPublicLootHiscoresResponse>> GetLootHiscores(CancellationToken cancellationToken)
+    {
+        var result = await getLootHiscoresHandler.Handle(new GetPublicLootHiscoresQuery(), cancellationToken);
 
         if (!result.Success)
             return BadRequest(result.Error);

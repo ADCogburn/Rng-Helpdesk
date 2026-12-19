@@ -26,6 +26,19 @@ public sealed record PublicBigDropItem(
     DateTimeOffset RecordedUtc,
     bool HasIcon);
 
+public sealed class GetPublicLootHiscoresQuery
+{
+    /// <summary>How many members the landing page shows.</summary>
+    public const int Count = 3;
+}
+
+/// <param name="MonthStartUtc">First instant of the calendar month (UTC) the entries cover.</param>
+public sealed class GetPublicLootHiscoresResponse
+{
+    public DateTimeOffset MonthStartUtc { get; init; }
+    public IReadOnlyList<PublicBigDropItem> Entries { get; init; } = [];
+}
+
 public sealed record GetItemIconQuery(int ItemId);
 
 public sealed record GetItemIconResponse(byte[] Content, string ContentType);
