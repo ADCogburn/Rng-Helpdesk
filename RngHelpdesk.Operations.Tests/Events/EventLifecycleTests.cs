@@ -101,6 +101,17 @@ public class EventLifecycleTests
     }
 
     [Fact]
+    public async Task Save_AutoEnrollEvent_EnrollsActiveMembersImmediately()
+    {
+        var staff = await AddMemberAsync(10, AppRole.Administrator);
+        await AddMemberAsync(11);
+
+        var id = await CreateEventAsync(staff);
+
+        Assert.Equal(2, (await _store.GetParticipantsAsync(id)).Count);
+    }
+
+    [Fact]
     public async Task Advance_OptInEvent_StartsWithNobodyEnrolled()
     {
         var staff = await AddMemberAsync(10, AppRole.Administrator);
