@@ -18,7 +18,8 @@ public sealed class EventLifecycle(
     IUserSummaryReadStore users,
     IUserRepository userRepository,
     IEventDispatcher dispatcher,
-    WomSync? womSync = null)
+    WomSync? womSync = null,
+    DiscordEventSync? discordSync = null)
 {
     public async Task AdvanceAsync(DateTimeOffset now, CancellationToken ct = default)
     {
@@ -38,6 +39,9 @@ public sealed class EventLifecycle(
         // After the steps above, so a just-started event is pushed with its members. Never blocks them.
         if (womSync is not null)
             await womSync.SyncAllAsync(now, ct);
+
+        if (discordSync is not null)
+            await discordSync.SyncAllAsync(now, ct);
     }
 
     private async Task AdvanceEventAsync(ClanEvent ev, DateTimeOffset now, CancellationToken ct)

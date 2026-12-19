@@ -10,6 +10,9 @@ public sealed class DiscordOptions
     /// <summary>The admin-only channel where /apply applications are posted. /apply is off while it is unset.</summary>
     public string ReviewChannelId { get; set; } = "";
 
+    /// <summary>The channel where event start and results posts go. Event announcements and Discord scheduled events are off while it is unset.</summary>
+    public string AnnouncementChannelId { get; set; } = "";
+
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(PublicKey)
         && !string.IsNullOrWhiteSpace(ApplicationId)

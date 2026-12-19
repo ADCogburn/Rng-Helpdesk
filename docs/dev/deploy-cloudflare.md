@@ -133,6 +133,16 @@ messages there, copy the channel id (Developer Mode → right-click → Copy Cha
 npx wrangler secret put DISCORD_REVIEW_CHANNEL_ID
 ```
 
+To post clan events to Discord (a native scheduled event, a start post and a results post), pick the announcement
+channel, give the bot **Manage Events**, view and send permission there, and set its id as a Secret. Without it
+those features stay off:
+
+```powershell
+npx wrangler secret put DISCORD_ANNOUNCEMENT_CHANNEL_ID
+```
+
+Before merging the change that adds `events.discord_events`, run `migrations/pr198-discord-events.sql` in Neon.
+
 Before merging a change that adds `discord.applications`, run `migrations/pr140-apply-applications.sql` in Neon.
 
 Then set the **Interactions Endpoint URL** to `https://rnghelpdesk.com/api/discord/interactions` (apex, not www;
