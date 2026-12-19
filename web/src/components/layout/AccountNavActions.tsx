@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Menu, Shield, UserRound, X } from 'lucide-react'
+import { CalendarDays, Menu, Shield, UserRound, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { isAdminPlus, useAuth } from '@/auth'
 import { buttonClass } from '@/components/ui/buttonStyles'
@@ -9,8 +9,7 @@ const itemClass =
 
 /**
  * Right-hand nav for the public site: "Sign in" for visitors; a members menu (My profile,
- * and Admin portal for staff) once signed in. Events joins the menu when the
- * Events dashboard exists.
+ * Events, and Admin portal for staff) once signed in.
  */
 export function AccountNavActions() {
   const { status, user } = useAuth()
@@ -74,6 +73,12 @@ export function AccountNavActions() {
             <Link to="/me" className={itemClass}>
               <UserRound aria-hidden className="size-4" />
               My profile
+            </Link>
+          </li>
+          <li>
+            <Link to="/events" className={itemClass}>
+              <CalendarDays aria-hidden className="size-4" />
+              Events
             </Link>
           </li>
           {isAdminPlus(user.appRole) && (

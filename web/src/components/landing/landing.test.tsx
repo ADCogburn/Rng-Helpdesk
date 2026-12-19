@@ -56,6 +56,7 @@ beforeEach(() => {
   vi.mocked(hooks.usePublicOverview).mockReturnValue(q({ data: overviewData }))
   vi.mocked(hooks.usePublicRanks).mockReturnValue(q({ data: ranksData }))
   vi.mocked(hooks.usePublicBigDrops).mockReturnValue(q({ data: { drops: bigDrops } }))
+  vi.mocked(hooks.usePublicCurrentEvent).mockReturnValue(q({ data: { event: null } }))
 })
 
 describe('LandingPage', () => {
@@ -128,5 +129,42 @@ describe('LandingPage', () => {
     vi.mocked(hooks.usePublicBigDrops).mockReturnValue(q({ data: { drops: [] } }))
     renderPage()
     expect(screen.getByText('No big drops yet')).toBeInTheDocument()
+  })
+
+  it('leaves out the current event card when nothing is live', () => {
+    renderPage()
+    expect(document.getElementById('current-event')).toBeNull()
+  })
+
+  it('shows the current event with its top three, linking to the members-only page', () => {
+    vi.mocked(hooks.usePublicCurrentEvent).mockReturnValue(
+      q({
+        data: {
+          event: {
+            id: 7,
+            name: 'Cooking week',
+            category: 'Skilling',
+            metrics: ['cooking'],
+            targetAmount: null,
+            startUtc: '2026-12-20T00:00:00Z',
+            endUtc: '2026-12-27T00:00:00Z',
+            standings: [
+              { place: 1, rsn: 'Alpha', gain: 2_500_000 },
+              { place: 2, rsn: 'Bravo', gain: 1_000_000 },
+            ],
+          },
+        },
+      }),
+    )
+    renderPage()
+    const card = document.getElementById('current-event')!
+    expect(within(card).getByRole('link')).toHaveAttribute('href', '/events/7')
+    expect(within(card).getByText('Cooking week')).toBeInTheDocument()
+    const rows = within(within(card).getByRole('list', { name: 'Top three' })).getAllByRole(
+      'listitem',
+    )
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveTextContent('Alpha')
+    expect(rows[0]).toHaveTextContent('2.5M xp')
   })
 })
