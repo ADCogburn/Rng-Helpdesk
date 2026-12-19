@@ -99,6 +99,16 @@ describe('LoginPage', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin/ranks'))
   })
 
+  it('tells visitors sent here from a members page that it is members only', () => {
+    renderAt('/login?next=%2Fevents')
+    expect(screen.getByRole('note')).toHaveTextContent('only visible to members')
+  })
+
+  it('shows no members-only note on a plain visit', () => {
+    renderAt('/login')
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  })
+
   it('ignores an open-redirect ?next=', async () => {
     stubApi(() => json({ token: 'jwt' }))
     const router = renderAt('/login?next=%2F%2Fevil.example')

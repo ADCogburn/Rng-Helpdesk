@@ -197,3 +197,75 @@ export interface BigDrop {
 export interface PublicBigDropsResponse {
   drops: BigDrop[]
 }
+
+// --- events ---
+export type EventCategory = 'XpRace' | 'Skilling' | 'Bossing'
+export type EventStatus = 'Upcoming' | 'Live' | 'Finalizing' | 'Completed' | 'Cancelled'
+export interface EventPoints {
+  participation: number
+  third: number
+  second: number
+  first: number
+}
+export interface EventView {
+  id: number
+  name: string
+  description: string
+  category: EventCategory
+  startUtc: string
+  endUtc: string
+  metrics: string[]
+  targetAmount: number | null
+  autoEnroll: boolean
+  minimumGain: number
+  points: EventPoints
+  status: EventStatus
+  participantCount: number
+  enrolled: boolean
+  /** Why the last push to Wise Old Man failed, while it keeps failing. */
+  womWarning: string | null
+}
+export interface EventParticipant {
+  userId: string
+  rsn: string | null
+  gain: number | null
+  place: number | null
+  pointsAwarded: number
+}
+export interface EventDetailResponse {
+  event: EventView
+  participants: EventParticipant[]
+}
+export interface GetEventsResponse {
+  events: EventView[]
+}
+export interface SaveEventRequest {
+  name: string
+  description: string
+  category: EventCategory
+  startUtc: string
+  endUtc: string
+  metrics: string[]
+  targetAmount: number | null
+  autoEnroll: boolean
+  minimumGain: number | null
+  points: EventPoints
+}
+export interface PublicEventStanding {
+  place: number
+  rsn: string
+  gain: number
+}
+export interface PublicCurrentEvent {
+  id: number
+  name: string
+  category: EventCategory
+  metrics: string[]
+  targetAmount: number | null
+  startUtc: string
+  endUtc: string
+  standings: PublicEventStanding[]
+}
+export interface PublicCurrentEventResponse {
+  event: PublicCurrentEvent | null
+}
