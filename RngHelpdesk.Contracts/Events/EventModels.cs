@@ -43,7 +43,9 @@ public sealed record EventView(
     EventPointsBody Points,
     EventStatus Status,
     int ParticipantCount,
-    bool Enrolled);
+    bool Enrolled,
+    /// <summary>Why the last push to Wise Old Man failed, while it keeps failing; otherwise null.</summary>
+    string? WomWarning = null);
 
 public sealed record EventParticipantView(
     ulong UserId,

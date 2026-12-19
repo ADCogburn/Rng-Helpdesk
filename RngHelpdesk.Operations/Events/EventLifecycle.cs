@@ -17,7 +17,8 @@ public sealed class EventLifecycle(
     IEventProgressSource source,
     IUserSummaryReadStore users,
     IUserRepository userRepository,
-    IEventDispatcher dispatcher)
+    IEventDispatcher dispatcher,
+    WomSync? womSync = null)
 {
     public async Task AdvanceAsync(DateTimeOffset now, CancellationToken ct = default)
     {
@@ -33,6 +34,10 @@ public sealed class EventLifecycle(
                 CommandHandler.OnUnexpectedException?.Invoke(ex);
             }
         }
+
+        // After the steps above, so a just-started event is pushed with its members. Never blocks them.
+        if (womSync is not null)
+            await womSync.SyncAllAsync(now, ct);
     }
 
     private async Task AdvanceEventAsync(ClanEvent ev, DateTimeOffset now, CancellationToken ct)

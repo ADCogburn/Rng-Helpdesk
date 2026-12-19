@@ -1,0 +1,133 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using RngHelpdesk.Contracts.Events;
+
+namespace RngHelpdesk.Infrastructure.Persistence.Events;
+
+/// <summary>Wise Old Man API v2 over HTTP. Any failure surfaces as <see cref="WomException"/>.</summary>
+public sealed class HttpWomClient(HttpClient http) : IWomClient
+{
+    public async Task<WomCompetition> CreateAsync(WomCompetitionSpec spec, CancellationToken ct = default)
+    {
+        var body = await SendAsync(HttpMethod.Post, "competitions", Spec(spec, null), ct);
+        var id = body?["competition"]?["id"]?.GetValue<long>() ?? body?["id"]?.GetValue<long>();
+        var code = body?["verificationCode"]?.GetValue<string>() ?? body?["competition"]?["verificationCode"]?.GetValue<string>();
+
+        if (id is null || string.IsNullOrEmpty(code))
+            throw new WomException("Wise Old Man's answer to creating the competition had no id or verification code.");
+
+        return new WomCompetition(id.Value, code);
+    }
+
+    public Task EditAsync(long id, string verificationCode, WomCompetitionSpec spec, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Put, $"competitions/{id}", Spec(spec, verificationCode), ct);
+
+    public async Task DeleteAsync(long id, string verificationCode, CancellationToken ct = default)
+    {
+        try
+        {
+            await SendAsync(HttpMethod.Delete, $"competitions/{id}", new JsonObject { ["verificationCode"] = verificationCode }, ct);
+        }
+        catch (WomNotFoundException)
+        {
+        }
+    }
+
+    public Task UpdateAllAsync(long id, string verificationCode, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, $"competitions/{id}/update-all", new JsonObject { ["verificationCode"] = verificationCode }, ct);
+
+    public async Task<IReadOnlyList<WomParticipation>> GetParticipationsAsync(long id, CancellationToken ct = default)
+    {
+        var body = await SendAsync(HttpMethod.Get, $"competitions/{id}", null, ct);
+        var result = new List<WomParticipation>();
+
+        foreach (var p in body?["participations"]?.AsArray() ?? [])
+        {
+            var name = p?["player"]?["username"]?.GetValue<string>();
+            var gained = p?["progress"]?["gained"]?.GetValue<double>() ?? 0;
+
+            if (name is not null)
+                result.Add(new WomParticipation(name, (long)gained));
+        }
+
+        return result;
+    }
+
+    public async Task<IReadOnlyList<WomValuePoint>> GetTimelineAsync(string username, string metric, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default)
+    {
+        var url = $"players/{Uri.EscapeDataString(username)}/snapshots/timeline?metric={Uri.EscapeDataString(metric)}" +
+                  $"&startDate={Uri.EscapeDataString(from.UtcDateTime.ToString("O"))}&endDate={Uri.EscapeDataString(to.UtcDateTime.ToString("O"))}";
+        var body = await SendAsync(HttpMethod.Get, url, null, ct);
+        var result = new List<WomValuePoint>();
+
+        foreach (var p in body?.AsArray() ?? [])
+        {
+            if (p?["date"]?.GetValue<DateTimeOffset>() is { } at && p["value"]?.GetValue<double>() is { } value)
+                result.Add(new WomValuePoint(at, (long)value));
+        }
+
+        return result;
+    }
+
+    private static JsonObject Spec(WomCompetitionSpec s, string? code)
+    {
+        var body = new JsonObject
+        {
+            ["title"] = s.Title,
+            ["metric"] = s.Metric,
+            ["startsAt"] = s.StartsAt.UtcDateTime.ToString("O"),
+            ["endsAt"] = s.EndsAt.UtcDateTime.ToString("O"),
+            ["participants"] = new JsonArray(s.Participants.Select(p => (JsonNode)JsonValue.Create(p)!).ToArray())
+        };
+
+        if (code is not null)
+            body["verificationCode"] = code;
+
+        return body;
+    }
+
+    private async Task<JsonNode?> SendAsync(HttpMethod method, string url, JsonNode? body, CancellationToken ct)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(method, url);
+
+            if (body is not null)
+                request.Content = JsonContent.Create(body);
+
+            using var response = await http.SendAsync(request, ct);
+            var text = await response.Content.ReadAsStringAsync(ct);
+
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                throw new WomNotFoundException();
+
+            if (!response.IsSuccessStatusCode)
+                throw new WomException($"Wise Old Man answered {(int)response.StatusCode}: {Truncate(Message(text))}");
+
+            return string.IsNullOrWhiteSpace(text) ? null : JsonNode.Parse(text);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException or FormatException
+                                   && ex is not OperationCanceledException { CancellationToken.IsCancellationRequested: true })
+        {
+            throw new WomException($"Wise Old Man could not be reached: {Truncate(ex.Message)}", ex);
+        }
+    }
+
+    private static string Message(string text)
+    {
+        try
+        {
+            return JsonNode.Parse(text)?["message"]?.GetValue<string>() ?? text;
+        }
+        catch (JsonException)
+        {
+            return text;
+        }
+    }
+
+    private static string Truncate(string s) => s.Length <= 300 ? s : s[..300];
+
+    private sealed class WomNotFoundException() : WomException("Wise Old Man does not have that competition or player.");
+}

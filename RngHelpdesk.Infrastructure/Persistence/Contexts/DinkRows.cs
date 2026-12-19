@@ -126,3 +126,16 @@ public sealed class ClanEventParticipantRow
     public int PointsAwarded { get; set; }
     public DateTime? PointsAppliedUtc { get; set; }
 }
+
+/// <summary>An event's Wise Old Man competition for one metric (<c>events.wom_competitions</c>).</summary>
+public sealed class WomCompetitionRow
+{
+    public long EventId { get; set; }
+    public string Metric { get; set; } = default!;
+    public long? WomId { get; set; }
+    public string? VerificationCode { get; set; }
+    public string? SyncedHash { get; set; }
+    public string? LastError { get; set; }
+    public DateTime? LastAttemptUtc { get; set; }
+    public DateTime? DeletedUtc { get; set; }
+}

@@ -557,7 +557,47 @@ namespace RngHelpdesk.Infrastructure.Migrations
                     b.ToTable("sign_in_name_changes", "identity");
                 });
 
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.WomCompetitionRow", b =>
+                {
+                    b.Property<long>("EventId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Metric")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("DeletedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastAttemptUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SyncedHash")
+                        .HasColumnType("text");
+
+                    b.Property<string>("VerificationCode")
+                        .HasColumnType("text");
+
+                    b.Property<long?>("WomId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("EventId", "Metric");
+
+                    b.ToTable("wom_competitions", "events");
+                });
+
             modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.ClanEventParticipantRow", b =>
+                {
+                    b.HasOne("RngHelpdesk.Infrastructure.Persistence.Contexts.ClanEventRow", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.WomCompetitionRow", b =>
                 {
                     b.HasOne("RngHelpdesk.Infrastructure.Persistence.Contexts.ClanEventRow", null)
                         .WithMany()
