@@ -47,7 +47,7 @@ public sealed class ClanEvent
     public static long DefaultMinimumGain(EventCategory category) => category switch
     {
         EventCategory.Bossing => 10,
-        _ => 100_000
+        _ => 50_000
     };
 
     public static ClanEvent Create(ulong createdBy, string name, string? description, EventCategory category,
