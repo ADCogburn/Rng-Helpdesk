@@ -27,7 +27,9 @@ public sealed class SaveEventHandler(IClanEventStore store, IUserSummaryReadStor
                 var created = ClanEvent.Create(command.ActingUserId, command.Name, command.Description, command.Category,
                     command.StartUtc, command.EndUtc, command.Metrics, command.TargetAmount, command.AutoEnroll,
                     command.MinimumGain, points, now);
-                return (await store.AddAsync(created, cancellationToken)).Id;
+                var added = await store.AddAsync(created, cancellationToken);
+                await EnrollEveryoneIfAutoAsync(added, now, cancellationToken);
+                return added.Id;
             }
 
             var existing = await store.GetAsync(command.EventId.Value, cancellationToken)
@@ -39,7 +41,18 @@ public sealed class SaveEventHandler(IClanEventStore store, IUserSummaryReadStor
             existing.Update(command.Name, command.Description, command.StartUtc, command.EndUtc, command.Metrics,
                 command.TargetAmount, command.AutoEnroll, command.MinimumGain, points, now);
             await store.SaveAsync(existing, cancellationToken);
+            await EnrollEveryoneIfAutoAsync(existing, now, cancellationToken);
             return existing.Id;
         });
+    }
+
+    // Auto-enroll enrolls every active member right away (members who join later are added when the event starts).
+    private async Task EnrollEveryoneIfAutoAsync(ClanEvent ev, DateTimeOffset now, CancellationToken ct)
+    {
+        if (!ev.AutoEnroll || ev.Status is not (EventStatus.Upcoming or EventStatus.Live))
+            return;
+
+        var ids = (await users.GetAllAsync(ct)).Where(u => u.IsActive).Select(u => u.UserId).ToList();
+        await store.EnrollAsync(ev.Id, ids, now, ct);
     }
 }
