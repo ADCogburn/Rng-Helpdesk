@@ -151,8 +151,8 @@ public class EventLifecycleTests
         await Lifecycle().AdvanceAsync(end.AddMinutes(1));
 
         Assert.Equal(EventStatus.Completed, (await _store.GetAsync(id))!.Status);
-        Assert.Equal(20, (await _fixture.UserSummaryProjection.GetByIdAsync(a))!.ClanPoints); // 2nd: 10 + 10
-        Assert.Equal(25, (await _fixture.UserSummaryProjection.GetByIdAsync(b))!.ClanPoints); // 1st: 10 + 15
+        Assert.Equal(30, (await _fixture.UserSummaryProjection.GetByIdAsync(a))!.ClanPoints); // 2nd: 10 + 20
+        Assert.Equal(40, (await _fixture.UserSummaryProjection.GetByIdAsync(b))!.ClanPoints); // 1st: 10 + 30
         Assert.Equal(0, (await _fixture.UserSummaryProjection.GetByIdAsync(c))!.ClanPoints);  // below minimum gain
     }
 

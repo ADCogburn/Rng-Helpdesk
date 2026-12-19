@@ -7,7 +7,7 @@ public sealed record EventPoints(int Participation, int Third, int Second, int F
 {
     public const int Maximum = 10_000;
 
-    public static EventPoints Default { get; } = new(10, 5, 10, 15);
+    public static EventPoints Default { get; } = new(10, 10, 20, 30);
 
     public void Validate()
     {

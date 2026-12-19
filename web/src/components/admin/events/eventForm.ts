@@ -7,8 +7,8 @@ export const categoryLabels: Record<EventCategory, string> = {
 }
 
 /** Mirrors the server defaults (`EventPoints.Default`, `ClanEvent.DefaultMinimumGain`). */
-export const defaultPoints: EventPoints = { participation: 10, third: 5, second: 10, first: 15 }
-export const defaultMinimumGain = (c: EventCategory) => (c === 'Bossing' ? 10 : 100_000)
+export const defaultPoints: EventPoints = { participation: 10, third: 10, second: 20, first: 30 }
+export const defaultMinimumGain = (c: EventCategory) => (c === 'Bossing' ? 10 : 50_000)
 
 export interface EventDraft {
   name: string
