@@ -30,6 +30,7 @@ export const routes: RouteObject[] = [
             element: <RequireAuth />,
             children: [
               { path: 'me', lazy: () => import('./pages/MePage') },
+              { path: 'account', lazy: () => import('./pages/AccountInformationPage') },
               {
                 element: <RequireAdmin />,
                 children: [

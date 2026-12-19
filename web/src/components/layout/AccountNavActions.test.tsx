@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import type { GetUserResponse } from '@/api/types'
@@ -30,22 +30,24 @@ describe('AccountNavActions', () => {
     expect(screen.getByRole('status', { name: 'Checking sign-in' })).toBeInTheDocument()
   })
 
-  it('links a signed-in member to their profile, without admin', () => {
+  const openMenu = () => fireEvent.click(screen.getByRole('button', { name: 'Members menu' }))
+
+  it('gives a signed-in member a menu with profile and account information, without admin', () => {
     renderWith('authenticated', member('Member'))
+    expect(screen.queryByRole('link', { name: 'My profile' })).not.toBeInTheDocument()
+    openMenu()
     expect(screen.getByRole('link', { name: 'My profile' })).toHaveAttribute('href', '/me')
-    expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Account Information' })).toHaveAttribute(
+      'href',
+      '/account',
+    )
+    expect(screen.queryByRole('link', { name: 'Admin portal' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
   })
 
-  it.each(['Administrator', 'DeputyOwner', 'Owner'])('links %s to admin', (role) => {
+  it.each(['Administrator', 'DeputyOwner', 'Owner'])('lists the admin portal for %s', (role) => {
     renderWith('authenticated', member(role))
-    expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin')
-    expect(screen.getByRole('link', { name: 'My profile' })).toBeInTheDocument()
-  })
-
-  it('leaves out the profile link on the profile page', () => {
-    renderWith('authenticated', member('Owner'), '/me')
-    expect(screen.queryByRole('link', { name: 'My profile' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Admin' })).toBeInTheDocument()
+    openMenu()
+    expect(screen.getByRole('link', { name: 'Admin portal' })).toHaveAttribute('href', '/admin')
   })
 })
