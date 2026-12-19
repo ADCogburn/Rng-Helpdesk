@@ -47,7 +47,7 @@ public sealed class PublicController(
     }
 
     /// <summary>
-    /// Gets the latest big drops (single items worth 1M gp or more): RSN, rank, item, quantity, value, source and time. No member ids.
+    /// Gets the latest big drops (item stacks worth 1M gp or more in total): RSN, rank, item, quantity, value, source and time. No member ids.
     /// </summary>
     [HttpGet("big-drops")]
     public async Task<ActionResult<GetPublicBigDropsResponse>> GetBigDrops(CancellationToken cancellationToken)

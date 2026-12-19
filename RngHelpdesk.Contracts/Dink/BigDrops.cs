@@ -1,6 +1,6 @@
 namespace RngHelpdesk.Contracts.Dink;
 
-/// <summary>One item from an accepted LOOT notification worth at least <see cref="BigDrops.MinimumValueEach"/> gp.</summary>
+/// <summary>One item from an accepted LOOT notification whose stack (quantity x price each) is worth at least <see cref="BigDrops.MinimumStackValue"/> gp.</summary>
 public sealed record NewBigDrop(
     DateTimeOffset RecordedUtc, string Rsn, int ItemId, string ItemName, int Quantity, long PriceEach, string? Source);
 
@@ -10,8 +10,8 @@ public sealed record BigDropItem(
 
 public static class BigDrops
 {
-    /// <summary>A single item must be worth at least this many gp (price each) to count as a big drop.</summary>
-    public const long MinimumValueEach = 1_000_000;
+    /// <summary>An item stack (quantity x price each) must be worth at least this many gp to count as a big drop.</summary>
+    public const long MinimumStackValue = 1_000_000;
 }
 
 public interface IBigDropStore

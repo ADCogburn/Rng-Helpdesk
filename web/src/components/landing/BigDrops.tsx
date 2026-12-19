@@ -73,10 +73,12 @@ function DropCard({ drop, latest }: { drop: BigDrop; latest: boolean }) {
         </p>
         {drop.source && <p className="text-muted mt-0.5 text-center text-xs">{drop.source}</p>}
         <p className="text-primary mt-3 text-center text-2xl font-bold tabular-nums">
-          {formatCompact(drop.priceEach)} gp
+          {formatCompact(drop.priceEach * drop.quantity)} gp
         </p>
         <p className="text-muted text-center text-[0.7rem] tabular-nums">
-          {formatNumber(drop.priceEach)} gp{drop.quantity > 1 ? ' each' : ''}
+          {drop.quantity > 1
+            ? `${formatNumber(drop.quantity)} × ${formatNumber(drop.priceEach)} gp each`
+            : `${formatNumber(drop.priceEach)} gp`}
         </p>
         <div className="border-line mt-4 flex items-center justify-between gap-2 border-t pt-3 text-sm">
           <span className="min-w-0 truncate font-medium">{drop.runescapeUsername}</span>
@@ -125,7 +127,7 @@ export function BigDrops() {
       <EmptyState
         icon={<Backpack aria-hidden />}
         title="No big drops yet"
-        description="Items worth 1M gp or more show up here as soon as a member gets one."
+        description="Item stacks worth 1M gp or more in total show up here as soon as a member gets one."
       />
     )
   } else {
