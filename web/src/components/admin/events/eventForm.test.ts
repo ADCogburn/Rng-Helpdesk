@@ -5,7 +5,7 @@ describe('event draft', () => {
   it('starts with the server defaults and asks for the required fields', () => {
     const d = emptyDraft()
     expect(d.autoEnroll).toBe(true)
-    expect(d.points).toEqual({ participation: '10', third: '5', second: '10', first: '15' })
+    expect(d.points).toEqual({ participation: '10', third: '10', second: '20', first: '30' })
     expect(Object.keys(validateDraft(d)).sort()).toEqual(['end', 'metrics', 'name', 'start'])
   })
 

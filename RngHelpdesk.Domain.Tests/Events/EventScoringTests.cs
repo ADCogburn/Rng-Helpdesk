@@ -4,7 +4,7 @@ namespace RngHelpdesk.Domain.Tests.Events;
 
 public class EventScoringTests
 {
-    private static readonly EventPoints Points = EventPoints.Default; // 10 participation, 5/10/15
+    private static readonly EventPoints Points = EventPoints.Default; // 10 participation, 10/20/30
     private static readonly DateTimeOffset T0 = new(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
 
     private static ParticipantProgress P(ulong id, long gain, int? reachedAfterMinutes = null) =>
@@ -17,7 +17,7 @@ public class EventScoringTests
 
         Assert.Equal([2UL, 3, 1, 4], results.Select(r => r.UserId));
         Assert.Equal([1, 2, 3, 4], results.Select(r => r.Place!.Value));
-        Assert.Equal([25, 20, 15, 10], results.Select(r => r.Points));
+        Assert.Equal([40, 30, 20, 10], results.Select(r => r.Points));
     }
 
     [Fact]
@@ -26,7 +26,7 @@ public class EventScoringTests
         var results = EventScoring.Score(null, 1, Points, [P(1, 900), P(2, 900), P(3, 500), P(4, 400)]);
 
         Assert.Equal([1, 1, 3, 4], results.Select(r => r.Place!.Value));
-        Assert.Equal([25, 25, 15, 10], results.Select(r => r.Points));
+        Assert.Equal([40, 40, 20, 10], results.Select(r => r.Points));
     }
 
     [Fact]
