@@ -136,6 +136,9 @@ internal sealed class ApiTestFixture
     public GetPublicBigDropsHandler CreateGetPublicBigDropsHandler()
         => new(BigDrops, BigDrops, UserSummaryProjection);
 
+    public GetPublicLootHiscoresHandler CreateGetPublicLootHiscoresHandler()
+        => new(BigDrops, BigDrops, UserSummaryProjection, TimeProvider.System);
+
     public GetItemIconHandler CreateGetItemIconHandler()
         => new(BigDrops);
 

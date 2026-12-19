@@ -16,6 +16,7 @@ public class PublicControllerTests
             _fixture.CreateGetPublicOverviewHandler(),
             _fixture.CreateGetPublicRanksHandler(),
             _fixture.CreateGetPublicBigDropsHandler(),
+            _fixture.CreateGetPublicLootHiscoresHandler(),
             _fixture.CreateGetItemIconHandler());
 
     [Fact]

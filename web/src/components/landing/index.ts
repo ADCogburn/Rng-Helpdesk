@@ -1,5 +1,6 @@
 ﻿export * from './AboutSection'
 export * from './BigDrops'
+export * from './LootHiscores'
 export * from './Hero'
 export * from './JoinSection'
 export * from './LandingFooter'

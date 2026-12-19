@@ -71,6 +71,73 @@ public class PublicHandlerTests
         Assert.Null(Assert.Single(result.Value!.Drops).Rank);
     }
 
+    // -- Loot hiscores --
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    private static readonly DateTimeOffset Dec15 = new(2026, 12, 15, 12, 0, 0, TimeSpan.Zero);
+
+    private GetPublicLootHiscoresHandler Hiscores(Infrastructure.Persistence.Dink.InMemoryBigDropStore s)
+        => new(s, s, _fixture.UserSummaryProjection, new FixedClock(Dec15));
+
+    private static RngHelpdesk.Contracts.Dink.NewBigDrop Drop(DateTimeOffset at, string rsn, long price, int qty = 1)
+        => new(at, rsn, 1, "Item", qty, price, null);
+
+    [Fact]
+    public async Task LootHiscores_RanksByValue_OneEntryPerMember_TopThree()
+    {
+        await CreateMemberAsync(20, "Alpha");
+        var store = new Infrastructure.Persistence.Dink.InMemoryBigDropStore();
+        var t = new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero);
+        await store.AddAsync([
+            Drop(t, "Alpha", 5_000_000), Drop(t.AddDays(1), "Alpha", 9_000_000),
+            Drop(t, "Bravo", 4_000_000), Drop(t, "Charlie", 3_000_000), Drop(t, "Delta", 2_000_000, 1)]);
+
+        var result = await Hiscores(store).Handle(new GetPublicLootHiscoresQuery());
+
+        Assert.Equal(["Alpha", "Bravo", "Charlie"], result.Value!.Entries.Select(e => e.RunescapeUsername));
+        Assert.Equal(9_000_000, result.Value.Entries[0].PriceEach);
+        Assert.Equal(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero), result.Value.MonthStartUtc);
+    }
+
+    [Fact]
+    public async Task LootHiscores_StackValueCountsQuantity_TieGoesToEarlierDrop()
+    {
+        var store = new Infrastructure.Persistence.Dink.InMemoryBigDropStore();
+        var t = new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero);
+        await store.AddAsync([Drop(t.AddHours(2), "Late", 2_000_000), Drop(t, "Early", 1_000_000, 2), Drop(t, "Big", 1_000_000, 5)]);
+
+        var result = await Hiscores(store).Handle(new GetPublicLootHiscoresQuery());
+
+        Assert.Equal(["Big", "Early", "Late"], result.Value!.Entries.Select(e => e.RunescapeUsername));
+    }
+
+    [Fact]
+    public async Task LootHiscores_MonthBoundary_UsesCalendarMonthUtc()
+    {
+        var store = new Infrastructure.Persistence.Dink.InMemoryBigDropStore();
+        await store.AddAsync([
+            Drop(new DateTimeOffset(2026, 11, 30, 23, 59, 59, TimeSpan.Zero), "Old", 50_000_000),
+            Drop(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero), "New", 1_000_000),
+            Drop(new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero), "Next", 50_000_000)]);
+
+        var result = await Hiscores(store).Handle(new GetPublicLootHiscoresQuery());
+
+        Assert.Equal("New", Assert.Single(result.Value!.Entries).RunescapeUsername);
+    }
+
+    [Fact]
+    public async Task LootHiscores_NothingThisMonth_IsEmpty()
+    {
+        var store = new Infrastructure.Persistence.Dink.InMemoryBigDropStore();
+        await store.AddAsync([Drop(new DateTimeOffset(2026, 11, 10, 0, 0, 0, TimeSpan.Zero), "Old", 5_000_000)]);
+
+        Assert.Empty((await Hiscores(store).Handle(new GetPublicLootHiscoresQuery())).Value!.Entries);
+    }
+
     // -- Overview --
 
     [Fact]

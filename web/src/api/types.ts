@@ -201,6 +201,12 @@ export interface PublicBigDropsResponse {
   drops: BigDrop[]
 }
 
+export interface PublicLootHiscoresResponse {
+  /** First instant (UTC) of the month the entries cover. */
+  monthStartUtc: string
+  entries: BigDrop[]
+}
+
 // --- events ---
 export type EventCategory = 'XpRace' | 'Skilling' | 'Bossing'
 export type EventStatus = 'Upcoming' | 'Live' | 'Finalizing' | 'Completed' | 'Cancelled'

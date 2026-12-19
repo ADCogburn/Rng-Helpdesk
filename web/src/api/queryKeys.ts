@@ -4,6 +4,7 @@ export const queryKeys = {
     overview: ['public', 'overview'] as const,
     ranks: ['public', 'ranks'] as const,
     bigDrops: ['public', 'big-drops'] as const,
+    lootHiscores: ['public', 'loot-hiscores'] as const,
     currentEvent: ['public', 'current-event'] as const,
   },
   users: {

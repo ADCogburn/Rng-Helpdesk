@@ -17,7 +17,7 @@ function wikiIconUrl(itemName: string) {
 }
 
 /** Stored icon first, the wiki and then the RuneLite icon cache as backups, a loot bag when neither loads. */
-function ItemIcon({ drop }: { drop: BigDrop }) {
+export function ItemIcon({ drop }: { drop: BigDrop }) {
   const sources = [
     ...(drop.hasIcon ? [`${API_BASE}/public/items/${drop.itemId}/icon`] : []),
     wikiIconUrl(drop.itemName),
