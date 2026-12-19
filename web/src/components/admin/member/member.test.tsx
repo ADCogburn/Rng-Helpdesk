@@ -87,7 +87,8 @@ describe('member detail page', () => {
     localStorage.clear()
     viewer = member('99', 'Owner')
     history = []
-    resetResponse = () => json({ temporaryPassword: 'Temp-Pass-123' })
+    resetResponse = () =>
+      json({ temporaryPassword: 'Temp-Pass-123', signInName: 'x', directMessageSent: false })
   })
   afterEach(() => {
     localStorage.clear()
@@ -204,6 +205,18 @@ describe('member detail page', () => {
     expect(await screen.findByText('Temp-Pass-123')).toBeInTheDocument()
     expect(screen.getByText(/will not be shown again/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Reset password' })).not.toBeInTheDocument()
+  })
+
+  it('does not show the password when it was DMed to the member', async () => {
+    target = member('5')
+    resetResponse = () =>
+      json({ temporaryPassword: null, signInName: 'x', directMessageSent: true })
+    renderPage('/admin/members/5')
+    await userEvent.click(await screen.findByRole('button', { name: 'Reset password' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reset password' }))
+    expect(await screen.findByRole('status')).toHaveTextContent(/sent to the member on Discord/)
+    expect(screen.queryByText('Temp-Pass-123')).not.toBeInTheDocument()
   })
 
   it('shows the error when the password reset fails', async () => {

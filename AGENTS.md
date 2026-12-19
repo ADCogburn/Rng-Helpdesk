@@ -171,8 +171,10 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   ranked strictly below them (`PUT admin/{id}/sign-in-name`). Format rules are
   `SignInNameRules` (mirrored in `web/src/auth/signInNameRules.ts`); uniqueness ignores case.
 - Password reset is staff-led; there is no self-service "forgot password". Staff reset the password
-  of a member ranked strictly below them (`POST admin/{id}/reset-password`): it returns a new
-  temporary password once and sets must-change-password, so the forced-change screen takes over at
+  of a member ranked strictly below them (`POST admin/{id}/reset-password`): it DMs the member
+  their sign-in name, a new temporary password and the site link (`CredentialDirectMessage`) and sets
+  must-change-password; the response carries the password (once) only when the DM fails, with
+  `directMessageSent` telling the UI which case it is, so the forced-change screen takes over at
   the member's next sign-in. The sign-in name is left alone.
 - Wire format: every `ulong` (user ids, Discord snowflakes) is a JSON **string**
   (`UInt64StringJsonConverter`), because snowflakes exceed JS `Number.MAX_SAFE_INTEGER`; reads accept

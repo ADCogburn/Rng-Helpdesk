@@ -2,7 +2,7 @@ import { AlertTriangle, KeyRound } from 'lucide-react'
 import { useState } from 'react'
 import { errorMessage } from '@/api/errors'
 import { useResetMemberPassword } from '@/api/hooks/admin'
-import type { AppRole, GetUserResponse } from '@/api/types'
+import type { AppRole, GetUserResponse, ResetMemberPasswordResponse } from '@/api/types'
 import { outranks } from '@/auth/roles'
 import { Button, Card, CardHeader, ConfirmDialog } from '@/components/ui'
 import { CredentialRow } from '../CredentialRow'
@@ -21,14 +21,14 @@ export function ResetPasswordCard({
 }) {
   const reset = useResetMemberPassword(user.id)
   const [confirming, setConfirming] = useState(false)
-  const [temporaryPassword, setTemporaryPassword] = useState<string>()
+  const [outcome, setOutcome] = useState<ResetMemberPasswordResponse>()
   const [error, setError] = useState<string>()
   const canReset = outranks(viewerRole, user.appRole)
 
   function onConfirm() {
     setError(undefined)
     reset.mutate(undefined, {
-      onSuccess: (res) => setTemporaryPassword(res.temporaryPassword),
+      onSuccess: (res) => setOutcome(res),
       onError: (e) => setError(errorMessage(e)),
       onSettled: () => setConfirming(false),
     })
@@ -41,16 +41,24 @@ export function ResetPasswordCard({
         <p className="text-muted text-sm">
           You can only reset the password of members ranked below you.
         </p>
-      ) : temporaryPassword ? (
+      ) : outcome?.directMessageSent ? (
+        <p role="status" className="text-fg text-sm">
+          The new temporary password was sent to the member on Discord. It isn&apos;t shown here.
+          They must change it the next time they sign in.
+        </p>
+      ) : outcome?.temporaryPassword ? (
         <div className="flex flex-col gap-3">
           <dl>
-            <CredentialRow label="Temporary password" value={temporaryPassword} />
+            <CredentialRow label="Temporary password" value={outcome.temporaryPassword} />
           </dl>
           <div className="border-primary/40 bg-primary/10 text-fg flex items-start gap-3 rounded-lg border p-4 text-sm">
             <AlertTriangle aria-hidden className="text-primary mt-0.5 size-4 shrink-0" />
             <p>
-              <strong>This password will not be shown again.</strong> The member must change it the
-              next time they sign in. Their sign-in name is unchanged.
+              <strong>
+                We couldn&apos;t DM the member, so pass this on yourself. It will not be shown
+                again.
+              </strong>{' '}
+              The member must change it the next time they sign in. Their sign-in name is unchanged.
             </p>
           </div>
         </div>
@@ -76,7 +84,7 @@ export function ResetPasswordCard({
         open={confirming}
         tone="danger"
         title="Reset password?"
-        description="Their current password will stop working. You'll get a temporary password to give them, which they must change when they next sign in."
+        description="Their current password will stop working. They'll be sent a temporary password on Discord (you'll see it only if the DM fails), which they must change when they next sign in."
         confirmLabel="Reset password"
         loading={reset.isPending}
         onCancel={() => setConfirming(false)}
