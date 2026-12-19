@@ -8,6 +8,7 @@
 // to the single Durable Object named "api", which owns the one container.
 
 import { DurableObject } from 'cloudflare:workers'
+import applyModal from '../../discord/apply-modal.json'
 
 const API_PORT = 8080
 // Every request goes to one Durable Object, which owns the one container. The object is named
@@ -350,9 +351,14 @@ export class ApiContainer extends DurableObject<Env> {
 
 const DISCORD_PING = 1
 const DISCORD_APPLICATION_COMMAND = 2
+const DISCORD_MESSAGE_COMPONENT = 3
+const DISCORD_MODAL_SUBMIT = 5
 const DISCORD_EPHEMERAL = 64
-// Commands whose answer is a modal can't be deferred: Discord wants the modal as the first reply.
-const NON_DEFERRABLE_COMMANDS = new Set(['apply'])
+// Only the reply that opens a modal can't be deferred, so the Worker returns /apply's modal itself
+// (the same JSON the API uses). Submitting it and the review buttons are deferred like any command.
+const APPLY_COMMAND = 'apply'
+const APPLY_MODAL_ID = 'apply:modal'
+const APPLY_BUTTON_PREFIX = 'apply:'
 
 function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(new ArrayBuffer(hex.length / 2))
@@ -387,7 +393,7 @@ async function handleDiscordInteraction(request: Request, env: Env, ctx: Executi
   if (!(await validDiscordSignature(request, body, publicKey)))
     return new Response('invalid request signature', { status: 401 })
 
-  let interaction: { type?: number; data?: { name?: string } }
+  let interaction: { type?: number; data?: { name?: string; custom_id?: string } }
   try {
     interaction = JSON.parse(body)
   } catch {
@@ -398,23 +404,33 @@ async function handleDiscordInteraction(request: Request, env: Env, ctx: Executi
   const stub = env.API.getByName(containerName(env))
   if (await stub.isWarm()) return undefined
 
-  const command = interaction.type === DISCORD_APPLICATION_COMMAND ? interaction.data?.name : undefined
-  if (command && !NON_DEFERRABLE_COMMANDS.has(command)) {
+  const customId = interaction.data?.custom_id ?? ''
+  const isApplyCommand = interaction.type === DISCORD_APPLICATION_COMMAND && interaction.data?.name === APPLY_COMMAND
+  const isApplySubmit = interaction.type === DISCORD_MODAL_SUBMIT && customId === APPLY_MODAL_ID
+  const isReviewButton = interaction.type === DISCORD_MESSAGE_COMPONENT && customId.startsWith(APPLY_BUTTON_PREFIX)
+
+  // The modal opens at once; the container's checks (already a member, already pending) run on submit.
+  if (isApplyCommand) {
+    ctx.waitUntil(Promise.resolve(stub.warm()))
+    return json(applyModal)
+  }
+
+  const deferredReply = isReviewButton
+    ? { type: 6 } // deferred update: the review message stays as it is until the container edits it
+    : interaction.type === DISCORD_APPLICATION_COMMAND || isApplySubmit
+      ? { type: 5, data: { flags: DISCORD_EPHEMERAL } }
+      : undefined
+  if (deferredReply) {
     const headers: Record<string, string> = {
       'content-type': 'application/json',
       'x-signature-ed25519': request.headers.get('x-signature-ed25519') ?? '',
       'x-signature-timestamp': request.headers.get('x-signature-timestamp') ?? '',
     }
     ctx.waitUntil(Promise.resolve(stub.deferInteraction(body, headers)))
-    return json({ type: 5, data: { flags: DISCORD_EPHEMERAL } })
+    return json(deferredReply)
   }
 
-  // A modal or button can't wait for a cold start: say so, and wake the container for the retry.
-  ctx.waitUntil(Promise.resolve(stub.warm()))
-  return json({
-    type: 4,
-    data: { content: 'The site was asleep and is starting up. Please try again in about a minute.', flags: DISCORD_EPHEMERAL },
-  })
+  return undefined
 }
 
 export default {

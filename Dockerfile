@@ -12,6 +12,7 @@ COPY RngHelpdesk.Infrastructure/RngHelpdesk.Infrastructure.csproj RngHelpdesk.In
 COPY RngHelpdesk.Operations/RngHelpdesk.Operations.csproj RngHelpdesk.Operations/
 RUN dotnet restore RngHelpdesk.Api/RngHelpdesk.Api.csproj
 
+COPY deploy/discord/ deploy/discord/
 COPY RngHelpdesk.Api/ RngHelpdesk.Api/
 COPY RngHelpdesk.Contracts/ RngHelpdesk.Contracts/
 COPY RngHelpdesk.Domain/ RngHelpdesk.Domain/

@@ -12,6 +12,7 @@ on:
   pull_request:
     paths:
       - 'deploy/cloudflare/**'
+      - 'deploy/discord/**'
       - 'Dockerfile'
       - '.dockerignore'
       - 'web/**'

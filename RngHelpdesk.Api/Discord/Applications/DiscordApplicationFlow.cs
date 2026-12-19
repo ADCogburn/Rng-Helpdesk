@@ -29,19 +29,23 @@ public sealed class DiscordApplicationFlow(
     private const string ApprovePrefix = "apply:approve:";
     private const string DeclinePrefix = "apply:decline:";
 
-    private const int ModalResponse = 9;
     private const int DeferredChannelMessage = 5;
     private const int DeferredUpdateMessage = 6;
     private const int EphemeralFlag = 64;
 
-    public static readonly IReadOnlyList<(string Value, string Label)> InterestOptions =
-    [
-        ("pvm", "PvM / bossing"),
-        ("raids", "Raids"),
-        ("skilling", "Skilling"),
-        ("pvp", "PvP"),
-        ("social", "Chilling and chatting")
-    ];
+    /// <summary>The modal, shared with the Worker (deploy/discord/apply-modal.json), which opens it while the container is cold.</summary>
+    private static readonly JsonObject ModalDefinition = LoadModal();
+
+    public static readonly IReadOnlyList<(string Value, string Label)> InterestOptions = ModalDefinition["data"]!["components"]!
+        .AsArray().Select(c => c!["component"]!).First(c => c["custom_id"]!.GetValue<string>() == "interests")["options"]!
+        .AsArray().Select(o => (o!["value"]!.GetValue<string>(), o["label"]!.GetValue<string>())).ToList();
+
+    private static JsonObject LoadModal()
+    {
+        using var stream = typeof(DiscordApplicationFlow).Assembly.GetManifestResourceStream("apply-modal.json")
+            ?? throw new InvalidOperationException("apply-modal.json is not embedded.");
+        return JsonNode.Parse(stream)!.AsObject();
+    }
 
     public static bool IsApplicationComponent(string? customId) =>
         customId is not null && (customId.StartsWith(ApprovePrefix) || customId.StartsWith(DeclinePrefix));
@@ -62,37 +66,7 @@ public sealed class DiscordApplicationFlow(
         return Modal();
     }
 
-    private static JsonObject Modal() => new()
-    {
-        ["type"] = ModalResponse,
-        ["data"] = new JsonObject
-        {
-            ["custom_id"] = ModalId,
-            ["title"] = "Apply to join RNG",
-            ["components"] = new JsonArray(
-                Label("Your RuneScape names", "One per line, up to 10.",
-                    new JsonObject { ["type"] = 4, ["custom_id"] = "rsns", ["style"] = 2, ["required"] = true, ["max_length"] = 200 }),
-                Label("Favorite boss", null,
-                    new JsonObject { ["type"] = 4, ["custom_id"] = "boss", ["style"] = 1, ["required"] = true, ["max_length"] = 100 }),
-                Label("What are you into?", "Pick as many as you like.",
-                    new JsonObject
-                    {
-                        ["type"] = 3, ["custom_id"] = "interests", ["required"] = true, ["min_values"] = 1,
-                        ["max_values"] = InterestOptions.Count,
-                        ["options"] = new JsonArray(InterestOptions
-                            .Select(o => (JsonNode)new JsonObject { ["label"] = o.Label, ["value"] = o.Value }).ToArray())
-                    }),
-                Label("How did you find us?", null,
-                    new JsonObject { ["type"] = 4, ["custom_id"] = "found", ["style"] = 1, ["required"] = true, ["max_length"] = 200 }))
-        }
-    };
-
-    private static JsonObject Label(string label, string? description, JsonObject component)
-    {
-        var node = new JsonObject { ["type"] = 18, ["label"] = label, ["component"] = component };
-        if (description is not null) node["description"] = description;
-        return node;
-    }
+    private static JsonObject Modal() => (JsonObject)ModalDefinition.DeepClone();
 
     // ---- modal submitted ----
 
