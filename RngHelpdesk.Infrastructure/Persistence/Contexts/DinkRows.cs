@@ -150,3 +150,12 @@ public sealed class DiscordEventRow
     public DateTime? LastAttemptUtc { get; set; }
     public DateTime? DoneUtc { get; set; }
 }
+
+/// <summary>An NPC's image (key = lower-cased name), downloaded from the OSRS Wiki the first time it is a member's top killer.</summary>
+public sealed class NpcImageRow
+{
+    public string Key { get; set; } = default!;
+    public byte[] Content { get; set; } = default!;
+    public string ContentType { get; set; } = default!;
+    public DateTime FetchedUtc { get; set; }
+}

@@ -42,3 +42,27 @@ public sealed class GetPublicLootHiscoresResponse
 public sealed record GetItemIconQuery(int ItemId);
 
 public sealed record GetItemIconResponse(byte[] Content, string ContentType);
+
+public sealed class GetPublicDeathHiscoresQuery
+{
+    /// <summary>How many members the landing page shows.</summary>
+    public const int Count = 5;
+}
+
+/// <param name="ImageUrl">Either a path under the API (<c>/public/npcs/{key}/image</c>, stored) or the wiki image URL.</param>
+public sealed record PublicTopKiller(string Name, string ImageUrl, int Deaths);
+
+/// <param name="Rank">The member's current point rank, or null when the RSN is no longer linked to an active member.</param>
+/// <param name="TopKiller">The most frequent known cause of death this month, or null when none is known.</param>
+public sealed record PublicDeathHiscoreItem(string RunescapeUsername, RankRef? Rank, int Deaths, PublicTopKiller? TopKiller);
+
+/// <param name="MonthStartUtc">First instant of the calendar month (UTC) the entries cover.</param>
+public sealed class GetPublicDeathHiscoresResponse
+{
+    public DateTimeOffset MonthStartUtc { get; init; }
+    public IReadOnlyList<PublicDeathHiscoreItem> Entries { get; init; } = [];
+}
+
+public sealed record GetNpcImageQuery(string Key);
+
+public sealed record GetNpcImageResponse(byte[] Content, string ContentType);

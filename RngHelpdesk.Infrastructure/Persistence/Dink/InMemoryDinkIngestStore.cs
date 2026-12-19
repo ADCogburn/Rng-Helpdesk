@@ -3,7 +3,7 @@ using RngHelpdesk.Contracts.Dink;
 namespace RngHelpdesk.Infrastructure.Persistence.Dink;
 
 /// <summary>In-memory token, binding, routing and log stores in one object, for tests.</summary>
-public sealed class InMemoryDinkIngestStore : IDinkTokenStore, IDinkAccountBindingStore, IDinkRoutingStore, IDinkRequestLog
+public sealed class InMemoryDinkIngestStore : IDinkTokenStore, IDinkAccountBindingStore, IDinkRoutingStore, IDinkRequestLog, IDinkDeathStore
 {
     private string? _tokenHash;
     private readonly Dictionary<string, string> _bindings = new(StringComparer.OrdinalIgnoreCase);
@@ -68,4 +68,11 @@ public sealed class InMemoryDinkIngestStore : IDinkTokenStore, IDinkAccountBindi
 
         return Task.FromResult((items, query.Count));
     }
+
+    public Task<IReadOnlyList<DeathLogItem>> GetDeathsInRangeAsync(DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<DeathLogItem>>(Entries
+            .Select((e, i) => (e, Id: (long)i + 1))
+            .Where(x => x.e.Type == "DEATH" && x.e.Accepted && x.e.Rsn is not null && x.e.ReceivedUtc >= fromUtc && x.e.ReceivedUtc < toUtc)
+            .Select(x => new DeathLogItem(x.Id, x.e.ReceivedUtc, x.e.Rsn!, x.e.PayloadJson))
+            .ToList());
 }

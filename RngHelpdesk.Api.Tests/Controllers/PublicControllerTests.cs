@@ -17,7 +17,9 @@ public class PublicControllerTests
             _fixture.CreateGetPublicRanksHandler(),
             _fixture.CreateGetPublicBigDropsHandler(),
             _fixture.CreateGetPublicLootHiscoresHandler(),
-            _fixture.CreateGetItemIconHandler());
+            _fixture.CreateGetPublicDeathHiscoresHandler(),
+            _fixture.CreateGetItemIconHandler(),
+            _fixture.CreateGetNpcImageHandler());
 
     [Fact]
     public void Controller_IsAnonymousAndRoutedUnderPublic()
