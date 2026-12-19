@@ -33,10 +33,10 @@ public interface IItemIconStore
     Task SaveAsync(int itemId, ItemIcon icon, CancellationToken ct = default);
 }
 
-/// <summary>Downloads an item's icon from the OSRS Wiki. Returns null when it cannot be had; never throws for a failed download.</summary>
+/// <summary>Downloads an item's icon: from the OSRS Wiki by name, else from the RuneLite icon cache by id. Returns null when it cannot be had; never throws for a failed download.</summary>
 public interface IItemIconFetcher
 {
-    Task<ItemIcon?> FetchAsync(string itemName, CancellationToken ct = default);
+    Task<ItemIcon?> FetchAsync(int itemId, string itemName, CancellationToken ct = default);
 }
 
 /// <summary>Records the big drops in an accepted LOOT payload. Never throws: a failure must not fail ingest.</summary>

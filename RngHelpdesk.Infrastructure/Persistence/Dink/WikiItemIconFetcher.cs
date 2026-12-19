@@ -7,11 +7,15 @@ public sealed class WikiItemIconFetcher(HttpClient http) : IItemIconFetcher
 {
     private const int MaxBytes = 100_000;
 
-    public async Task<ItemIcon?> FetchAsync(string itemName, CancellationToken ct = default)
+    public async Task<ItemIcon?> FetchAsync(int itemId, string itemName, CancellationToken ct = default)
+        => await DownloadAsync(FileUrl(itemName), ct)
+           ?? await DownloadAsync($"https://static.runelite.net/cache/item/icon/{itemId}.png", ct);
+
+    private async Task<ItemIcon?> DownloadAsync(string url, CancellationToken ct)
     {
         try
         {
-            using var response = await http.GetAsync(FileUrl(itemName), ct);
+            using var response = await http.GetAsync(url, ct);
 
             if (!response.IsSuccessStatusCode || response.Content.Headers.ContentType?.MediaType != "image/png")
                 return null;

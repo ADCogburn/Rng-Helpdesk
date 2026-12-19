@@ -86,7 +86,7 @@ public sealed class BigDropRecorder(IBigDropStore drops, IItemIconStore icons, I
             if (await icons.ExistsAsync(item.ItemId, ct))
                 return;
 
-            if (await fetcher.FetchAsync(item.ItemName, ct) is { } icon)
+            if (await fetcher.FetchAsync(item.ItemId, item.ItemName, ct) is { } icon)
                 await icons.SaveAsync(item.ItemId, icon, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
