@@ -219,6 +219,32 @@ public sealed class AppDbContext : DbContext
             e.HasIndex(x => x.DiscordId).IsUnique().HasFilter("\"Status\" = 'Pending'");
         });
 
+        model.Entity<ClanEventRow>(e =>
+        {
+            e.ToTable("events", "events");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.Name).IsRequired();
+            e.Property(x => x.Description).IsRequired();
+            e.Property(x => x.Category).IsRequired();
+            e.Property(x => x.Metrics).IsRequired();
+            e.Property(x => x.Status).IsRequired();
+            e.Property(x => x.StartUtc).HasColumnType("timestamp with time zone");
+            e.Property(x => x.EndUtc).HasColumnType("timestamp with time zone");
+            e.Property(x => x.CreatedUtc).HasColumnType("timestamp with time zone");
+            e.HasIndex(x => x.Status);
+        });
+
+        model.Entity<ClanEventParticipantRow>(e =>
+        {
+            e.ToTable("participants", "events");
+            e.HasKey(x => new { x.EventId, x.UserId });
+            e.Property(x => x.EnrolledUtc).HasColumnType("timestamp with time zone");
+            e.Property(x => x.ReachedTargetUtc).HasColumnType("timestamp with time zone");
+            e.Property(x => x.PointsAppliedUtc).HasColumnType("timestamp with time zone");
+            e.HasOne<ClanEventRow>().WithMany().HasForeignKey(x => x.EventId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         model.Entity<ItemIconRow>(e =>
         {
             e.ToTable("item_icons", "dink");

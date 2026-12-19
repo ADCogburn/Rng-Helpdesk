@@ -89,3 +89,40 @@ public sealed class ApplicationRow
     public DateTime? DecidedUtc { get; set; }
     public long? DecidedBy { get; set; }
 }
+
+/// <summary>A clan event (<c>events.events</c>).</summary>
+public sealed class ClanEventRow
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = default!;
+    public string Description { get; set; } = "";
+    public string Category { get; set; } = default!;
+    public DateTime StartUtc { get; set; }
+    public DateTime EndUtc { get; set; }
+    /// <summary>One skill or boss per line.</summary>
+    public string Metrics { get; set; } = default!;
+    public long? TargetAmount { get; set; }
+    public bool AutoEnroll { get; set; }
+    public long MinimumGain { get; set; }
+    public int ParticipationPoints { get; set; }
+    public int ThirdPoints { get; set; }
+    public int SecondPoints { get; set; }
+    public int FirstPoints { get; set; }
+    public string Status { get; set; } = default!;
+    public long CreatedBy { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}
+
+/// <summary>A member's enrollment in an event and, once final, their result (<c>events.participants</c>).</summary>
+public sealed class ClanEventParticipantRow
+{
+    public long EventId { get; set; }
+    public long UserId { get; set; }
+    public DateTime EnrolledUtc { get; set; }
+    public bool HasResult { get; set; }
+    public long? Gain { get; set; }
+    public DateTime? ReachedTargetUtc { get; set; }
+    public int? Place { get; set; }
+    public int PointsAwarded { get; set; }
+    public DateTime? PointsAppliedUtc { get; set; }
+}
