@@ -385,6 +385,15 @@ public sealed class AppDbContext : DbContext
             e.HasIndex(x => x.TargetName);
         });
 
+        model.Entity<GuideItemLinkRow>(e =>
+        {
+            e.ToTable("item_links", "guides");
+            e.HasKey(x => x.NormalizedName);
+            e.Property(x => x.NormalizedName).HasMaxLength(100);
+            e.Property(x => x.Name).IsRequired().HasMaxLength(100);
+            e.Property(x => x.CreatedUtc).HasColumnType("timestamp with time zone");
+        });
+
         model.Entity<GuideSettingsRow>(e =>
         {
             e.ToTable("settings", "guides");

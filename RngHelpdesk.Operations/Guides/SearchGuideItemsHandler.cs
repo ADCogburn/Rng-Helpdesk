@@ -12,7 +12,7 @@ namespace RngHelpdesk.Operations.Guides;
 /// (<c>/public/items/{id}/icon</c>) resolves; a failed download drops that hit rather than failing the search.
 /// </summary>
 public sealed class SearchGuideItemsHandler(
-    IUserSummaryReadStore users, IItemCatalog catalog, IItemIconStore icons, IItemIconFetcher fetcher)
+    IUserSummaryReadStore users, IItemCatalog catalog, IItemIconStore icons, IItemIconFetcher fetcher, IGuideStore guides)
     : IQueryHandler<SearchGuideItemsQuery, GuideItemSearchView>
 {
     public const int MinTermLength = 2;
@@ -27,13 +27,19 @@ public sealed class SearchGuideItemsHandler(
         if (term.Length < MinTermLength)
             return QueryResult<GuideItemSearchView>.Ok(new GuideItemSearchView([]));
 
+        // Taught links come first; they live in our own database, so they still answer when the wiki is down.
+        var links = (await guides.FindItemLinksAsync(term, MaxResults, cancellationToken))
+            .Select(l => new GuideItemMatch(l.ItemId, l.Name, Linked: true)).ToList();
+
         var found = await catalog.SearchAsync(term, MaxResults, cancellationToken);
-        if (found is null)
+        if (found is null && links.Count == 0)
             return QueryResult<GuideItemSearchView>.Fail("Item search is unavailable right now. Try again soon.");
+
+        found = links.Concat((found ?? []).Where(f => !links.Any(l => l.Id == f.Id && string.Equals(l.Name, f.Name, StringComparison.OrdinalIgnoreCase)))).ToList();
 
         // One at a time: the icon store shares a scoped DbContext, which isn't thread-safe.
         var withIcons = new List<GuideItemMatch>();
-        foreach (var item in found)
+        foreach (var item in found.Take(MaxResults))
             if (await EnsureIconAsync(item, cancellationToken))
                 withIcons.Add(item);
 

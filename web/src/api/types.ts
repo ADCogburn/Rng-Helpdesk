@@ -317,6 +317,8 @@ export interface PublicCurrentEventResponse {
 export interface GuideItemMatch {
   id: number
   name: string
+  /** True for a name an editor taught, not a wiki item name. */
+  linked?: boolean
 }
 export interface GuideItemSearchResponse {
   items: GuideItemMatch[]

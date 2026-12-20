@@ -1,3 +1,4 @@
+using RngHelpdesk.Contracts.Dink;
 using RngHelpdesk.Contracts.Common;
 using RngHelpdesk.Contracts.Common.Ranks;
 using RngHelpdesk.Contracts.Guides;
@@ -264,5 +265,46 @@ public sealed class SetDisplayNameHandler(IUserSummaryReadStore users, IGuideSto
 
         await store.SetDisplayNameAsync(command.ActingUserId, rsn.Username, cancellationToken);
         return CommandResult.Ok();
+    }
+}
+
+/// <summary>Any member who may edit guides teaches a name-to-icon link; it then shows for everyone.</summary>
+public sealed class SaveGuideItemLinkHandler(
+    IUserSummaryReadStore users, IGuideStore store, IRankThresholdProvider thresholds, IItemIconStore icons, TimeProvider clock)
+    : ICommandHandler<SaveGuideItemLinkCommand>
+{
+    public async Task<CommandResult> Handle(SaveGuideItemLinkCommand command, CancellationToken cancellationToken = default)
+    {
+        var access = new GuideAccess(users, store, thresholds);
+        if (await access.MemberAsync(command.ActingUserId, cancellationToken) is not { } me)
+            return CommandResult.Fail(GuideAccess.MembersOnlyError);
+
+        if (!await access.CanEditAsync(me, cancellationToken))
+            return CommandResult.Fail(GuideAccess.CannotEditError);
+
+        var name = (command.Name ?? "").Trim();
+        if (name.Length < 2 || name.Length > GuideLimits.MaxItemLinkNameLength || name.Any(char.IsControl))
+            return CommandResult.Fail($"A name is 2 to {GuideLimits.MaxItemLinkNameLength} characters on one line.");
+
+        if (!await icons.ExistsAsync(command.ItemId, cancellationToken))
+            return CommandResult.Fail("Pick an item from the search first.");
+
+        await store.SaveItemLinkAsync(name, command.ItemId, command.ActingUserId, clock.GetUtcNow(), cancellationToken);
+        return CommandResult.Ok();
+    }
+}
+
+/// <summary>Staff remove a taught link.</summary>
+public sealed class DeleteGuideItemLinkHandler(IUserSummaryReadStore users, IGuideStore store, IRankThresholdProvider thresholds)
+    : ICommandHandler<DeleteGuideItemLinkCommand>
+{
+    public async Task<CommandResult> Handle(DeleteGuideItemLinkCommand command, CancellationToken cancellationToken = default)
+    {
+        if (await new GuideAccess(users, store, thresholds).MemberAsync(command.ActingUserId, cancellationToken) is not { } me || !GuideAccess.IsStaff(me))
+            return CommandResult.Fail(GuideAccess.StaffOnlyError);
+
+        return await store.DeleteItemLinkAsync(command.Name ?? "", cancellationToken)
+            ? CommandResult.Ok()
+            : CommandResult.NotFound("That link doesn't exist.");
     }
 }

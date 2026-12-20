@@ -12,6 +12,7 @@ public class SearchGuideItemsTests
     private readonly InMemoryBigDropStore _icons = new();
     private readonly FakeCatalog _catalog = new();
     private readonly FakeFetcher _fetcher = new();
+    private readonly InMemoryGuideStore _guides = new();
 
     private sealed class FakeCatalog : IItemCatalog
     {
@@ -33,7 +34,7 @@ public class SearchGuideItemsTests
         }
     }
 
-    private SearchGuideItemsHandler Handler() => new(_fixture.UserSummaryProjection, _catalog, _icons, _fetcher);
+    private SearchGuideItemsHandler Handler() => new(_fixture.UserSummaryProjection, _catalog, _icons, _fetcher, _guides);
 
     private async Task<ulong> MemberAsync()
     {
@@ -103,6 +104,19 @@ public class SearchGuideItemsTests
         var result = await Handler().Handle(new SearchGuideItemsQuery(999, "whip"));
 
         Assert.False(result.Success);
+    }
+
+    [Fact]
+    public async Task Search_PutsTaughtLinksFirstAndAnswersWhileTheCatalogIsDown()
+    {
+        _catalog.Result = null;
+        await _icons.SaveAsync(77, new ItemIcon([1], "image/png"));
+        await _guides.SaveItemLinkAsync("Dharoks Greataxe", 77, 1, DateTimeOffset.UnixEpoch);
+
+        var result = await Handler().Handle(new SearchGuideItemsQuery(await MemberAsync(), "dharoks g"));
+
+        var hit = Assert.Single(result.Value!.Items);
+        Assert.Equal(new GuideItemMatch(77, "Dharoks Greataxe", true), hit);
     }
 
     [Fact]

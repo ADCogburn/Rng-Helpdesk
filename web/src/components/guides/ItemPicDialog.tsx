@@ -3,20 +3,26 @@ import { API_BASE } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import { useGuideItemSearch } from '@/api/hooks/guides'
 import type { GuideItemMatch } from '@/api/types'
-import { Button, Dialog, Input } from '@/components/ui'
+import { Button, Dialog, Input, Spinner } from '@/components/ui'
 
 /** Search OSRS items by name and pick one; the caller inserts its picture into the text. */
 export function ItemPicDialog({
   open,
   onClose,
   onPick,
+  title = 'Embed an item picture',
+  description = 'Search the OSRS item name, then pick one.',
+  initialTerm = '',
 }: {
   open: boolean
   onClose: () => void
   onPick: (item: GuideItemMatch) => void
+  title?: string
+  description?: string
+  initialTerm?: string
 }) {
-  const [term, setTerm] = useState('')
-  const [debounced, setDebounced] = useState('')
+  const [term, setTerm] = useState(initialTerm)
+  const [debounced, setDebounced] = useState(initialTerm.trim())
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(term.trim()), 300)
@@ -24,14 +30,16 @@ export function ItemPicDialog({
   }, [term])
 
   const search = useGuideItemSearch(open ? debounced : '')
+  // Looking: waiting out the typing pause, or the server is checking the cache and the wiki.
+  const looking = term.trim().length >= 2 && (term.trim() !== debounced || search.isFetching)
   const items = search.data?.items ?? []
 
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      title="Embed an item picture"
-      description="Search the OSRS item name, then pick one."
+      title={title}
+      description={description}
       footer={
         <Button variant="secondary" onClick={onClose}>
           Cancel
@@ -51,7 +59,12 @@ export function ItemPicDialog({
             {errorMessage(search.error)}
           </p>
         )}
-        {search.isSuccess && debounced.length >= 2 && items.length === 0 && (
+        {looking && (
+          <p className="text-muted flex items-center gap-2 text-sm">
+            <Spinner size="sm" label="Searching" /> Searching…
+          </p>
+        )}
+        {!looking && search.isSuccess && debounced.length >= 2 && items.length === 0 && (
           <p className="text-muted text-sm">No items found.</p>
         )}
         <ul className="flex max-h-72 flex-col overflow-y-auto">

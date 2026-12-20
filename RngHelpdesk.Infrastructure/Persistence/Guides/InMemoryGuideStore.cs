@@ -12,6 +12,9 @@ public sealed class InMemoryGuideStore : IGuideStore
     private int _nextSection = 1;
     private long _nextPage = 1;
     private int? _minimumRankId;
+    private readonly Dictionary<string, GuideItemLink> _itemLinks = [];
+
+    private static string Key(string name) => name.Trim().ToLowerInvariant();
 
     private static bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 
@@ -132,4 +135,21 @@ public sealed class InMemoryGuideStore : IGuideStore
         _names[memberId] = name;
         return Task.CompletedTask;
     }
+
+    public Task<IReadOnlyList<GuideItemLink>> FindItemLinksAsync(string term, int max, CancellationToken ct = default)
+    {
+        var q = Key(term);
+        var found = _itemLinks.Values.Where(l => Key(l.Name).Contains(q))
+            .OrderByDescending(l => Key(l.Name).StartsWith(q)).ThenBy(l => l.Name).Take(max).ToList();
+        return Task.FromResult<IReadOnlyList<GuideItemLink>>(found);
+    }
+
+    public Task SaveItemLinkAsync(string name, int itemId, ulong memberId, DateTimeOffset now, CancellationToken ct = default)
+    {
+        _itemLinks[Key(name)] = new GuideItemLink(name.Trim(), itemId);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> DeleteItemLinkAsync(string name, CancellationToken ct = default) =>
+        Task.FromResult(_itemLinks.Remove(Key(name)));
 }
