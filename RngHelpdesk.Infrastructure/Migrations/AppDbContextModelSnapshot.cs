@@ -567,6 +567,22 @@ namespace RngHelpdesk.Infrastructure.Migrations
                     b.ToTable("event_streams", "eventstore");
                 });
 
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.GuideLinkRow", b =>
+                {
+                    b.Property<long>("PageId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TargetName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("PageId", "TargetName");
+
+                    b.HasIndex("TargetName");
+
+                    b.ToTable("page_links", "guides");
+                });
+
             modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.GuidePageRow", b =>
                 {
                     b.Property<long>("Id")

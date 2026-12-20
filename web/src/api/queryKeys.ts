@@ -37,6 +37,7 @@ export const queryKeys = {
     page: (id: number) => ['guides', 'page', id] as const,
     versions: (id: number) => ['guides', 'page', id, 'versions'] as const,
     settings: ['guides', 'settings'] as const,
+    names: ['guides', 'names'] as const,
   },
   dinkLog: (params: object) => ['dink-log', params] as const,
 }

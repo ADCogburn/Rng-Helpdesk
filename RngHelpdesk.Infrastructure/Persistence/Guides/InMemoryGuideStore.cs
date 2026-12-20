@@ -108,8 +108,10 @@ public sealed class InMemoryGuideStore : IGuideStore
     public Task<IReadOnlyList<GuidePage>> FindLinkingAsync(long pageId, CancellationToken ct = default)
     {
         var marker = $"](/guides/{pageId})";
+        var name = GuideLinks.Normalize(_pages[pageId].Name);
         var found = _pages.Values
-            .Where(p => !p.Archived && p.Id != pageId && _versions.First(v => v.PageId == p.Id && v.Version == p.CurrentVersion).Body.Contains(marker))
+            .Where(p => !p.Archived && p.Id != pageId && _versions.First(v => v.PageId == p.Id && v.Version == p.CurrentVersion).Body is var body
+                        && (body.Contains(marker) || GuideLinks.Extract(body).Contains(name)))
             .OrderBy(p => p.Name).ToList();
         return Task.FromResult<IReadOnlyList<GuidePage>>(found);
     }

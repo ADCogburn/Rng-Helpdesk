@@ -5,6 +5,7 @@ import type {
   CreateGuidePageRequest,
   GuidePageResponse,
   GuideItemSearchResponse,
+  GuideNamesResponse,
   GuideSettingsResponse,
   GuideVersionItem,
   GuidesResponse,
@@ -13,6 +14,13 @@ import type {
 
 export const useGuides = () =>
   useQuery({ queryKey: queryKeys.guides.all, queryFn: () => api.get<GuidesResponse>('/guides') })
+
+/** Every live page's name and kind: resolves `[[ ]]` links and feeds the editor's suggestions. */
+export const useGuideNames = () =>
+  useQuery({
+    queryKey: queryKeys.guides.names,
+    queryFn: () => api.get<GuideNamesResponse>('/guides/names'),
+  })
 
 export const useGuidePage = (id: number) =>
   useQuery({

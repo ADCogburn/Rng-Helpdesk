@@ -36,6 +36,21 @@ public sealed class GetGuidesHandler(IUserSummaryReadStore users, IGuideStore st
     }
 }
 
+/// <summary>Every live page's id, name and kind: what the editor's <c>[[</c> suggestions and the reader's link colors use.</summary>
+public sealed class GetGuideNamesHandler(IUserSummaryReadStore users, IGuideStore store, IRankThresholdProvider thresholds)
+    : IQueryHandler<GetGuideNamesQuery, GuideNamesView>
+{
+    public async Task<QueryResult<GuideNamesView>> Handle(GetGuideNamesQuery query, CancellationToken cancellationToken = default)
+    {
+        if (await new GuideAccess(users, store, thresholds).MemberAsync(query.ActingUserId, cancellationToken) is null)
+            return QueryResult<GuideNamesView>.Fail(GuideAccess.MembersOnlyError);
+
+        var pages = (await store.ListPagesAsync(cancellationToken)).Where(p => !p.Archived)
+            .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Select(p => new GuideNameItem(p.Id, p.Name, p.Kind)).ToList();
+        return QueryResult<GuideNamesView>.Ok(new GuideNamesView(pages));
+    }
+}
+
 public sealed class GetGuidePageHandler(IUserSummaryReadStore users, IGuideStore store, IRankThresholdProvider thresholds)
     : IQueryHandler<GetGuidePageQuery, GuidePageView>
 {

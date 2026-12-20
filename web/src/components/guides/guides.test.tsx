@@ -88,3 +88,53 @@ describe('PageEditor', () => {
     expect(JSON.parse(put[1]!.body as string).baseVersion).toBe(2)
   })
 })
+
+describe('Markdown wiki links', () => {
+  const pages = [{ id: 4, name: 'Door altar', kind: 'Concept' as const }]
+
+  it('links an existing page and marks a missing one red', async () => {
+    const onCreate = vi.fn()
+    render(
+      <MemoryRouter>
+        <Markdown wiki={{ pages, onCreate }}>
+          {'See [[door ALTAR]] and [[Kril|the boss]].'}
+        </Markdown>
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('link', { name: 'door ALTAR' })).toHaveAttribute('href', '/guides/4')
+    await userEvent.click(screen.getByRole('button', { name: 'the boss' }))
+    expect(onCreate).toHaveBeenCalledWith('Kril')
+  })
+
+  it("shows a missing link as plain red text when the member can't create pages", () => {
+    render(
+      <MemoryRouter>
+        <Markdown wiki={{ pages }}>{'[[Kril]]'}</Markdown>
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getByText('Kril')).toHaveClass('text-danger')
+  })
+})
+
+describe('PageEditor links', () => {
+  it('closes [[ and completes a suggested link', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        String(url).endsWith('/guides/names')
+          ? json({ pages: [{ id: 4, name: 'Door altar', kind: 'Concept' }] })
+          : json({}),
+      ),
+    )
+    renderEditor()
+    const user = userEvent.setup()
+    const box = screen.getByLabelText('Page text (markdown)')
+    await user.clear(box)
+    await user.type(box, 'Try [[[[do') // user-event writes "[[" as one "["
+    expect(box).toHaveValue('Try [[do]]')
+
+    await user.click(await screen.findByRole('button', { name: /Door altar/ }))
+    expect(box).toHaveValue('Try [[Door altar]]')
+  })
+})

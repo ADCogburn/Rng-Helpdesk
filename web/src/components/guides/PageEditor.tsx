@@ -1,13 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { api } from '@/api/client'
 import { ApiError, errorMessage } from '@/api/errors'
-import { useGuides, useSaveGuidePage } from '@/api/hooks/guides'
+import { useGuideNames, useGuides, useSaveGuidePage } from '@/api/hooks/guides'
 import { queryKeys } from '@/api/queryKeys'
 import type { GuidePageResponse } from '@/api/types'
 import { ItemPicDialog } from '@/components/guides/ItemPicDialog'
-import { Markdown } from '@/components/guides/Markdown'
+import { WikiMarkdown } from '@/components/guides/WikiMarkdown'
 import { itemPicMarkdown } from '@/lib/itemPic'
+import { openWikiLink, suggestPages } from '@/lib/wikiLinks'
 import { Button, Input, Select, TabPanel, Tabs, Textarea, useToast } from '@/components/ui'
 
 /**
@@ -27,6 +28,12 @@ export function PageEditor({ page, onDone }: { page: GuidePageResponse; onDone: 
   const [baseVersion, setBaseVersion] = useState(page.version)
   const [picking, setPicking] = useState(false)
   const textRef = useRef<HTMLTextAreaElement>(null)
+  const names = useGuideNames().data?.pages ?? []
+  // Where the cursor goes after an edit that changed the text (auto-closed brackets, a picked link).
+  const nextCursor = useRef<number | null>(null)
+  const [cursor, setCursor] = useState(0)
+  const [dismissed, setDismissed] = useState(false)
+  const [chosen, setChosen] = useState(0)
   const [newer, setNewer] = useState<GuidePageResponse | null>(null)
 
   // Put the picture at the cursor (or the end when the box never had focus).
@@ -36,6 +43,57 @@ export function PageEditor({ page, onDone }: { page: GuidePageResponse; onDone: 
     const end = textRef.current?.selectionEnd ?? at
     setBody(body.slice(0, at) + md + body.slice(end))
     setPicking(false)
+  }
+
+  useLayoutEffect(() => {
+    if (nextCursor.current === null) return
+    textRef.current?.setSelectionRange(nextCursor.current, nextCursor.current)
+    nextCursor.current = null
+  })
+
+  // Typing `[[` closes it with `]]`; what is typed inside suggests guides and concepts.
+  const onText = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    let value = e.target.value
+    const at = e.target.selectionStart
+    if (
+      value.length > body.length &&
+      value.slice(at - 2, at) === '[[' &&
+      value.slice(at, at + 2) !== ']]'
+    ) {
+      value = value.slice(0, at) + ']]' + value.slice(at)
+      nextCursor.current = at
+    }
+    setBody(value)
+    setCursor(at)
+    setDismissed(false)
+    setChosen(0)
+  }
+
+  const open = dismissed ? null : openWikiLink(body, cursor)
+  const suggestions = open ? suggestPages(open.query, names) : []
+
+  const pick = (name: string) => {
+    if (!open) return
+    const closing = body.slice(cursor, cursor + 2) === ']]' ? cursor + 2 : cursor
+    const link = `[[${name}]]`
+    setBody(body.slice(0, open.start) + link + body.slice(closing))
+    nextCursor.current = open.start + link.length
+    setCursor(open.start + link.length)
+  }
+
+  const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (suggestions.length === 0) return
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      setChosen(
+        (c) => (c + (e.key === 'ArrowDown' ? 1 : suggestions.length - 1)) % suggestions.length,
+      )
+    } else if (e.key === 'Enter' || e.key === 'Tab') {
+      e.preventDefault()
+      pick(suggestions[Math.min(chosen, suggestions.length - 1)].name)
+    } else if (e.key === 'Escape') {
+      setDismissed(true)
+    }
   }
 
   const submit = () =>
@@ -96,13 +154,39 @@ export function PageEditor({ page, onDone }: { page: GuidePageResponse; onDone: 
           aria-label="Page text (markdown)"
           rows={18}
           value={body}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={onText}
+          onKeyDown={onKey}
+          onKeyUp={(e) => setCursor(e.currentTarget.selectionStart)}
+          onClick={(e) => setCursor(e.currentTarget.selectionStart)}
         />
+        {suggestions.length > 0 && (
+          <ul
+            role="listbox"
+            aria-label="Link suggestions"
+            className="border-line bg-surface max-w-sm rounded-md border p-1 text-sm shadow-md"
+          >
+            {suggestions.map((p, i) => (
+              <li key={p.id} role="option" aria-selected={i === chosen}>
+                <button
+                  type="button"
+                  className={`flex w-full items-center justify-between gap-3 rounded px-2 py-1 text-left ${i === chosen ? 'bg-raised' : ''}`}
+                  onMouseDown={(e) => {
+                    e.preventDefault()
+                    pick(p.name)
+                  }}
+                >
+                  <span>{p.name}</span>
+                  <span className="text-muted text-xs">{p.kind}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </TabPanel>
       <ItemPicDialog open={picking} onClose={() => setPicking(false)} onPick={insertPic} />
       <TabPanel id="preview" value={tab}>
         <div className="border-line min-h-40 rounded-md border p-4">
-          <Markdown>{body}</Markdown>
+          <WikiMarkdown>{body}</WikiMarkdown>
         </div>
       </TabPanel>
       {page.kind === 'Guide' && (

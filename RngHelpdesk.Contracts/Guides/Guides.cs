@@ -54,7 +54,7 @@ public interface IGuideStore
     Task<IReadOnlyList<GuideVersion>> ListVersionsAsync(long pageId, CancellationToken ct = default);
     Task SetLockedAsync(long pageId, bool locked, CancellationToken ct = default);
     Task SetArchivedAsync(long pageId, bool archived, CancellationToken ct = default);
-    /// <summary>Live pages whose current text has a markdown link to the page.</summary>
+    /// <summary>Live pages whose current text links to the page, by <c>[[ ]]</c> name or by markdown link.</summary>
     Task<IReadOnlyList<GuidePage>> FindLinkingAsync(long pageId, CancellationToken ct = default);
 
     /// <summary>The point rank id members need to edit; null until the Owner sets one.</summary>
@@ -66,6 +66,11 @@ public interface IGuideStore
 }
 
 public sealed record GuideRef(long Id, string Name, bool Locked);
+
+/// <summary>A live page the editor can link to and the reader can resolve a <c>[[ ]]</c> link against.</summary>
+public sealed record GuideNameItem(long Id, string Name, PageKind Kind);
+
+public sealed record GuideNamesView(IReadOnlyList<GuideNameItem> Pages);
 
 public sealed record GuideSectionView(int Id, string Name, IReadOnlyList<GuideRef> Guides);
 
@@ -108,6 +113,7 @@ public sealed record GetGuidesQuery(ulong ActingUserId);
 public sealed record GetGuidePageQuery(ulong ActingUserId, long PageId);
 public sealed record GetGuideVersionsQuery(ulong ActingUserId, long PageId);
 public sealed record GetGuideVersionQuery(ulong ActingUserId, long PageId, int Version);
+public sealed record GetGuideNamesQuery(ulong ActingUserId);
 public sealed record GetGuideSettingsQuery(ulong ActingUserId);
 
 public sealed record CreateGuidePageCommand(ulong ActingUserId, string Name, PageKind Kind, int? SectionId, string Body, string? Summary);

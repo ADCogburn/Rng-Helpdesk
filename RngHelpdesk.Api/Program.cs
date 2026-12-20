@@ -382,6 +382,7 @@ builder.Services.AddScoped<ICommandHandler<PostNewsletterCommand>, PostNewslette
 builder.Services.AddHostedService<NewsletterDraftWorker>();
 builder.Services.AddScoped<IGuideStore, PostgresGuideStore>();
 builder.Services.AddScoped<IQueryHandler<GetGuidesQuery, GuidesView>, GetGuidesHandler>();
+builder.Services.AddScoped<IQueryHandler<GetGuideNamesQuery, GuideNamesView>, GetGuideNamesHandler>();
 builder.Services.AddScoped<IQueryHandler<GetGuidePageQuery, GuidePageView>, GetGuidePageHandler>();
 builder.Services.AddScoped<IQueryHandler<GetGuideVersionsQuery, GuideVersionsView>, GetGuideVersionsHandler>();
 builder.Services.AddScoped<IQueryHandler<GetGuideVersionQuery, GuideVersionBodyView>, GetGuideVersionHandler>();
