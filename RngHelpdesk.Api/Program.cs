@@ -13,6 +13,7 @@ using RngHelpdesk.Contracts.Events;
 using RngHelpdesk.Infrastructure.Persistence.Events;
 using RngHelpdesk.Operations.Events;
 using RngHelpdesk.Api.Events;
+using RngHelpdesk.Api.Points;
 using RngHelpdesk.Contracts.Applications;
 using RngHelpdesk.Infrastructure.Persistence.Discord;
 using RngHelpdesk.Api.Security;
@@ -23,6 +24,7 @@ using RngHelpdesk.Contracts.Common;
 using RngHelpdesk.Contracts.Common.Ranks;
 using RngHelpdesk.Contracts.Common.Ranks.Commands;
 using RngHelpdesk.Contracts.Common.Ranks.Queries;
+using RngHelpdesk.Contracts.Points;
 using RngHelpdesk.Contracts.Points.Commands;
 using RngHelpdesk.Contracts.Points.Queries;
 using RngHelpdesk.Contracts.Public;
@@ -337,6 +339,14 @@ builder.Services.AddHttpClient<IWomClient, HttpWomClient>(client =>
     client.DefaultRequestHeaders.UserAgent.ParseAdd("protoklatos");
 });
 builder.Services.AddScoped<IWomCompetitionStore, PostgresWomCompetitionStore>();
+builder.Services.AddScoped<IActivityPointsStore, PostgresActivityPointsStore>();
+builder.Services.AddScoped<IQueryHandler<GetActivityPointsSettingsQuery, ActivityPointsSettingsView>, GetActivityPointsSettingsHandler>();
+builder.Services.AddScoped<ICommandHandler<SaveActivityPointsSettingsCommand>, SaveActivityPointsSettingsHandler>();
+// Wise Old Man allows 20 requests a minute without an API key and 100 with one.
+builder.Services.AddSingleton(new ActivityPointsPace(
+    string.IsNullOrWhiteSpace(builder.Configuration["Wom:ApiKey"]) ? TimeSpan.FromSeconds(3.2) : TimeSpan.FromMilliseconds(700)));
+builder.Services.AddScoped<ActivityPointsRunner>();
+builder.Services.AddHostedService<ActivityPointsWorker>();
 builder.Services.AddScoped<IDiscordEventLinkStore, PostgresDiscordEventLinkStore>();
 builder.Services.AddHttpClient<IDiscordEventClient, HttpDiscordEventClient>(client =>
 {

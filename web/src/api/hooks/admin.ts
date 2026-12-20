@@ -132,6 +132,29 @@ export const useResetMemberPassword = (id: string) =>
     mutationFn: () => api.post<ResetMemberPasswordResponse>(`/admin/${enc(id)}/reset-password`),
   })
 
+export interface ActivityPointsSettings {
+  minimumXp: number
+  points: number
+  updatedBy: string | null
+  updatedUtc: string | null
+}
+
+/** Monthly activity award settings (Owner-level staff only). */
+export const useActivityPointsSettings = () =>
+  useQuery({
+    queryKey: queryKeys.activityPoints,
+    queryFn: () => api.get<ActivityPointsSettings>('/activity-points/settings'),
+  })
+
+export function useSaveActivityPointsSettings() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { minimumXp: number; points: number }) =>
+      api.put('/activity-points/settings', body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.activityPoints }),
+  })
+}
+
 /** The Dink config served at `GET /dink/config`, shown for editing (Owner-level staff). */
 export const useDinkConfig = (enabled = true) =>
   useQuery({

@@ -65,6 +65,9 @@ public sealed class MigrationTests : IClassFixture<MigrationFixture>
                 "eventstore.event_streams",
                 "identity.auth_users",
                 "identity.sign_in_name_changes",
+                "points.activity_awards",
+                "points.activity_runs",
+                "points.activity_settings",
                 "points.rank_thresholds",
                 "projections.projection_checkpoints"
             },

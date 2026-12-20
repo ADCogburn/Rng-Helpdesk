@@ -297,6 +297,29 @@ public sealed class AppDbContext : DbContext
             e.Property(x => x.FetchedUtc).HasColumnType("timestamp with time zone");
         });
 
+        model.Entity<ActivitySettingsRow>(e =>
+        {
+            e.ToTable("activity_settings", "points");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.UpdatedUtc).HasColumnType("timestamp with time zone");
+        });
+
+        model.Entity<ActivityAwardRow>(e =>
+        {
+            e.ToTable("activity_awards", "points");
+            e.HasKey(x => new { x.Month, x.UserId });
+            e.Property(x => x.AwardedUtc).HasColumnType("timestamp with time zone");
+        });
+
+        model.Entity<ActivityRunRow>(e =>
+        {
+            e.ToTable("activity_runs", "points");
+            e.HasKey(x => x.Month);
+            e.Property(x => x.Month).ValueGeneratedNever();
+            e.Property(x => x.CompletedUtc).HasColumnType("timestamp with time zone");
+        });
+
         model.Entity<ClogRarityRow>(e =>
         {
             e.ToTable("clog_rarity", "dink");
