@@ -219,6 +219,19 @@ public sealed class AppDbContext : DbContext
             e.HasIndex(x => x.DiscordId).IsUnique().HasFilter("\"Status\" = 'Pending'");
         });
 
+        model.Entity<PointRequestRow>(e =>
+        {
+            e.ToTable("point_requests", "discord");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.DiscordUsername).IsRequired();
+            e.Property(x => x.Description).IsRequired();
+            e.Property(x => x.Status).IsRequired();
+            e.Property(x => x.CreatedUtc).HasColumnType("timestamp with time zone");
+            e.Property(x => x.DecidedUtc).HasColumnType("timestamp with time zone");
+            e.HasIndex(x => new { x.DiscordId, x.Status });
+        });
+
         model.Entity<ClanEventRow>(e =>
         {
             e.ToTable("events", "events");

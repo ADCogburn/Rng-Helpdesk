@@ -359,6 +359,9 @@ const DISCORD_EPHEMERAL = 64
 const APPLY_COMMAND = 'apply'
 const APPLY_MODAL_ID = 'apply:modal'
 const APPLY_BUTTON_PREFIX = 'apply:'
+// /request-points review buttons open a modal, which can't be deferred, so a cold container can only ask to press again.
+// The modal's submit is deferred like any other interaction.
+const POINTS_PREFIX = 'points:'
 
 function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(new ArrayBuffer(hex.length / 2))
@@ -415,7 +418,16 @@ async function handleDiscordInteraction(request: Request, env: Env, ctx: Executi
     return json(applyModal)
   }
 
-  const deferredReply = isReviewButton
+  if (interaction.type === DISCORD_MESSAGE_COMPONENT && customId.startsWith(POINTS_PREFIX)) {
+    ctx.waitUntil(Promise.resolve(stub.warm()))
+    return json({
+      type: 4,
+      data: { content: 'The site was asleep and is starting now. Press the button again in a few seconds.', flags: DISCORD_EPHEMERAL },
+    })
+  }
+
+  const isPointsSubmit = interaction.type === DISCORD_MODAL_SUBMIT && customId.startsWith(POINTS_PREFIX)
+  const deferredReply = isReviewButton || isPointsSubmit
     ? { type: 6 } // deferred update: the review message stays as it is until the container edits it
     : interaction.type === DISCORD_APPLICATION_COMMAND || isApplySubmit
       ? { type: 5, data: { flags: DISCORD_EPHEMERAL } }

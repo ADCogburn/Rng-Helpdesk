@@ -6,6 +6,8 @@ using Microsoft.OpenApi;
 using Npgsql;
 using RngHelpdesk.Api.Discord;
 using RngHelpdesk.Api.Discord.Applications;
+using RngHelpdesk.Api.Discord.PointRequests;
+using RngHelpdesk.Contracts.PointRequests;
 using RngHelpdesk.Contracts.Events;
 using RngHelpdesk.Infrastructure.Persistence.Events;
 using RngHelpdesk.Operations.Events;
@@ -304,7 +306,9 @@ builder.Services.AddHttpClient<IDiscordApi, DiscordApi>(client =>
     client.BaseAddress = new Uri("https://discord.com/api/v10/");
     client.Timeout = TimeSpan.FromSeconds(15);
 });
+builder.Services.AddScoped<IPointRequestStore, PostgresPointRequestStore>();
 builder.Services.AddScoped<DiscordApplicationFlow>();
+builder.Services.AddScoped<DiscordPointRequestFlow>();
 builder.Services.AddScoped<DiscordInteractionHandler>();
 builder.Services.AddHttpClient<DiscordCommandRegistrar>(client =>
 {

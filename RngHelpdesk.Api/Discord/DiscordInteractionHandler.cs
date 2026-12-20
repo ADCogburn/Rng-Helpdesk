@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using RngHelpdesk.Api.Discord.Applications;
+using RngHelpdesk.Api.Discord.PointRequests;
 using RngHelpdesk.Contracts.Security;
 using RngHelpdesk.Infrastructure.Users;
 
@@ -11,7 +12,8 @@ public sealed class DiscordInteractionHandler(
     IUserSummaryReadStore users,
     IReadOnlyList<DiscordCommand> commands,
     IExportCommandRunner? exports = null,
-    DiscordApplicationFlow? applications = null)
+    DiscordApplicationFlow? applications = null,
+    DiscordPointRequestFlow? pointRequests = null)
 {
     private const int Ping = 1;
     private const int ApplicationCommand = 2;
@@ -47,9 +49,17 @@ public sealed class DiscordInteractionHandler(
         if (type == ModalSubmit && interaction["data"]?["custom_id"]?.GetValue<string>() == DiscordApplicationFlow.ModalId)
             return applications is null ? Reply("Applications aren't available right now.") : applications.Submit(interaction, discordId);
 
+        // Point requests need an active member; the modal can only be opened by a staff member (checked in the flow).
+        if (type == ModalSubmit && DiscordPointRequestFlow.IsPointRequestModal(interaction["data"]?["custom_id"]?.GetValue<string>()))
+            return pointRequests is null
+                ? Reply("Point requests aren't available right now.")
+                : await pointRequests.SubmitDecisionAsync(interaction, interaction["data"]!["custom_id"]!.GetValue<string>(), discordId, ct);
+
         if (type == MessageComponent)
         {
             var customId = interaction["data"]?["custom_id"]?.GetValue<string>();
+            if (DiscordPointRequestFlow.IsPointRequestComponent(customId))
+                return pointRequests is null ? Reply("Point requests aren't available right now.") : await pointRequests.PressAsync(customId!, discordId, ct);
             return applications is not null && DiscordApplicationFlow.IsApplicationComponent(customId)
                 ? await applications.PressAsync(interaction, customId!, discordId, ct)
                 : Reply("I don't know that button.");
@@ -79,6 +89,9 @@ public sealed class DiscordInteractionHandler(
             exports.Start(discordId, interaction["token"]?.GetValue<string>() ?? "");
             return new JsonObject { ["type"] = DeferredChannelMessage, ["data"] = new JsonObject { ["flags"] = EphemeralFlag } };
         }
+
+        if (command.Name == DiscordCommands.RequestPoints)
+            return pointRequests is null ? Reply("Point requests aren't available right now.") : pointRequests.Start(interaction, discordId);
 
         return command.Name == DiscordCommands.WhoAmI ? Reply(WhoAmI(member)) : Reply("I don't know that command.");
     }

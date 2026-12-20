@@ -21,6 +21,11 @@ public class AdminControllerTests
         public Task<string> PostChannelMessageAsync(string channelId, JsonObject message, CancellationToken ct) => Task.FromResult("");
         public Task EditOriginalResponseAsync(string interactionToken, JsonObject message, CancellationToken ct) => Task.CompletedTask;
         public Task FollowUpAsync(string interactionToken, string content, CancellationToken ct) => Task.CompletedTask;
+        public Task<PostedMessage> PostChannelMessageWithFileAsync(string channelId, JsonObject message, string fileName, byte[] file, string contentType, CancellationToken ct) =>
+            Task.FromResult(new PostedMessage("msg1", null));
+
+        public Task<DownloadedImage?> DownloadImageAsync(string url, CancellationToken ct) => Task.FromResult<DownloadedImage?>(null);
+
         public Task<bool> TrySendDirectMessageAsync(ulong userId, string content, CancellationToken ct)
         {
             Dms.Add((userId, content));
