@@ -187,3 +187,29 @@ public sealed class ClogRarityRow
     public double CompletionPercent { get; set; }
     public DateTimeOffset FetchedUtc { get; set; }
 }
+
+/// <summary>The single row of monthly activity award settings (<c>points.activity_settings</c>, Id always 1).</summary>
+public sealed class ActivitySettingsRow
+{
+    public int Id { get; set; }
+    public int MinimumXp { get; set; }
+    public int Points { get; set; }
+    public long? UpdatedBy { get; set; }
+    public DateTime? UpdatedUtc { get; set; }
+}
+
+/// <summary>One member's activity award for one month (<c>points.activity_awards</c>), the guard against paying twice.</summary>
+public sealed class ActivityAwardRow
+{
+    public DateOnly Month { get; set; }
+    public long UserId { get; set; }
+    public int Points { get; set; }
+    public DateTime AwardedUtc { get; set; }
+}
+
+/// <summary>Marks a month's activity awards as finished (<c>points.activity_runs</c>).</summary>
+public sealed class ActivityRunRow
+{
+    public DateOnly Month { get; set; }
+    public DateTime CompletedUtc { get; set; }
+}

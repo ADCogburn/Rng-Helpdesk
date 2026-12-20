@@ -21,6 +21,60 @@ namespace RngHelpdesk.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.ActivityAwardRow", b =>
+                {
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("AwardedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Month", "UserId");
+
+                    b.ToTable("activity_awards", "points");
+                });
+
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.ActivityRunRow", b =>
+                {
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CompletedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Month");
+
+                    b.ToTable("activity_runs", "points");
+                });
+
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.ActivitySettingsRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MinimumXp")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("UpdatedBy")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("activity_settings", "points");
+                });
+
             modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.ApplicationRow", b =>
                 {
                     b.Property<long>("Id")

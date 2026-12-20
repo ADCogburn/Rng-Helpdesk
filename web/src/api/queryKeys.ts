@@ -24,6 +24,7 @@ export const queryKeys = {
   },
   rankThresholds: ['rank-thresholds'] as const,
   dinkConfig: ['dink-config'] as const,
+  activityPoints: ['activity-points'] as const,
   dinkRouting: ['dink-routing'] as const,
   dinkToken: ['dink-token'] as const,
   events: { all: ['events'] as const, detail: (id: number) => ['events', id] as const },

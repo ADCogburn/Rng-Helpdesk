@@ -64,6 +64,8 @@ public class WomSyncTests
             return Task.FromResult<IReadOnlyList<WomParticipation>>(Participations.GetValueOrDefault(id) ?? []);
         }
 
+        public Task<long> GetOverallGainedAsync(string u, DateTimeOffset f, DateTimeOffset t, CancellationToken ct = default) => Task.FromResult(0L);
+
         public Task<IReadOnlyList<WomValuePoint>> GetTimelineAsync(string u, string m, DateTimeOffset f, DateTimeOffset t, CancellationToken ct = default)
         {
             Check();
