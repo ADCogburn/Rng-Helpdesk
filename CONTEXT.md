@@ -67,3 +67,9 @@ _Avoid_: Super admin
 
 **Rank threshold**:
 The number of clan points tied to a rank. For a point rank it is what a member needs to hold it. A staff rank has one too, but points never grant it: it is only a guide for when a member is ready for promotion. Only the Owner and Site Administrator can view or change thresholds, add, rename or delete point ranks, and manage Dink; other admins keep user management. Staff-rank guides are independent of point-rank thresholds.
+
+### Newsletter
+
+**Newsletter**:
+The clan's post for one calendar month (UTC), written as markdown. A draft is created automatically after the month ends from that month's completed events and highlights (top clogs, loot and deaths); the Owner or a Site Administrator edits it and submits it, which posts it to Discord. Once posted it is read-only. There is one per month.
+_Avoid_: Blog post, announcement

@@ -213,3 +213,17 @@ public sealed class ActivityRunRow
     public DateOnly Month { get; set; }
     public DateTime CompletedUtc { get; set; }
 }
+
+/// <summary>One month's newsletter (<c>discord.newsletters</c>); the month is the key, so a month has one.</summary>
+public sealed class NewsletterRow
+{
+    public DateOnly Month { get; set; }
+    public string Title { get; set; } = default!;
+    public string Body { get; set; } = default!;
+    public string Status { get; set; } = default!;
+    public DateTime CreatedUtc { get; set; }
+    public DateTime? EditedUtc { get; set; }
+    public DateTime? PostedUtc { get; set; }
+    public long? PostedBy { get; set; }
+    public string? DiscordMessageId { get; set; }
+}

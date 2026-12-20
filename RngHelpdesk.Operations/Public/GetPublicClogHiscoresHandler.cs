@@ -22,7 +22,7 @@ public sealed class GetPublicClogHiscoresHandler(
     public async Task<QueryResult<GetPublicClogHiscoresResponse>> Handle(
         GetPublicClogHiscoresQuery query, CancellationToken cancellationToken = default)
     {
-        var (start, end) = MonthWindow.Of(clock.GetUtcNow());
+        var (start, end) = MonthWindow.Of(query.Month ?? clock.GetUtcNow());
         var inMonth = await log.GetCollectionsInRangeAsync(start, end, cancellationToken);
 
         if (inMonth.Count == 0)

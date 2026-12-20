@@ -297,6 +297,19 @@ public sealed class AppDbContext : DbContext
             e.Property(x => x.FetchedUtc).HasColumnType("timestamp with time zone");
         });
 
+        model.Entity<NewsletterRow>(e =>
+        {
+            e.ToTable("newsletters", "discord");
+            e.HasKey(x => x.Month);
+            e.Property(x => x.Month).ValueGeneratedNever();
+            e.Property(x => x.Title).IsRequired().HasMaxLength(256);
+            e.Property(x => x.Body).IsRequired();
+            e.Property(x => x.Status).IsRequired().HasMaxLength(16);
+            e.Property(x => x.CreatedUtc).HasColumnType("timestamp with time zone");
+            e.Property(x => x.EditedUtc).HasColumnType("timestamp with time zone");
+            e.Property(x => x.PostedUtc).HasColumnType("timestamp with time zone");
+        });
+
         model.Entity<ActivitySettingsRow>(e =>
         {
             e.ToTable("activity_settings", "points");
