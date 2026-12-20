@@ -12,6 +12,32 @@ public class AddPointsToUserHandlerTests
         => new(_fixture.UserRepository, _fixture.EventDispatcher);
 
     [Fact]
+    public async Task Handle_ValidRequest_NotifiesOnceAfterSaving()
+    {
+        var user = await _fixture.CreateAndDispatchUserAsync(TestUsers.DefaultActingUserId, TestUsers.ValidDiscordAccount());
+        var notifier = new RecordingNotifier();
+        var handler = new AddPointsToUserHandler(_fixture.UserRepository, _fixture.EventDispatcher, notifier);
+
+        var result = await handler.Handle(new AddPointsToUserRequest { ActingUserId = TestUsers.DefaultActingUserId, UserId = user.Id, Points = 7, Reason = "Boss kill" });
+
+        Assert.True(result.Success);
+        Assert.Equal((user.Id, 7, "Boss kill"), Assert.Single(notifier.Sent));
+    }
+
+    [Fact]
+    public async Task Handle_FailedAward_DoesNotNotify()
+    {
+        var user = await _fixture.CreateAndDispatchUserAsync(TestUsers.DefaultActingUserId, TestUsers.ValidDiscordAccount());
+        var notifier = new RecordingNotifier();
+        var handler = new AddPointsToUserHandler(_fixture.UserRepository, _fixture.EventDispatcher, notifier);
+
+        var result = await handler.Handle(new AddPointsToUserRequest { ActingUserId = TestUsers.DefaultActingUserId, UserId = user.Id, Points = 0, Reason = "x" });
+
+        Assert.False(result.Success);
+        Assert.Empty(notifier.Sent);
+    }
+
+    [Fact]
     public async Task Handle_UserDoesNotExist_ReturnsNotFound()
     {
         var handler = CreateHandler();

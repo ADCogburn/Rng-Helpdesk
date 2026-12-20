@@ -317,6 +317,7 @@ builder.Services.AddHttpClient<IDiscordApi, DiscordApi>(client =>
     client.BaseAddress = new Uri("https://discord.com/api/v10/");
     client.Timeout = TimeSpan.FromSeconds(15);
 });
+builder.Services.AddScoped<IPointsAwardNotifier, DiscordPointsAwardNotifier>();
 builder.Services.AddScoped<IPointRequestStore, PostgresPointRequestStore>();
 builder.Services.AddScoped<DiscordApplicationFlow>();
 builder.Services.AddScoped<DiscordPointRequestFlow>();

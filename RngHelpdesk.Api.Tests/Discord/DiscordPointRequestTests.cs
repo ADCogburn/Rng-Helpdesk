@@ -78,7 +78,8 @@ public class DiscordPointRequestTests
             DiscordPointRequestFlow flow = null!;
             Background = new Queued(() => flow);
             flow = new DiscordPointRequestFlow(
-                Store, Fixture.UserSummaryProjection, Api, Fixture.CreateAddPointsToUserHandler(), Background,
+                Store, Fixture.UserSummaryProjection, Api, Fixture.CreateAddPointsToUserHandler(
+                    new DiscordPointsAwardNotifier(Api, Fixture.UserSummaryProjection, NullLogger<DiscordPointsAwardNotifier>.Instance)), Background,
                 Options.Create(new DiscordOptions { ReviewChannelId = reviewChannel }), NullLogger<DiscordPointRequestFlow>.Instance);
             Handler = new DiscordInteractionHandler(Fixture.UserSummaryProjection, DiscordCommands.All, pointRequests: flow);
         }
@@ -273,7 +274,9 @@ public class DiscordPointRequestTests
         Assert.Equal(PointRequestStatus.Approved, h.Store.All[0].Status);
         Assert.Equal(5, h.Store.All[0].Points);
         Assert.Equal(5, (await h.Fixture.UserSummaryProjection.GetByIdAsync(100, default))!.ClanPoints);
-        Assert.Contains("approved", Assert.Single(h.Api.Dms).Content);
+        var dm = Assert.Single(h.Api.Dms); // one DM only: the shared sender's, not a second approval text
+        Assert.Contains("You earned 5 clan points", dm.Content);
+        Assert.Contains("You now have 5 points", dm.Content);
         Assert.Empty(h.Api.Edits.Last()["components"]!.AsArray());
     }
 
@@ -328,6 +331,22 @@ public class DiscordPointRequestTests
 
         Assert.Equal(PointRequestStatus.Approved, h.Store.All[0].Status);
         Assert.Equal(2, (await h.Fixture.UserSummaryProjection.GetByIdAsync(100, default))!.ClanPoints);
-        Assert.Contains("couldn't DM", h.Api.Edits.Last()["embeds"]!.AsArray().Last()!["description"]!.GetValue<string>());
+        Assert.Empty(h.Api.Dms);
+        Assert.Contains("Approved", h.Api.Edits.Last()["embeds"]!.AsArray().Last()!["description"]!.GetValue<string>());
     }
+}
+
+public class DiscordPointsAwardNotifierTests
+{
+    [Fact]
+    public void Compose_ShowsAmountReasonTotalAndRank()
+    {
+        Assert.Equal(
+            "You earned 10 clan points: Event: Cooking week (place 1). You now have 1,250 points (Gold).",
+            DiscordPointsAwardNotifier.Compose(10, "Event: Cooking week (place 1)", 1250, "Gold"));
+    }
+
+    [Fact]
+    public void Compose_WithoutTotal_StillSaysWhatWasEarned() =>
+        Assert.Equal("You earned 5 clan points: monthly activity.", DiscordPointsAwardNotifier.Compose(5, "monthly activity", null, null));
 }

@@ -181,8 +181,8 @@ internal sealed class ApiTestFixture
 
     // -- Points --
 
-    public AddPointsToUserHandler CreateAddPointsToUserHandler()
-        => new(UserRepository, EventDispatcher);
+    public AddPointsToUserHandler CreateAddPointsToUserHandler(IPointsAwardNotifier? notifier = null)
+        => new(UserRepository, EventDispatcher, notifier);
 
     public RemovePointsFromUserHandler CreateRemovePointsFromUserHandler()
         => new(UserRepository, EventDispatcher);
