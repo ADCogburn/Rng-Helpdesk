@@ -227,3 +227,53 @@ public sealed class NewsletterRow
     public long? PostedBy { get; set; }
     public string? DiscordMessageId { get; set; }
 }
+
+/// <summary>A Guides section (<c>guides.sections</c>). The normalized (lower-cased) name is unique.</summary>
+public sealed class GuideSectionRow
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = default!;
+    public string NormalizedName { get; set; } = default!;
+    public int SortOrder { get; set; }
+}
+
+/// <summary>A Guides page (<c>guides.pages</c>): a guide (in a section) or a concept (none). The normalized name is unique, archived pages included.</summary>
+public sealed class GuidePageRow
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = default!;
+    public string NormalizedName { get; set; } = default!;
+    public string Kind { get; set; } = default!;
+    public int? SectionId { get; set; }
+    public bool Locked { get; set; }
+    public bool Archived { get; set; }
+    public int CurrentVersion { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}
+
+/// <summary>One saved version of a page (<c>guides.page_versions</c>); never deleted.</summary>
+public sealed class GuideVersionRow
+{
+    public long PageId { get; set; }
+    public int Version { get; set; }
+    public string Body { get; set; } = default!;
+    public long MemberId { get; set; }
+    public string? Summary { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}
+
+/// <summary>The single Guides settings row (<c>guides.settings</c>, id 1).</summary>
+public sealed class GuideSettingsRow
+{
+    public int Id { get; set; }
+    public int? MinimumRankId { get; set; }
+    public long? UpdatedBy { get; set; }
+    public DateTime? UpdatedUtc { get; set; }
+}
+
+/// <summary>The RSN a member chose to be shown as (<c>guides.display_names</c>).</summary>
+public sealed class DisplayNameRow
+{
+    public long MemberId { get; set; }
+    public string Name { get; set; } = default!;
+}

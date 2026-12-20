@@ -312,3 +312,64 @@ export interface PublicCurrentEvent {
 export interface PublicCurrentEventResponse {
   event: PublicCurrentEvent | null
 }
+
+// --- guides ---
+export type GuidePageKind = 'Guide' | 'Concept'
+export interface GuideRef {
+  id: number
+  name: string
+  locked: boolean
+}
+export interface GuideSectionView {
+  id: number
+  name: string
+  guides: GuideRef[]
+}
+export interface GuidesResponse {
+  sections: GuideSectionView[]
+  archived: GuideRef[]
+  canEdit: boolean
+  canAdmin: boolean
+  minimumRankName: string
+  displayName: string
+  displayNameOptions: string[]
+}
+export interface GuidePageResponse {
+  id: number
+  name: string
+  kind: GuidePageKind
+  sectionId: number | null
+  sectionName: string | null
+  locked: boolean
+  archived: boolean
+  version: number
+  body: string
+  author: string
+  editedUtc: string
+  canEdit: boolean
+  canAdmin: boolean
+  linkedFrom: GuideRef[]
+}
+export interface GuideVersionItem {
+  version: number
+  author: string
+  summary: string | null
+  createdUtc: string
+}
+export interface GuideSettingsResponse {
+  minimumRankId: number | null
+  minimumRankName: string
+}
+export interface CreateGuidePageRequest {
+  name: string
+  kind: GuidePageKind
+  sectionId: number | null
+  body: string
+  summary?: string
+}
+export interface SaveGuidePageRequest {
+  baseVersion: number
+  body: string
+  sectionId: number | null
+  summary?: string
+}

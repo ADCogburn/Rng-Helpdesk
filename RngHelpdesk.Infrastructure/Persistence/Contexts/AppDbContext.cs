@@ -12,6 +12,7 @@ public sealed class AppDbContext : DbContext
         ConfigureIdentity(model);
         ConfigurePoints(model);
         ConfigureDink(model);
+        ConfigureGuides(model);
     }
 
     private static void ConfigureEventStore(ModelBuilder model)
@@ -341,6 +342,55 @@ public sealed class AppDbContext : DbContext
             e.Property(x => x.Name).IsRequired();
             e.Property(x => x.Tab).IsRequired();
             e.Property(x => x.FetchedUtc).HasColumnType("timestamp with time zone");
+        });
+    }
+
+    private static void ConfigureGuides(ModelBuilder model)
+    {
+        model.Entity<GuideSectionRow>(e =>
+        {
+            e.ToTable("sections", "guides");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).IsRequired().HasMaxLength(50);
+            e.Property(x => x.NormalizedName).IsRequired().HasMaxLength(50);
+            e.HasIndex(x => x.NormalizedName).IsUnique();
+        });
+
+        model.Entity<GuidePageRow>(e =>
+        {
+            e.ToTable("pages", "guides");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).IsRequired().HasMaxLength(100);
+            e.Property(x => x.NormalizedName).IsRequired().HasMaxLength(100);
+            e.Property(x => x.Kind).IsRequired().HasMaxLength(16);
+            e.Property(x => x.CreatedUtc).HasColumnType("timestamp with time zone");
+            e.HasIndex(x => x.NormalizedName).IsUnique();
+            e.HasIndex(x => x.SectionId);
+        });
+
+        model.Entity<GuideVersionRow>(e =>
+        {
+            e.ToTable("page_versions", "guides");
+            e.HasKey(x => new { x.PageId, x.Version });
+            e.Property(x => x.Body).IsRequired();
+            e.Property(x => x.Summary).HasMaxLength(200);
+            e.Property(x => x.CreatedUtc).HasColumnType("timestamp with time zone");
+        });
+
+        model.Entity<GuideSettingsRow>(e =>
+        {
+            e.ToTable("settings", "guides");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.UpdatedUtc).HasColumnType("timestamp with time zone");
+        });
+
+        model.Entity<DisplayNameRow>(e =>
+        {
+            e.ToTable("display_names", "guides");
+            e.HasKey(x => x.MemberId);
+            e.Property(x => x.MemberId).ValueGeneratedNever();
+            e.Property(x => x.Name).IsRequired().HasMaxLength(64);
         });
     }
 }
