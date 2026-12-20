@@ -177,3 +177,120 @@ public sealed class PointRequestRow
     public DateTime? DecidedUtc { get; set; }
     public long? DecidedBy { get; set; }
 }
+
+/// <summary>How common a collection log item is (<c>dink.clog_rarity</c>), refreshed weekly from osrs-collection-log-data.</summary>
+public sealed class ClogRarityRow
+{
+    public int ItemId { get; set; }
+    public string Name { get; set; } = default!;
+    public string Tab { get; set; } = default!;
+    public double CompletionPercent { get; set; }
+    public DateTimeOffset FetchedUtc { get; set; }
+}
+
+/// <summary>The single row of monthly activity award settings (<c>points.activity_settings</c>, Id always 1).</summary>
+public sealed class ActivitySettingsRow
+{
+    public int Id { get; set; }
+    public int MinimumXp { get; set; }
+    public int Points { get; set; }
+    public long? UpdatedBy { get; set; }
+    public DateTime? UpdatedUtc { get; set; }
+}
+
+/// <summary>One member's activity award for one month (<c>points.activity_awards</c>), the guard against paying twice.</summary>
+public sealed class ActivityAwardRow
+{
+    public DateOnly Month { get; set; }
+    public long UserId { get; set; }
+    public int Points { get; set; }
+    public DateTime AwardedUtc { get; set; }
+}
+
+/// <summary>Marks a month's activity awards as finished (<c>points.activity_runs</c>).</summary>
+public sealed class ActivityRunRow
+{
+    public DateOnly Month { get; set; }
+    public DateTime CompletedUtc { get; set; }
+}
+
+/// <summary>One month's newsletter (<c>discord.newsletters</c>); the month is the key, so a month has one.</summary>
+public sealed class NewsletterRow
+{
+    public DateOnly Month { get; set; }
+    public string Title { get; set; } = default!;
+    public string Body { get; set; } = default!;
+    public string Status { get; set; } = default!;
+    public DateTime CreatedUtc { get; set; }
+    public DateTime? EditedUtc { get; set; }
+    public DateTime? PostedUtc { get; set; }
+    public long? PostedBy { get; set; }
+    public string? DiscordMessageId { get; set; }
+}
+
+/// <summary>A Guides section (<c>guides.sections</c>). The normalized (lower-cased) name is unique.</summary>
+public sealed class GuideSectionRow
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = default!;
+    public string NormalizedName { get; set; } = default!;
+    public int SortOrder { get; set; }
+}
+
+/// <summary>A Guides page (<c>guides.pages</c>): a guide (in a section) or a concept (none). The normalized name is unique, archived pages included.</summary>
+public sealed class GuidePageRow
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = default!;
+    public string NormalizedName { get; set; } = default!;
+    public string Kind { get; set; } = default!;
+    public int? SectionId { get; set; }
+    public bool Locked { get; set; }
+    public bool Archived { get; set; }
+    public int CurrentVersion { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}
+
+/// <summary>One saved version of a page (<c>guides.page_versions</c>); never deleted.</summary>
+public sealed class GuideVersionRow
+{
+    public long PageId { get; set; }
+    public int Version { get; set; }
+    public string Body { get; set; } = default!;
+    public long MemberId { get; set; }
+    public string? Summary { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}
+
+/// <summary>A <c>[[ ]]</c> link in a page's current text (<c>guides.page_links</c>); the target is a normalized page name, so renames and archives need no update.</summary>
+public sealed class GuideLinkRow
+{
+    public long PageId { get; set; }
+    public string TargetName { get; set; } = default!;
+}
+
+/// <summary>The single Guides settings row (<c>guides.settings</c>, id 1).</summary>
+public sealed class GuideSettingsRow
+{
+    public int Id { get; set; }
+    public int? MinimumRankId { get; set; }
+    public long? UpdatedBy { get; set; }
+    public DateTime? UpdatedUtc { get; set; }
+}
+
+/// <summary>The RSN a member chose to be shown as (<c>guides.display_names</c>).</summary>
+public sealed class DisplayNameRow
+{
+    public long MemberId { get; set; }
+    public string Name { get; set; } = default!;
+}
+
+/// <summary>A taught name-to-icon link (<c>guides.item_links</c>), shared by every editor; the key is the lower-cased name.</summary>
+public sealed class GuideItemLinkRow
+{
+    public string NormalizedName { get; set; } = default!;
+    public string Name { get; set; } = default!;
+    public int ItemId { get; set; }
+    public long CreatedBy { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}

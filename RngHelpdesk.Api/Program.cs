@@ -5,13 +5,22 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Npgsql;
 using RngHelpdesk.Api.Discord;
+using RngHelpdesk.Api.Dink;
 using RngHelpdesk.Api.Discord.Applications;
 using RngHelpdesk.Api.Discord.PointRequests;
+using RngHelpdesk.Api.Newsletters;
+using RngHelpdesk.Contracts.Guides;
+using RngHelpdesk.Contracts.Newsletters;
+using RngHelpdesk.Infrastructure.Persistence.Guides;
+using RngHelpdesk.Operations.Guides;
+using RngHelpdesk.Infrastructure.Persistence.Newsletters;
+using RngHelpdesk.Operations.Newsletters;
 using RngHelpdesk.Contracts.PointRequests;
 using RngHelpdesk.Contracts.Events;
 using RngHelpdesk.Infrastructure.Persistence.Events;
 using RngHelpdesk.Operations.Events;
 using RngHelpdesk.Api.Events;
+using RngHelpdesk.Api.Points;
 using RngHelpdesk.Contracts.Applications;
 using RngHelpdesk.Infrastructure.Persistence.Discord;
 using RngHelpdesk.Api.Security;
@@ -22,6 +31,7 @@ using RngHelpdesk.Contracts.Common;
 using RngHelpdesk.Contracts.Common.Ranks;
 using RngHelpdesk.Contracts.Common.Ranks.Commands;
 using RngHelpdesk.Contracts.Common.Ranks.Queries;
+using RngHelpdesk.Contracts.Points;
 using RngHelpdesk.Contracts.Points.Commands;
 using RngHelpdesk.Contracts.Points.Queries;
 using RngHelpdesk.Contracts.Public;
@@ -142,6 +152,17 @@ builder.Services.AddRateLimiter(options =>
                 PermitLimit = 120,
                 Window = TimeSpan.FromMinutes(1)
             }));
+    // Guide editor item search: per signed-in member (falls back to IP).
+    options.AddPolicy(RngHelpdesk.Api.Controllers.GuidesController.ItemSearchRateLimitPolicy, httpContext =>
+        System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.Identity?.IsAuthenticated == true
+                ? httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "member"
+                : httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
+                Window = TimeSpan.FromMinutes(1)
+            }));
 });
 
 builder.Services.AddFluentValidationAutoValidation();
@@ -197,6 +218,12 @@ builder.Services.AddHttpClient<IItemIconFetcher, WikiItemIconFetcher>(client =>
     client.DefaultRequestHeaders.UserAgent.ParseAdd("RngHelpdesk/1.0");
 });
 builder.Services.AddScoped<IBigDropRecorder, BigDropRecorder>();
+builder.Services.AddHttpClient<IItemCatalog, WikiItemCatalog>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(10);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("RngHelpdesk/1.0");
+});
+builder.Services.AddScoped<IQueryHandler<SearchGuideItemsQuery, GuideItemSearchView>, SearchGuideItemsHandler>();
 builder.Services.AddScoped<IDinkDeathStore, PostgresDinkDeathStore>();
 builder.Services.AddScoped<INpcImageStore, PostgresNpcImageStore>();
 builder.Services.AddHttpClient<INpcImageFetcher, WikiNpcImageFetcher>(client =>
@@ -204,6 +231,15 @@ builder.Services.AddHttpClient<INpcImageFetcher, WikiNpcImageFetcher>(client =>
     client.Timeout = TimeSpan.FromSeconds(5);
     client.DefaultRequestHeaders.UserAgent.ParseAdd("RngHelpdesk/1.0");
 });
+builder.Services.AddScoped<IDinkClogStore, PostgresDinkClogStore>();
+builder.Services.AddScoped<IClogRarityStore, PostgresClogRarityStore>();
+builder.Services.AddHttpClient<IClogRarityFetcher, HttpClogRarityFetcher>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(30);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("RngHelpdesk/1.0");
+});
+builder.Services.AddScoped<ClogRarityRefresher>();
+builder.Services.AddHostedService<ClogRarityWorker>();
 builder.Services.AddHttpClient<IDiscordWebhookClient, HttpDiscordWebhookClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(15));
 // One API instance runs, so an in-memory per-RSN window is enough.
@@ -277,6 +313,7 @@ builder.Services.AddScoped<IQueryHandler<GetPublicRanksQuery, GetPublicRanksResp
 builder.Services.AddScoped<IQueryHandler<GetPublicBigDropsQuery, GetPublicBigDropsResponse>, GetPublicBigDropsHandler>();
 builder.Services.AddScoped<IQueryHandler<GetPublicLootHiscoresQuery, GetPublicLootHiscoresResponse>, GetPublicLootHiscoresHandler>();
 builder.Services.AddScoped<IQueryHandler<GetPublicDeathHiscoresQuery, GetPublicDeathHiscoresResponse>, GetPublicDeathHiscoresHandler>();
+builder.Services.AddScoped<IQueryHandler<GetPublicClogHiscoresQuery, GetPublicClogHiscoresResponse>, GetPublicClogHiscoresHandler>();
 builder.Services.AddScoped<IQueryHandler<GetItemIconQuery, GetItemIconResponse>, GetItemIconHandler>();
 builder.Services.AddScoped<IQueryHandler<GetNpcImageQuery, GetNpcImageResponse>, GetNpcImageHandler>();
 builder.Services.AddMemoryCache();
@@ -306,6 +343,7 @@ builder.Services.AddHttpClient<IDiscordApi, DiscordApi>(client =>
     client.BaseAddress = new Uri("https://discord.com/api/v10/");
     client.Timeout = TimeSpan.FromSeconds(15);
 });
+builder.Services.AddScoped<IPointsAwardNotifier, DiscordPointsAwardNotifier>();
 builder.Services.AddScoped<IPointRequestStore, PostgresPointRequestStore>();
 builder.Services.AddScoped<DiscordApplicationFlow>();
 builder.Services.AddScoped<DiscordPointRequestFlow>();
@@ -325,6 +363,43 @@ builder.Services.AddHttpClient<IWomClient, HttpWomClient>(client =>
     client.DefaultRequestHeaders.UserAgent.ParseAdd("protoklatos");
 });
 builder.Services.AddScoped<IWomCompetitionStore, PostgresWomCompetitionStore>();
+builder.Services.AddScoped<IActivityPointsStore, PostgresActivityPointsStore>();
+builder.Services.AddScoped<IQueryHandler<GetActivityPointsSettingsQuery, ActivityPointsSettingsView>, GetActivityPointsSettingsHandler>();
+builder.Services.AddScoped<ICommandHandler<SaveActivityPointsSettingsCommand>, SaveActivityPointsSettingsHandler>();
+// Wise Old Man allows 20 requests a minute without an API key and 100 with one.
+builder.Services.AddSingleton(new ActivityPointsPace(
+    string.IsNullOrWhiteSpace(builder.Configuration["Wom:ApiKey"]) ? TimeSpan.FromSeconds(3.2) : TimeSpan.FromMilliseconds(700)));
+builder.Services.AddScoped<ActivityPointsRunner>();
+builder.Services.AddHostedService<ActivityPointsWorker>();
+builder.Services.AddScoped<INewsletterStore, PostgresNewsletterStore>();
+builder.Services.AddScoped<INewsletterPoster, DiscordNewsletterPoster>();
+builder.Services.AddScoped<NewsletterDraftBuilder>();
+builder.Services.AddScoped<NewsletterDraftRunner>();
+builder.Services.AddScoped<IQueryHandler<GetNewslettersQuery, NewslettersView>, GetNewslettersHandler>();
+builder.Services.AddScoped<IQueryHandler<GetNewsletterQuery, NewsletterView>, GetNewsletterHandler>();
+builder.Services.AddScoped<ICommandHandler<SaveNewsletterCommand>, SaveNewsletterHandler>();
+builder.Services.AddScoped<ICommandHandler<PostNewsletterCommand>, PostNewsletterHandler>();
+builder.Services.AddHostedService<NewsletterDraftWorker>();
+builder.Services.AddScoped<IGuideStore, PostgresGuideStore>();
+builder.Services.AddScoped<IQueryHandler<GetGuidesQuery, GuidesView>, GetGuidesHandler>();
+builder.Services.AddScoped<IQueryHandler<GetGuideNamesQuery, GuideNamesView>, GetGuideNamesHandler>();
+builder.Services.AddScoped<IQueryHandler<GetGuidePageQuery, GuidePageView>, GetGuidePageHandler>();
+builder.Services.AddScoped<IQueryHandler<GetGuideVersionsQuery, GuideVersionsView>, GetGuideVersionsHandler>();
+builder.Services.AddScoped<IQueryHandler<GetGuideVersionQuery, GuideVersionBodyView>, GetGuideVersionHandler>();
+builder.Services.AddScoped<IQueryHandler<GetGuideSettingsQuery, GuideSettingsView>, GetGuideSettingsHandler>();
+builder.Services.AddScoped<ICommandHandler<CreateGuidePageCommand, GuidePageView>, CreateGuidePageHandler>();
+builder.Services.AddScoped<ICommandHandler<SaveGuidePageCommand, GuidePageView>, SaveGuidePageHandler>();
+builder.Services.AddScoped<ICommandHandler<RevertGuidePageCommand, GuidePageView>, RevertGuidePageHandler>();
+builder.Services.AddScoped<ICommandHandler<SetGuideLockedCommand>, SetGuideLockedHandler>();
+builder.Services.AddScoped<ICommandHandler<SetGuideArchivedCommand>, SetGuideArchivedHandler>();
+builder.Services.AddScoped<ICommandHandler<CreateGuideSectionCommand>, CreateGuideSectionHandler>();
+builder.Services.AddScoped<ICommandHandler<RenameGuideSectionCommand>, RenameGuideSectionHandler>();
+builder.Services.AddScoped<ICommandHandler<ReorderGuideSectionsCommand>, ReorderGuideSectionsHandler>();
+builder.Services.AddScoped<ICommandHandler<DeleteGuideSectionCommand>, DeleteGuideSectionHandler>();
+builder.Services.AddScoped<ICommandHandler<SetGuideMinimumRankCommand>, SetGuideMinimumRankHandler>();
+builder.Services.AddScoped<ICommandHandler<SaveGuideItemLinkCommand>, SaveGuideItemLinkHandler>();
+builder.Services.AddScoped<ICommandHandler<DeleteGuideItemLinkCommand>, DeleteGuideItemLinkHandler>();
+builder.Services.AddScoped<ICommandHandler<SetDisplayNameCommand>, SetDisplayNameHandler>();
 builder.Services.AddScoped<IDiscordEventLinkStore, PostgresDiscordEventLinkStore>();
 builder.Services.AddHttpClient<IDiscordEventClient, HttpDiscordEventClient>(client =>
 {

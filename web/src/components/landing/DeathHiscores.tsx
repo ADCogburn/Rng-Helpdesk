@@ -1,11 +1,10 @@
 import { Skull } from 'lucide-react'
 import { useState } from 'react'
 import { API_BASE } from '@/api/client'
-import { usePublicDeathHiscores } from '@/api/hooks/public'
-import type { PublicTopKiller } from '@/api/types'
+import type { PublicDeathHiscore, PublicTopKiller } from '@/api/types'
 import { RankBadge } from '@/components/ui'
 import { formatNumber } from '@/lib/format'
-import { SectionHeading } from './SectionHeading'
+import { HighlightBoard } from './HighlightBoard'
 
 /** The stored image (an API path) or the wiki's; a skull when it does not load. */
 function KillerImage({ killer }: { killer: PublicTopKiller }) {
@@ -29,29 +28,14 @@ function KillerImage({ killer }: { killer: PublicTopKiller }) {
   )
 }
 
-/** This month's top five members by deaths. Left out while loading, on error, or when nobody has died. */
-export function DeathHiscores() {
-  const query = usePublicDeathHiscores()
-
-  if (!query.data || query.data.entries.length === 0) return null
-
-  const { entries, monthStartUtc } = query.data
-  const month = new Date(monthStartUtc).toLocaleString('en-US', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
-
+/** This month's top five members by deaths. */
+export function DeathHiscores({ entries }: { entries: PublicDeathHiscore[] }) {
   return (
-    <section
+    <HighlightBoard
       id="death-hiscores"
-      className="mx-auto max-w-5xl scroll-mt-20 px-4 py-16 sm:px-6 sm:py-20"
+      title="Most deaths"
+      description="Who has died the most, and what keeps killing them."
     >
-      <SectionHeading
-        eyebrow="Death hiscores"
-        title={`Most deaths of ${month}`}
-        description="Who has died the most this month, and what keeps killing them. Resets on the 1st (UTC)."
-      />
       <ol aria-label="Monthly death hiscores" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {entries.map((e, i) => (
           <li
@@ -82,6 +66,6 @@ export function DeathHiscores() {
           </li>
         ))}
       </ol>
-    </section>
+    </HighlightBoard>
   )
 }

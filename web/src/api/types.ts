@@ -219,6 +219,22 @@ export interface PublicDeathHiscore {
   deaths: number
   topKiller: PublicTopKiller | null
 }
+export interface PublicClogHiscore {
+  runescapeUsername: string
+  rank: Rank | null
+  itemId: number
+  itemName: string
+  /** Share of players (%) who have the item; lower is rarer. */
+  completionPercent: number
+  source: string | null
+  recordedUtc: string
+  hasIcon: boolean
+}
+export interface PublicClogHiscoresResponse {
+  /** First instant (UTC) of the month the entries cover. */
+  monthStartUtc: string
+  entries: PublicClogHiscore[]
+}
 export interface PublicDeathHiscoresResponse {
   /** First instant (UTC) of the month the entries cover. */
   monthStartUtc: string
@@ -295,4 +311,82 @@ export interface PublicCurrentEvent {
 }
 export interface PublicCurrentEventResponse {
   event: PublicCurrentEvent | null
+}
+
+// --- guides ---
+export interface GuideItemMatch {
+  id: number
+  name: string
+  /** True for a name an editor taught, not a wiki item name. */
+  linked?: boolean
+}
+export interface GuideItemSearchResponse {
+  items: GuideItemMatch[]
+}
+export type GuidePageKind = 'Guide' | 'Concept'
+export interface GuideNameItem {
+  id: number
+  name: string
+  kind: GuidePageKind
+}
+export interface GuideNamesResponse {
+  pages: GuideNameItem[]
+}
+export interface GuideRef {
+  id: number
+  name: string
+  locked: boolean
+}
+export interface GuideSectionView {
+  id: number
+  name: string
+  guides: GuideRef[]
+}
+export interface GuidesResponse {
+  sections: GuideSectionView[]
+  archived: GuideRef[]
+  canEdit: boolean
+  canAdmin: boolean
+  minimumRankName: string
+  displayName: string
+  displayNameOptions: string[]
+}
+export interface GuidePageResponse {
+  id: number
+  name: string
+  kind: GuidePageKind
+  sectionId: number | null
+  sectionName: string | null
+  locked: boolean
+  archived: boolean
+  version: number
+  body: string
+  author: string
+  editedUtc: string
+  canEdit: boolean
+  canAdmin: boolean
+  linkedFrom: GuideRef[]
+}
+export interface GuideVersionItem {
+  version: number
+  author: string
+  summary: string | null
+  createdUtc: string
+}
+export interface GuideSettingsResponse {
+  minimumRankId: number | null
+  minimumRankName: string
+}
+export interface CreateGuidePageRequest {
+  name: string
+  kind: GuidePageKind
+  sectionId: number | null
+  body: string
+  summary?: string
+}
+export interface SaveGuidePageRequest {
+  baseVersion: number
+  body: string
+  sectionId: number | null
+  summary?: string
 }

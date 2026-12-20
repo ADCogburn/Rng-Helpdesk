@@ -21,6 +21,60 @@ namespace RngHelpdesk.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.ActivityAwardRow", b =>
+                {
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("AwardedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Month", "UserId");
+
+                    b.ToTable("activity_awards", "points");
+                });
+
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.ActivityRunRow", b =>
+                {
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CompletedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Month");
+
+                    b.ToTable("activity_runs", "points");
+                });
+
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.ActivitySettingsRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MinimumXp")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("UpdatedBy")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("activity_settings", "points");
+                });
+
             modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.ApplicationRow", b =>
                 {
                     b.Property<long>("Id")
@@ -242,6 +296,30 @@ namespace RngHelpdesk.Infrastructure.Migrations
                     b.ToTable("events", "events");
                 });
 
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.ClogRarityRow", b =>
+                {
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("CompletionPercent")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTimeOffset>("FetchedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Tab")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("ItemId");
+
+                    b.ToTable("clog_rarity", "dink");
+                });
+
             modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.DinkAccountBindingRow", b =>
                 {
                     b.Property<string>("Rsn")
@@ -402,6 +480,21 @@ namespace RngHelpdesk.Infrastructure.Migrations
                     b.ToTable("discord_events", "events");
                 });
 
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.DisplayNameRow", b =>
+                {
+                    b.Property<long>("MemberId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("MemberId");
+
+                    b.ToTable("display_names", "guides");
+                });
+
             modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.EventRecordRow", b =>
                 {
                     b.Property<long>("GlobalPosition")
@@ -474,6 +567,170 @@ namespace RngHelpdesk.Infrastructure.Migrations
                     b.ToTable("event_streams", "eventstore");
                 });
 
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.GuideItemLinkRow", b =>
+                {
+                    b.Property<string>("NormalizedName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<long>("CreatedBy")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("NormalizedName");
+
+                    b.ToTable("item_links", "guides");
+                });
+
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.GuideLinkRow", b =>
+                {
+                    b.Property<long>("PageId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TargetName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("PageId", "TargetName");
+
+                    b.HasIndex("TargetName");
+
+                    b.ToTable("page_links", "guides");
+                });
+
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.GuidePageRow", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Archived")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CurrentVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<bool>("Locked")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("SectionId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique();
+
+                    b.HasIndex("SectionId");
+
+                    b.ToTable("pages", "guides");
+                });
+
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.GuideSectionRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique();
+
+                    b.ToTable("sections", "guides");
+                });
+
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.GuideSettingsRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MinimumRankId")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("UpdatedBy")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("UpdatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("settings", "guides");
+                });
+
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.GuideVersionRow", b =>
+                {
+                    b.Property<long>("PageId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("MemberId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("PageId", "Version");
+
+                    b.ToTable("page_versions", "guides");
+                });
+
             modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.ItemIconRow", b =>
                 {
                     b.Property<int>("ItemId")
@@ -493,6 +750,45 @@ namespace RngHelpdesk.Infrastructure.Migrations
                     b.HasKey("ItemId");
 
                     b.ToTable("item_icons", "dink");
+                });
+
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.NewsletterRow", b =>
+                {
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DiscordMessageId")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("EditedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("PostedBy")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("PostedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("Month");
+
+                    b.ToTable("newsletters", "discord");
                 });
 
             modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.NpcImageRow", b =>

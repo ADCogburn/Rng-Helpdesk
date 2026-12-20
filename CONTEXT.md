@@ -45,6 +45,20 @@ To record that a linked RSN changed its in-game name, keeping it the same RSN ra
 The running total a member earns for clan activity, adjusted up or down by staff with a stated reason; "points" is fine as shorthand.
 _Avoid_: Score, XP, CP
 
+### Guides
+
+**Guide**:
+A page of the members-only Guides wiki that sits in exactly one section and is listed and searchable by title.
+_Avoid_: Article, post
+
+**Concept**:
+A page of the Guides wiki that belongs to no section and is neither listed nor searched; guides link to it for a shared explanation.
+_Avoid_: Glossary entry, definition
+
+**Section**:
+A group of guides, shown as a button on the Guides page; staff add, rename and reorder them, and only an empty one can be deleted.
+_Avoid_: Category, folder
+
 ### Ranks
 
 **Rank**:
@@ -67,3 +81,9 @@ _Avoid_: Super admin
 
 **Rank threshold**:
 The number of clan points tied to a rank. For a point rank it is what a member needs to hold it. A staff rank has one too, but points never grant it: it is only a guide for when a member is ready for promotion. Only the Owner and Site Administrator can view or change thresholds, add, rename or delete point ranks, and manage Dink; other admins keep user management. Staff-rank guides are independent of point-rank thresholds.
+
+### Newsletter
+
+**Newsletter**:
+The clan's post for one calendar month (UTC), written as markdown. A draft is created automatically after the month ends from that month's completed events and highlights (top clogs, loot and deaths); the Owner or a Site Administrator edits it and submits it, which posts it to Discord. Once posted it is read-only. There is one per month.
+_Avoid_: Blog post, announcement

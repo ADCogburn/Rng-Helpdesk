@@ -140,6 +140,15 @@ To show clan events as native Discord scheduled events, give the bot **Manage Ev
 npx wrangler secret put DISCORD_GUILD_ID
 ```
 
+To turn on the monthly newsletter, copy the id of the channel it should be posted to (the bot needs to view it and send
+messages there) and set it as a Secret. Without it no drafts are created and nothing can be posted:
+
+```powershell
+npx wrangler secret put DISCORD_NEWS_CHANNEL_ID
+```
+
+Before merging the change that adds `discord.newsletters`, run `migrations/pr225-newsletters.sql` in Neon.
+
 Before merging the change that adds `events.discord_events`, run `migrations/pr198-discord-events.sql` in Neon.
 
 `/request-points` shares that review channel (no extra setting). Before merging the change that adds it, run `migrations/pr214-point-requests.sql` in Neon.

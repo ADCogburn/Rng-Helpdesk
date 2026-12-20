@@ -31,6 +31,8 @@ public interface IWomClient
     /// <summary>Asks Wise Old Man to refresh every outdated participant.</summary>
     Task UpdateAllAsync(long id, string verificationCode, CancellationToken ct = default);
     Task<IReadOnlyList<WomParticipation>> GetParticipationsAsync(long id, CancellationToken ct = default);
+    /// <summary>Overall experience a player gained between two moments; zero for a player Wise Old Man doesn't track.</summary>
+    Task<long> GetOverallGainedAsync(string username, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default);
     /// <summary>Snapshots of one player's metric between two moments, oldest first.</summary>
     Task<IReadOnlyList<WomValuePoint>> GetTimelineAsync(string username, string metric, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default);
 }

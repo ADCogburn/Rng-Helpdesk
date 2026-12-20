@@ -132,6 +132,84 @@ export const useResetMemberPassword = (id: string) =>
     mutationFn: () => api.post<ResetMemberPasswordResponse>(`/admin/${enc(id)}/reset-password`),
   })
 
+export interface ActivityPointsSettings {
+  minimumXp: number
+  points: number
+  updatedBy: string | null
+  updatedUtc: string | null
+}
+
+/** Monthly activity award settings (Owner-level staff only). */
+export const useActivityPointsSettings = () =>
+  useQuery({
+    queryKey: queryKeys.activityPoints,
+    queryFn: () => api.get<ActivityPointsSettings>('/activity-points/settings'),
+  })
+
+export function useSaveActivityPointsSettings() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { minimumXp: number; points: number }) =>
+      api.put('/activity-points/settings', body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.activityPoints }),
+  })
+}
+
+export interface NewsletterSummary {
+  month: string
+  title: string
+  status: 'Draft' | 'Posted'
+  postedUtc: string | null
+}
+
+export interface NewslettersResponse {
+  /** False while no news channel is configured: no drafts are created. */
+  enabled: boolean
+  items: NewsletterSummary[]
+}
+
+export interface Newsletter {
+  month: string
+  title: string
+  body: string
+  status: 'Draft' | 'Posted'
+  createdUtc: string
+  editedUtc: string | null
+  postedUtc: string | null
+  postedBy: string | null
+}
+
+/** The monthly newsletters, newest first (Owner-level staff only). */
+export const useNewsletters = () =>
+  useQuery({
+    queryKey: queryKeys.newsletters.all,
+    queryFn: () => api.get<NewslettersResponse>('/newsletters'),
+  })
+
+export const useNewsletter = (month: string | null) =>
+  useQuery({
+    queryKey: queryKeys.newsletters.detail(month ?? ''),
+    queryFn: () => api.get<Newsletter>(`/newsletters/${enc(month ?? '')}`),
+    enabled: month !== null,
+  })
+
+export function useSaveNewsletter(month: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { title: string; body: string }) =>
+      api.put(`/newsletters/${enc(month)}`, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.newsletters.all }),
+  })
+}
+
+export function usePostNewsletter(month: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.post(`/newsletters/${enc(month)}/post`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.newsletters.all }),
+  })
+}
+
 /** The Dink config served at `GET /dink/config`, shown for editing (Owner-level staff). */
 export const useDinkConfig = (enabled = true) =>
   useQuery({

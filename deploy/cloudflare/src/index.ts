@@ -234,6 +234,8 @@ export class ApiContainer extends DurableObject<Env> {
       if (this.env.DISCORD_REVIEW_CHANNEL_ID) env.Discord__ReviewChannelId = this.env.DISCORD_REVIEW_CHANNEL_ID
       // Optional: the server where clan events become Discord scheduled events (off without it).
       if (this.env.DISCORD_GUILD_ID) env.Discord__GuildId = this.env.DISCORD_GUILD_ID
+      // Optional: the channel the monthly newsletter is posted to. Newsletter drafts stay off without it.
+      if (this.env.DISCORD_NEWS_CHANNEL_ID) env.Discord__NewsChannelId = this.env.DISCORD_NEWS_CHANNEL_ID
     }
     // Shared secret for the monthly members export; without it that endpoint is off.
     if (this.env.EXPORT_TRIGGER_KEY) env.Export__TriggerKey = this.env.EXPORT_TRIGGER_KEY

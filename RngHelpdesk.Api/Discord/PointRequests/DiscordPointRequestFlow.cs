@@ -291,11 +291,14 @@ public sealed class DiscordPointRequestFlow(
             }
         }
 
-        var message = approve
-            ? $"Your point request was **approved**: {points:N0} clan points have been added to your account."
-            : $"Your point request wasn't approved this time.\nReason: {reason}";
-        var dmSent = await api.TrySendDirectMessageAsync(request.DiscordId, message, ct);
-        logger.LogInformation("Point request {Id} {Status}; DM {Outcome}.", request.Id, status, dmSent ? "sent" : "failed");
+        // An approval's DM comes from the shared points notifier inside AddPointsToUserHandler; only a decline is sent here.
+        var dmSent = true;
+        if (!approve)
+        {
+            dmSent = await api.TrySendDirectMessageAsync(
+                request.DiscordId, $"Your point request wasn't approved this time.\nReason: {reason}", ct);
+            logger.LogInformation("Point request {Id} {Status}; DM {Outcome}.", request.Id, status, dmSent ? "sent" : "failed");
+        }
 
         var line = approve ? $"Approved ({points:N0} points) by {reviewerName}" : $"Declined by {reviewerName}: {reason}";
         if (!dmSent) line += " (couldn't DM the member: their DMs may be closed)";

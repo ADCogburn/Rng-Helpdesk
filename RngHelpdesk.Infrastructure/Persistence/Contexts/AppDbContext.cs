@@ -12,6 +12,7 @@ public sealed class AppDbContext : DbContext
         ConfigureIdentity(model);
         ConfigurePoints(model);
         ConfigureDink(model);
+        ConfigureGuides(model);
     }
 
     private static void ConfigureEventStore(ModelBuilder model)
@@ -295,6 +296,118 @@ public sealed class AppDbContext : DbContext
             e.Property(x => x.Content).IsRequired();
             e.Property(x => x.ContentType).IsRequired();
             e.Property(x => x.FetchedUtc).HasColumnType("timestamp with time zone");
+        });
+
+        model.Entity<NewsletterRow>(e =>
+        {
+            e.ToTable("newsletters", "discord");
+            e.HasKey(x => x.Month);
+            e.Property(x => x.Month).ValueGeneratedNever();
+            e.Property(x => x.Title).IsRequired().HasMaxLength(256);
+            e.Property(x => x.Body).IsRequired();
+            e.Property(x => x.Status).IsRequired().HasMaxLength(16);
+            e.Property(x => x.CreatedUtc).HasColumnType("timestamp with time zone");
+            e.Property(x => x.EditedUtc).HasColumnType("timestamp with time zone");
+            e.Property(x => x.PostedUtc).HasColumnType("timestamp with time zone");
+        });
+
+        model.Entity<ActivitySettingsRow>(e =>
+        {
+            e.ToTable("activity_settings", "points");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.UpdatedUtc).HasColumnType("timestamp with time zone");
+        });
+
+        model.Entity<ActivityAwardRow>(e =>
+        {
+            e.ToTable("activity_awards", "points");
+            e.HasKey(x => new { x.Month, x.UserId });
+            e.Property(x => x.AwardedUtc).HasColumnType("timestamp with time zone");
+        });
+
+        model.Entity<ActivityRunRow>(e =>
+        {
+            e.ToTable("activity_runs", "points");
+            e.HasKey(x => x.Month);
+            e.Property(x => x.Month).ValueGeneratedNever();
+            e.Property(x => x.CompletedUtc).HasColumnType("timestamp with time zone");
+        });
+
+        model.Entity<ClogRarityRow>(e =>
+        {
+            e.ToTable("clog_rarity", "dink");
+            e.HasKey(x => x.ItemId);
+            e.Property(x => x.ItemId).ValueGeneratedNever();
+            e.Property(x => x.Name).IsRequired();
+            e.Property(x => x.Tab).IsRequired();
+            e.Property(x => x.FetchedUtc).HasColumnType("timestamp with time zone");
+        });
+    }
+
+    private static void ConfigureGuides(ModelBuilder model)
+    {
+        model.Entity<GuideSectionRow>(e =>
+        {
+            e.ToTable("sections", "guides");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).IsRequired().HasMaxLength(50);
+            e.Property(x => x.NormalizedName).IsRequired().HasMaxLength(50);
+            e.HasIndex(x => x.NormalizedName).IsUnique();
+        });
+
+        model.Entity<GuidePageRow>(e =>
+        {
+            e.ToTable("pages", "guides");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).IsRequired().HasMaxLength(100);
+            e.Property(x => x.NormalizedName).IsRequired().HasMaxLength(100);
+            e.Property(x => x.Kind).IsRequired().HasMaxLength(16);
+            e.Property(x => x.CreatedUtc).HasColumnType("timestamp with time zone");
+            e.HasIndex(x => x.NormalizedName).IsUnique();
+            e.HasIndex(x => x.SectionId);
+        });
+
+        model.Entity<GuideVersionRow>(e =>
+        {
+            e.ToTable("page_versions", "guides");
+            e.HasKey(x => new { x.PageId, x.Version });
+            e.Property(x => x.Body).IsRequired();
+            e.Property(x => x.Summary).HasMaxLength(200);
+            e.Property(x => x.CreatedUtc).HasColumnType("timestamp with time zone");
+        });
+
+        model.Entity<GuideLinkRow>(e =>
+        {
+            e.ToTable("page_links", "guides");
+            e.HasKey(x => new { x.PageId, x.TargetName });
+            e.Property(x => x.TargetName).IsRequired().HasMaxLength(100);
+            e.HasIndex(x => x.TargetName);
+        });
+
+        model.Entity<GuideItemLinkRow>(e =>
+        {
+            e.ToTable("item_links", "guides");
+            e.HasKey(x => x.NormalizedName);
+            e.Property(x => x.NormalizedName).HasMaxLength(100);
+            e.Property(x => x.Name).IsRequired().HasMaxLength(100);
+            e.Property(x => x.CreatedUtc).HasColumnType("timestamp with time zone");
+        });
+
+        model.Entity<GuideSettingsRow>(e =>
+        {
+            e.ToTable("settings", "guides");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.UpdatedUtc).HasColumnType("timestamp with time zone");
+        });
+
+        model.Entity<DisplayNameRow>(e =>
+        {
+            e.ToTable("display_names", "guides");
+            e.HasKey(x => x.MemberId);
+            e.Property(x => x.MemberId).ValueGeneratedNever();
+            e.Property(x => x.Name).IsRequired().HasMaxLength(64);
         });
     }
 }

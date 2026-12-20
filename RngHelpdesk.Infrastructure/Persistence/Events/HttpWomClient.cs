@@ -76,6 +76,22 @@ public sealed class HttpWomClient(HttpClient http, IOptions<WomOptions> options)
         return result;
     }
 
+    public async Task<long> GetOverallGainedAsync(string username, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default)
+    {
+        var url = $"players/{Uri.EscapeDataString(username)}/gained" +
+                  $"?startDate={Uri.EscapeDataString(from.UtcDateTime.ToString("O"))}&endDate={Uri.EscapeDataString(to.UtcDateTime.ToString("O"))}";
+
+        try
+        {
+            var body = await SendAsync(HttpMethod.Get, url, null, ct);
+            return (long)(body?["data"]?["skills"]?["overall"]?["experience"]?["gained"]?.GetValue<double>() ?? 0);
+        }
+        catch (WomNotFoundException)
+        {
+            return 0;
+        }
+    }
+
     private JsonObject Spec(WomCompetitionSpec s, string? code)
     {
         var body = new JsonObject

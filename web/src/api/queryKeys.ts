@@ -5,6 +5,7 @@ export const queryKeys = {
     ranks: ['public', 'ranks'] as const,
     bigDrops: ['public', 'big-drops'] as const,
     lootHiscores: ['public', 'loot-hiscores'] as const,
+    clogHiscores: ['public', 'clog-hiscores'] as const,
     deathHiscores: ['public', 'death-hiscores'] as const,
     currentEvent: ['public', 'current-event'] as const,
   },
@@ -23,8 +24,20 @@ export const queryKeys = {
   },
   rankThresholds: ['rank-thresholds'] as const,
   dinkConfig: ['dink-config'] as const,
+  activityPoints: ['activity-points'] as const,
+  newsletters: {
+    all: ['newsletters'] as const,
+    detail: (month: string) => ['newsletters', month] as const,
+  },
   dinkRouting: ['dink-routing'] as const,
   dinkToken: ['dink-token'] as const,
   events: { all: ['events'] as const, detail: (id: number) => ['events', id] as const },
+  guides: {
+    all: ['guides'] as const,
+    page: (id: number) => ['guides', 'page', id] as const,
+    versions: (id: number) => ['guides', 'page', id, 'versions'] as const,
+    settings: ['guides', 'settings'] as const,
+    names: ['guides', 'names'] as const,
+  },
   dinkLog: (params: object) => ['dink-log', params] as const,
 }

@@ -18,6 +18,7 @@ public class PublicControllerTests
             _fixture.CreateGetPublicBigDropsHandler(),
             _fixture.CreateGetPublicLootHiscoresHandler(),
             _fixture.CreateGetPublicDeathHiscoresHandler(),
+            _fixture.CreateGetPublicClogHiscoresHandler(),
             _fixture.CreateGetItemIconHandler(),
             _fixture.CreateGetNpcImageHandler());
 

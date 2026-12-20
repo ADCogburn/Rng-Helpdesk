@@ -32,6 +32,8 @@ export const routes: RouteObject[] = [
               { path: 'me', lazy: () => import('./pages/MePage') },
               { path: 'events', lazy: () => import('./pages/EventsPage') },
               { path: 'events/:id', lazy: () => import('./pages/EventDetailPage') },
+              { path: 'guides', lazy: () => import('./pages/GuidesPage') },
+              { path: 'guides/:id', lazy: () => import('./pages/GuidePage') },
               {
                 element: <RequireAdmin />,
                 children: [
@@ -47,6 +49,11 @@ export const routes: RouteObject[] = [
                       { path: 'events', lazy: () => import('./pages/admin/EventsPage') },
                       { path: 'events/new', lazy: () => import('./pages/admin/EventEditorPage') },
                       { path: 'events/:id', lazy: () => import('./pages/admin/EventEditorPage') },
+                      {
+                        path: 'activity-points',
+                        lazy: () => import('./pages/admin/ActivityPointsPage'),
+                      },
+                      { path: 'newsletter', lazy: () => import('./pages/admin/NewsletterPage') },
                       { path: 'dink', lazy: () => import('./pages/admin/DinkAdminPage') },
                     ],
                   },

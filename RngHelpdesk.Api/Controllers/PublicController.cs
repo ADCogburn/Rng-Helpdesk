@@ -18,6 +18,7 @@ public sealed class PublicController(
     IQueryHandler<GetPublicBigDropsQuery, GetPublicBigDropsResponse> getBigDropsHandler,
     IQueryHandler<GetPublicLootHiscoresQuery, GetPublicLootHiscoresResponse> getLootHiscoresHandler,
     IQueryHandler<GetPublicDeathHiscoresQuery, GetPublicDeathHiscoresResponse> getDeathHiscoresHandler,
+    IQueryHandler<GetPublicClogHiscoresQuery, GetPublicClogHiscoresResponse> getClogHiscoresHandler,
     IQueryHandler<GetItemIconQuery, GetItemIconResponse> getItemIconHandler,
     IQueryHandler<GetNpcImageQuery, GetNpcImageResponse> getNpcImageHandler) : ControllerBase
 {
@@ -80,6 +81,18 @@ public sealed class PublicController(
     public async Task<ActionResult<GetPublicDeathHiscoresResponse>> GetDeathHiscores(CancellationToken cancellationToken)
     {
         var result = await getDeathHiscoresHandler.Handle(new GetPublicDeathHiscoresQuery(), cancellationToken);
+
+        if (!result.Success)
+            return BadRequest(result.Error);
+
+        return Ok(result.Value);
+    }
+
+    /// <summary>Gets this calendar month's (UTC) rarest collection log item per member, top three. No member ids.</summary>
+    [HttpGet("clog-hiscores")]
+    public async Task<ActionResult<GetPublicClogHiscoresResponse>> GetClogHiscores(CancellationToken cancellationToken)
+    {
+        var result = await getClogHiscoresHandler.Handle(new GetPublicClogHiscoresQuery(), cancellationToken);
 
         if (!result.Success)
             return BadRequest(result.Error);
