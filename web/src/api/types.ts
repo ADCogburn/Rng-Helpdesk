@@ -322,6 +322,14 @@ export interface GuideItemSearchResponse {
   items: GuideItemMatch[]
 }
 export type GuidePageKind = 'Guide' | 'Concept'
+export interface GuideNameItem {
+  id: number
+  name: string
+  kind: GuidePageKind
+}
+export interface GuideNamesResponse {
+  pages: GuideNameItem[]
+}
 export interface GuideRef {
   id: number
   name: string

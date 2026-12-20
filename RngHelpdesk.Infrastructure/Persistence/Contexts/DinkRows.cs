@@ -262,6 +262,13 @@ public sealed class GuideVersionRow
     public DateTime CreatedUtc { get; set; }
 }
 
+/// <summary>A <c>[[ ]]</c> link in a page's current text (<c>guides.page_links</c>); the target is a normalized page name, so renames and archives need no update.</summary>
+public sealed class GuideLinkRow
+{
+    public long PageId { get; set; }
+    public string TargetName { get; set; } = default!;
+}
+
 /// <summary>The single Guides settings row (<c>guides.settings</c>, id 1).</summary>
 public sealed class GuideSettingsRow
 {

@@ -1,6 +1,6 @@
 import { ArrowLeft, History, Lock, Pencil } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { errorMessage } from '@/api/errors'
 import {
   useGuideAction,
@@ -9,7 +9,7 @@ import {
   useRevertGuidePage,
 } from '@/api/hooks/guides'
 import type { GuidePageResponse } from '@/api/types'
-import { Markdown } from '@/components/guides/Markdown'
+import { WikiMarkdown } from '@/components/guides/WikiMarkdown'
 import { PageEditor } from '@/components/guides/PageEditor'
 import { SiteNav } from '@/components/layout/SiteNav'
 import {
@@ -87,7 +87,8 @@ function History_({ page }: { page: GuidePageResponse }) {
 function PageBody({ page }: { page: GuidePageResponse }) {
   const toast = useToast()
   const action = useGuideAction(page.id)
-  const [editing, setEditing] = useState(false)
+  const fromRedLink = (useLocation().state as { edit?: boolean } | null)?.edit === true
+  const [editing, setEditing] = useState(fromRedLink && page.canEdit)
   const [history, setHistory] = useState(false)
 
   const run = (a: 'lock' | 'unlock' | 'archive' | 'restore') =>
@@ -160,7 +161,7 @@ function PageBody({ page }: { page: GuidePageResponse }) {
         {editing ? (
           <PageEditor page={page} onDone={() => setEditing(false)} />
         ) : (
-          <Markdown>{page.body}</Markdown>
+          <WikiMarkdown>{page.body}</WikiMarkdown>
         )}
       </Card>
 

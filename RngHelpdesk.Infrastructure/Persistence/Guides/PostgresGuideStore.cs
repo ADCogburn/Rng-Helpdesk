@@ -99,6 +99,9 @@ public sealed class PostgresGuideStore(AppDbContext db) : IGuideStore
         }
 
         db.Add(new GuideVersionRow { PageId = row.Id, Version = 1, Body = body, MemberId = (long)memberId, Summary = summary, CreatedUtc = now.UtcDateTime });
+        foreach (var target in GuideLinks.Extract(body))
+            db.Add(new GuideLinkRow { PageId = row.Id, TargetName = target });
+
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return ToPage(row);
@@ -118,6 +121,10 @@ public sealed class PostgresGuideStore(AppDbContext db) : IGuideStore
 
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"""INSERT INTO guides.page_versions ("PageId", "Version", "Body", "MemberId", "Summary", "CreatedUtc") VALUES ({pageId}, {next}, {body}, {(long)memberId}, {summary}, {now.UtcDateTime})""", ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""DELETE FROM guides.page_links WHERE "PageId" = {pageId}""", ct);
+        foreach (var target in GuideLinks.Extract(body))
+            await db.Database.ExecuteSqlInterpolatedAsync($"""INSERT INTO guides.page_links ("PageId", "TargetName") VALUES ({pageId}, {target})""", ct);
+
         await tx.CommitAsync(ct);
         return next;
     }
@@ -142,7 +149,11 @@ public sealed class PostgresGuideStore(AppDbContext db) : IGuideStore
             $"""
              SELECT p.* FROM guides.pages p
              JOIN guides.page_versions v ON v."PageId" = p."Id" AND v."Version" = p."CurrentVersion"
-             WHERE NOT p."Archived" AND p."Id" <> {pageId} AND v."Body" LIKE {marker}
+             WHERE NOT p."Archived" AND p."Id" <> {pageId}
+               AND (v."Body" LIKE {marker}
+                    OR EXISTS (SELECT 1 FROM guides.page_links l
+                               JOIN guides.pages t ON t."NormalizedName" = l."TargetName"
+                               WHERE l."PageId" = p."Id" AND t."Id" = {pageId}))
              """).AsNoTracking().OrderBy(x => x.Name).ToListAsync(ct);
         return rows.Select(ToPage).ToList();
     }

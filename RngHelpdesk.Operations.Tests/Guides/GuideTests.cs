@@ -254,6 +254,46 @@ public class GuideTests
     }
 
     [Fact]
+    public async Task LinkedFrom_ListsPagesWithAWikiLinkIgnoringCaseAndAlias()
+    {
+        var editor = await AddEditorAsync(1);
+        var target = await NewGuideAsync(editor, "Door Altar");
+        await Create().Handle(new CreateGuidePageCommand(editor, "Kril", PageKind.Concept, null, "Try the [[door altar|altar]] method.", null));
+        await Create().Handle(new CreateGuidePageCommand(editor, "Other", PageKind.Concept, null, "No link, `[[door altar]]` in code.", null));
+
+        var page = (await Get().Handle(new GetGuidePageQuery(editor, target))).Value!;
+
+        Assert.Equal("Kril", Assert.Single(page.LinkedFrom).Name);
+    }
+
+    [Fact]
+    public async Task LinkedFrom_DropsAnArchivedLinker()
+    {
+        var editor = await AddEditorAsync(1);
+        var staff = await AddStaffAsync(2);
+        var target = await NewGuideAsync(editor, "Fishing");
+        var linker = (await Create().Handle(new CreateGuidePageCommand(editor, "Cooking", PageKind.Concept, null, "[[Fishing]]", null))).Value!.Id;
+        await _store.SetArchivedAsync(linker, true);
+
+        Assert.Empty((await Get().Handle(new GetGuidePageQuery(staff, target))).Value!.LinkedFrom);
+    }
+
+    [Fact]
+    public async Task Names_ListsLivePagesOfBothKinds()
+    {
+        var editor = await AddEditorAsync(1);
+        await NewGuideAsync(editor, "Fishing");
+        var concept = (await Create().Handle(new CreateGuidePageCommand(editor, "Door altar", PageKind.Concept, null, "x", null))).Value!.Id;
+        var gone = (await Create().Handle(new CreateGuidePageCommand(editor, "Old", PageKind.Concept, null, "x", null))).Value!.Id;
+        await _store.SetArchivedAsync(gone, true);
+
+        var names = (await new GetGuideNamesHandler(_fixture.UserSummaryProjection, _store, _fixture.RankThresholdProvider).Handle(new GetGuideNamesQuery(editor))).Value!;
+
+        Assert.Equal(["Door altar", "Fishing"], names.Pages.Select(p => p.Name));
+        Assert.Equal(PageKind.Concept, names.Pages.First(p => p.Id == concept).Kind);
+    }
+
+    [Fact]
     public async Task LinkedFrom_ListsPagesWithAMarkdownLinkToThisOne()
     {
         var editor = await AddEditorAsync(1);

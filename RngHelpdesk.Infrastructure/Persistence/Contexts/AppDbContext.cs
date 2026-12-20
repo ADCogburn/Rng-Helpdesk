@@ -377,6 +377,14 @@ public sealed class AppDbContext : DbContext
             e.Property(x => x.CreatedUtc).HasColumnType("timestamp with time zone");
         });
 
+        model.Entity<GuideLinkRow>(e =>
+        {
+            e.ToTable("page_links", "guides");
+            e.HasKey(x => new { x.PageId, x.TargetName });
+            e.Property(x => x.TargetName).IsRequired().HasMaxLength(100);
+            e.HasIndex(x => x.TargetName);
+        });
+
         model.Entity<GuideSettingsRow>(e =>
         {
             e.ToTable("settings", "guides");

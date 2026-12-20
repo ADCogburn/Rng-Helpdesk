@@ -18,6 +18,7 @@ namespace RngHelpdesk.Api.Controllers;
 [Authorize]
 public sealed class GuidesController(
     IQueryHandler<GetGuidesQuery, GuidesView> listHandler,
+    IQueryHandler<GetGuideNamesQuery, GuideNamesView> namesHandler,
     IQueryHandler<GetGuidePageQuery, GuidePageView> pageHandler,
     IQueryHandler<GetGuideVersionsQuery, GuideVersionsView> versionsHandler,
     IQueryHandler<GetGuideVersionQuery, GuideVersionBodyView> versionHandler,
@@ -47,6 +48,11 @@ public sealed class GuidesController(
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct) =>
         ToAction(await listHandler.Handle(new GetGuidesQuery(User.GetUserId()), ct));
+
+    /// <summary>Every live page's name and kind, for <c>[[ ]]</c> suggestions and link colors.</summary>
+    [HttpGet("names")]
+    public async Task<IActionResult> Names(CancellationToken ct) =>
+        ToAction(await namesHandler.Handle(new GetGuideNamesQuery(User.GetUserId()), ct));
 
     /// <summary>Searches OSRS items by name for the editor's "embed pic" button; rate limited per member.</summary>
     [HttpGet("items/search")]
