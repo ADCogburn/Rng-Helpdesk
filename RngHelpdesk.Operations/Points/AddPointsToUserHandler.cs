@@ -8,7 +8,8 @@ namespace RngHelpdesk.Operations.Points;
 
 public sealed class AddPointsToUserHandler(
     IUserRepository userRepository,
-    IEventDispatcher eventDispatcher) : ICommandHandler<AddPointsToUserRequest>
+    IEventDispatcher eventDispatcher,
+    IPointsAwardNotifier? notifier = null) : ICommandHandler<AddPointsToUserRequest>
 {
     public async Task<CommandResult> Handle(AddPointsToUserRequest request, CancellationToken cancellationToken = default)
     {
@@ -24,6 +25,10 @@ public sealed class AddPointsToUserHandler(
             var events = await userRepository.SaveAsync(user, cancellationToken);
 
             eventDispatcher.Dispatch(events);
+
+            // After the points are saved; the notifier never throws, so a failed DM can't undo them.
+            if (notifier is not null)
+                await notifier.NotifyAsync(request.UserId, request.Points, request.Reason, cancellationToken);
         });
     }
 }

@@ -4,6 +4,7 @@ using RngHelpdesk.Contracts.Security;
 using RngHelpdesk.Domain.Events;
 using RngHelpdesk.Infrastructure.Persistence.Events;
 using RngHelpdesk.Operations.Events;
+using RngHelpdesk.Operations.Points;
 
 namespace RngHelpdesk.Operations.Tests.Events;
 
@@ -29,8 +30,10 @@ public class EventLifecycleTests
             Task.FromResult(Data);
     }
 
+    private readonly RecordingNotifier _notifier = new();
+
     private EventLifecycle Lifecycle() =>
-        new(_store, _source, _fixture.UserSummaryProjection, _fixture.UserRepository, _fixture.EventDispatcher);
+        new(_store, _source, _fixture.UserSummaryProjection, _fixture.UserRepository, _fixture.EventDispatcher, notifier: _notifier);
 
     private SaveEventHandler SaveHandler() => new(_store, _fixture.UserSummaryProjection, _clock);
 
@@ -165,6 +168,9 @@ public class EventLifecycleTests
         Assert.Equal(30, (await _fixture.UserSummaryProjection.GetByIdAsync(a))!.ClanPoints); // 2nd: 10 + 20
         Assert.Equal(40, (await _fixture.UserSummaryProjection.GetByIdAsync(b))!.ClanPoints); // 1st: 10 + 30
         Assert.Equal(0, (await _fixture.UserSummaryProjection.GetByIdAsync(c))!.ClanPoints);  // below minimum gain
+
+        // Exactly one notice per award, none for the member who earned nothing, and none on the repeat tick.
+        Assert.Equal(new[] { (a, 30), (b, 40) }, _notifier.Sent.Select(s => (s.UserId, s.Points)).OrderBy(s => s.UserId).ToArray());
     }
 
     [Fact]

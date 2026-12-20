@@ -3,6 +3,7 @@ using RngHelpdesk.Contracts.Events;
 using RngHelpdesk.Domain.Events;
 using RngHelpdesk.Infrastructure.Common;
 using RngHelpdesk.Infrastructure.Users;
+using RngHelpdesk.Operations.Points;
 
 namespace RngHelpdesk.Operations.Events;
 
@@ -19,7 +20,8 @@ public sealed class EventLifecycle(
     IUserRepository userRepository,
     IEventDispatcher dispatcher,
     WomSync? womSync = null,
-    DiscordEventSync? discordSync = null)
+    DiscordEventSync? discordSync = null,
+    IPointsAwardNotifier? notifier = null)
 {
     public async Task AdvanceAsync(DateTimeOffset now, CancellationToken ct = default)
     {
@@ -97,8 +99,11 @@ public sealed class EventLifecycle(
             {
                 var user = await userRepository.GetByIdAsync(p.UserId, ct);
                 var placeText = p.Place is { } place ? $" (place {place})" : "";
-                user.AddClanPoints(ev.CreatedBy, p.PointsAwarded, $"Event: {ev.Name}{placeText}");
+                var reason = $"Event: {ev.Name}{placeText}";
+                user.AddClanPoints(ev.CreatedBy, p.PointsAwarded, reason);
                 dispatcher.Dispatch(await userRepository.SaveAsync(user, ct));
+                if (notifier is not null)
+                    await notifier.NotifyAsync(p.UserId, p.PointsAwarded, reason, ct);
             }
 
             await store.MarkPointsAppliedAsync(ev.Id, p.UserId, now, ct);
