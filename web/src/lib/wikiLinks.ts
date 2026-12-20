@@ -38,7 +38,7 @@ export function openWikiLink(
 ): { start: number; query: string } | null {
   const before = text.slice(0, cursor)
   const m = /\[\[([^[\]|\n]*)$/.exec(before)
-  return m ? { start: m.index, query: m[1] } : null
+  return m ? { start: m.index, query: m[1] ?? '' } : null
 }
 
 /** Pages whose name contains the query, name matches starting with it first. */

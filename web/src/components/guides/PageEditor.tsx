@@ -90,7 +90,7 @@ export function PageEditor({ page, onDone }: { page: GuidePageResponse; onDone: 
       )
     } else if (e.key === 'Enter' || e.key === 'Tab') {
       e.preventDefault()
-      pick(suggestions[Math.min(chosen, suggestions.length - 1)].name)
+      pick(suggestions[Math.min(chosen, suggestions.length - 1)]!.name)
     } else if (e.key === 'Escape') {
       setDismissed(true)
     }
