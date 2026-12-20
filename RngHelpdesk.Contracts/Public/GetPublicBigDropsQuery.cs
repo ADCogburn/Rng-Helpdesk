@@ -66,3 +66,23 @@ public sealed class GetPublicDeathHiscoresResponse
 public sealed record GetNpcImageQuery(string Key);
 
 public sealed record GetNpcImageResponse(byte[] Content, string ContentType);
+
+public sealed class GetPublicClogHiscoresQuery
+{
+    /// <summary>How many members the landing page shows.</summary>
+    public const int Count = 3;
+}
+
+/// <param name="Rank">The member's current point rank, or null when the RSN is no longer linked to an active member.</param>
+/// <param name="CompletionPercent">The share of players (%) who have the item; lower is rarer.</param>
+/// <param name="Source">Where it dropped from, when Dink said.</param>
+public sealed record PublicClogItem(
+    string RunescapeUsername, RankRef? Rank, int ItemId, string ItemName, double CompletionPercent,
+    string? Source, DateTimeOffset RecordedUtc, bool HasIcon);
+
+/// <param name="MonthStartUtc">First instant of the calendar month (UTC) the entries cover.</param>
+public sealed class GetPublicClogHiscoresResponse
+{
+    public DateTimeOffset MonthStartUtc { get; init; }
+    public IReadOnlyList<PublicClogItem> Entries { get; init; } = [];
+}

@@ -145,6 +145,11 @@ internal sealed class ApiTestFixture
     public GetPublicDeathHiscoresHandler CreateGetPublicDeathHiscoresHandler()
         => new(DinkIngest, NpcImages, new NoNpcImageFetcher(), UserSummaryProjection, TimeProvider.System);
 
+    public InMemoryClogRarityStore ClogRarity { get; } = new();
+
+    public GetPublicClogHiscoresHandler CreateGetPublicClogHiscoresHandler()
+        => new(DinkIngest, ClogRarity, BigDrops, UserSummaryProjection, TimeProvider.System);
+
     public GetNpcImageHandler CreateGetNpcImageHandler()
         => new(NpcImages);
 

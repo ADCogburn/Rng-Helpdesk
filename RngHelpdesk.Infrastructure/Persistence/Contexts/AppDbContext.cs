@@ -296,5 +296,15 @@ public sealed class AppDbContext : DbContext
             e.Property(x => x.ContentType).IsRequired();
             e.Property(x => x.FetchedUtc).HasColumnType("timestamp with time zone");
         });
+
+        model.Entity<ClogRarityRow>(e =>
+        {
+            e.ToTable("clog_rarity", "dink");
+            e.HasKey(x => x.ItemId);
+            e.Property(x => x.ItemId).ValueGeneratedNever();
+            e.Property(x => x.Name).IsRequired();
+            e.Property(x => x.Tab).IsRequired();
+            e.Property(x => x.FetchedUtc).HasColumnType("timestamp with time zone");
+        });
     }
 }
