@@ -177,3 +177,13 @@ public sealed class PointRequestRow
     public DateTime? DecidedUtc { get; set; }
     public long? DecidedBy { get; set; }
 }
+
+/// <summary>How common a collection log item is (<c>dink.clog_rarity</c>), refreshed weekly from osrs-collection-log-data.</summary>
+public sealed class ClogRarityRow
+{
+    public int ItemId { get; set; }
+    public string Name { get; set; } = default!;
+    public string Tab { get; set; } = default!;
+    public double CompletionPercent { get; set; }
+    public DateTimeOffset FetchedUtc { get; set; }
+}

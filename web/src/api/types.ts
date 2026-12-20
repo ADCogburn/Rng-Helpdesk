@@ -219,6 +219,22 @@ export interface PublicDeathHiscore {
   deaths: number
   topKiller: PublicTopKiller | null
 }
+export interface PublicClogHiscore {
+  runescapeUsername: string
+  rank: Rank | null
+  itemId: number
+  itemName: string
+  /** Share of players (%) who have the item; lower is rarer. */
+  completionPercent: number
+  source: string | null
+  recordedUtc: string
+  hasIcon: boolean
+}
+export interface PublicClogHiscoresResponse {
+  /** First instant (UTC) of the month the entries cover. */
+  monthStartUtc: string
+  entries: PublicClogHiscore[]
+}
 export interface PublicDeathHiscoresResponse {
   /** First instant (UTC) of the month the entries cover. */
   monthStartUtc: string

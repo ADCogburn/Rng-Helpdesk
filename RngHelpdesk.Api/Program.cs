@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Npgsql;
 using RngHelpdesk.Api.Discord;
+using RngHelpdesk.Api.Dink;
 using RngHelpdesk.Api.Discord.Applications;
 using RngHelpdesk.Api.Discord.PointRequests;
 using RngHelpdesk.Contracts.PointRequests;
@@ -204,6 +205,15 @@ builder.Services.AddHttpClient<INpcImageFetcher, WikiNpcImageFetcher>(client =>
     client.Timeout = TimeSpan.FromSeconds(5);
     client.DefaultRequestHeaders.UserAgent.ParseAdd("RngHelpdesk/1.0");
 });
+builder.Services.AddScoped<IDinkClogStore, PostgresDinkClogStore>();
+builder.Services.AddScoped<IClogRarityStore, PostgresClogRarityStore>();
+builder.Services.AddHttpClient<IClogRarityFetcher, HttpClogRarityFetcher>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(30);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("RngHelpdesk/1.0");
+});
+builder.Services.AddScoped<ClogRarityRefresher>();
+builder.Services.AddHostedService<ClogRarityWorker>();
 builder.Services.AddHttpClient<IDiscordWebhookClient, HttpDiscordWebhookClient>(client =>
     client.Timeout = TimeSpan.FromSeconds(15));
 // One API instance runs, so an in-memory per-RSN window is enough.
@@ -277,6 +287,7 @@ builder.Services.AddScoped<IQueryHandler<GetPublicRanksQuery, GetPublicRanksResp
 builder.Services.AddScoped<IQueryHandler<GetPublicBigDropsQuery, GetPublicBigDropsResponse>, GetPublicBigDropsHandler>();
 builder.Services.AddScoped<IQueryHandler<GetPublicLootHiscoresQuery, GetPublicLootHiscoresResponse>, GetPublicLootHiscoresHandler>();
 builder.Services.AddScoped<IQueryHandler<GetPublicDeathHiscoresQuery, GetPublicDeathHiscoresResponse>, GetPublicDeathHiscoresHandler>();
+builder.Services.AddScoped<IQueryHandler<GetPublicClogHiscoresQuery, GetPublicClogHiscoresResponse>, GetPublicClogHiscoresHandler>();
 builder.Services.AddScoped<IQueryHandler<GetItemIconQuery, GetItemIconResponse>, GetItemIconHandler>();
 builder.Services.AddScoped<IQueryHandler<GetNpcImageQuery, GetNpcImageResponse>, GetNpcImageHandler>();
 builder.Services.AddMemoryCache();

@@ -1,12 +1,11 @@
 ﻿import {
   AboutSection,
   BigDrops,
-  DeathHiscores,
   CurrentEvent,
   Hero,
   JoinSection,
   LandingFooter,
-  LootHiscores,
+  Highlights,
   RankLadder,
 } from '@/components/landing'
 import { SiteNav } from '@/components/layout/SiteNav'
@@ -20,8 +19,7 @@ export function Component() {
         <AboutSection />
         <RankLadder />
         <BigDrops />
-        <LootHiscores />
-        <DeathHiscores />
+        <Highlights />
         <CurrentEvent />
         <JoinSection />
       </main>

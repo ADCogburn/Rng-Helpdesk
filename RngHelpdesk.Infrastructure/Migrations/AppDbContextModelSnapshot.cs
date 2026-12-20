@@ -242,6 +242,30 @@ namespace RngHelpdesk.Infrastructure.Migrations
                     b.ToTable("events", "events");
                 });
 
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.ClogRarityRow", b =>
+                {
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("CompletionPercent")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTimeOffset>("FetchedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Tab")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("ItemId");
+
+                    b.ToTable("clog_rarity", "dink");
+                });
+
             modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.DinkAccountBindingRow", b =>
                 {
                     b.Property<string>("Rsn")

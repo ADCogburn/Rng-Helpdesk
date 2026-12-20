@@ -57,6 +57,9 @@ beforeEach(() => {
   vi.mocked(hooks.usePublicRanks).mockReturnValue(q({ data: ranksData }))
   vi.mocked(hooks.usePublicBigDrops).mockReturnValue(q({ data: { drops: bigDrops } }))
   vi.mocked(hooks.usePublicCurrentEvent).mockReturnValue(q({ data: { event: null } }))
+  vi.mocked(hooks.usePublicClogHiscores).mockReturnValue(q({}))
+  vi.mocked(hooks.usePublicLootHiscores).mockReturnValue(q({}))
+  vi.mocked(hooks.usePublicDeathHiscores).mockReturnValue(q({}))
 })
 
 describe('LandingPage', () => {
@@ -168,5 +171,48 @@ describe('LandingPage', () => {
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveTextContent('Alpha')
     expect(rows[0]).toHaveTextContent('2.5M xp')
+  })
+
+  describe('highlights', () => {
+    const month = '2026-12-01T00:00:00Z'
+    const clog = {
+      runescapeUsername: 'Lucky',
+      rank: null,
+      itemId: 5,
+      itemName: 'Tumeken’s shadow',
+      completionPercent: 0.4,
+      source: 'Tombs of Amascut',
+      recordedUtc: '2026-12-03T00:00:00Z',
+      hasIcon: false,
+    }
+
+    it('leaves the section out when every board is empty', () => {
+      vi.mocked(hooks.usePublicClogHiscores).mockReturnValue(
+        q({ data: { monthStartUtc: month, entries: [] } }),
+      )
+      renderPage()
+      expect(document.getElementById('highlights')).toBeNull()
+    })
+
+    it('says the month once and stacks only the boards that have entries', () => {
+      vi.mocked(hooks.usePublicClogHiscores).mockReturnValue(
+        q({ data: { monthStartUtc: month, entries: [clog] } }),
+      )
+      vi.mocked(hooks.usePublicLootHiscores).mockReturnValue(
+        q({ data: { monthStartUtc: month, entries: [bigDrop(1)] } }),
+      )
+      renderPage()
+      const section = document.getElementById('highlights')!
+      expect(
+        within(section).getByRole('heading', { name: 'Highlights from December 2026' }),
+      ).toBeInTheDocument()
+      expect(within(section).getAllByText(/December/)).toHaveLength(1)
+      expect(within(section).getByRole('heading', { name: 'Rarest clogs' })).toBeInTheDocument()
+      expect(within(section).getByRole('heading', { name: 'Biggest loot' })).toBeInTheDocument()
+      expect(within(section).queryByRole('heading', { name: 'Most deaths' })).toBeNull()
+      const card = within(section).getByRole('list', { name: 'Monthly clog hiscores' })
+      expect(card).toHaveTextContent('0.4%')
+      expect(card).toHaveTextContent('Tombs of Amascut')
+    })
   })
 })
