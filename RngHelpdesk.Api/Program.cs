@@ -8,6 +8,10 @@ using RngHelpdesk.Api.Discord;
 using RngHelpdesk.Api.Dink;
 using RngHelpdesk.Api.Discord.Applications;
 using RngHelpdesk.Api.Discord.PointRequests;
+using RngHelpdesk.Api.Newsletters;
+using RngHelpdesk.Contracts.Newsletters;
+using RngHelpdesk.Infrastructure.Persistence.Newsletters;
+using RngHelpdesk.Operations.Newsletters;
 using RngHelpdesk.Contracts.PointRequests;
 using RngHelpdesk.Contracts.Events;
 using RngHelpdesk.Infrastructure.Persistence.Events;
@@ -347,6 +351,15 @@ builder.Services.AddSingleton(new ActivityPointsPace(
     string.IsNullOrWhiteSpace(builder.Configuration["Wom:ApiKey"]) ? TimeSpan.FromSeconds(3.2) : TimeSpan.FromMilliseconds(700)));
 builder.Services.AddScoped<ActivityPointsRunner>();
 builder.Services.AddHostedService<ActivityPointsWorker>();
+builder.Services.AddScoped<INewsletterStore, PostgresNewsletterStore>();
+builder.Services.AddScoped<INewsletterPoster, DiscordNewsletterPoster>();
+builder.Services.AddScoped<NewsletterDraftBuilder>();
+builder.Services.AddScoped<NewsletterDraftRunner>();
+builder.Services.AddScoped<IQueryHandler<GetNewslettersQuery, NewslettersView>, GetNewslettersHandler>();
+builder.Services.AddScoped<IQueryHandler<GetNewsletterQuery, NewsletterView>, GetNewsletterHandler>();
+builder.Services.AddScoped<ICommandHandler<SaveNewsletterCommand>, SaveNewsletterHandler>();
+builder.Services.AddScoped<ICommandHandler<PostNewsletterCommand>, PostNewsletterHandler>();
+builder.Services.AddHostedService<NewsletterDraftWorker>();
 builder.Services.AddScoped<IDiscordEventLinkStore, PostgresDiscordEventLinkStore>();
 builder.Services.AddHttpClient<IDiscordEventClient, HttpDiscordEventClient>(client =>
 {

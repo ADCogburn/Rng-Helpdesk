@@ -28,6 +28,9 @@ public sealed record PublicBigDropItem(
 
 public sealed class GetPublicLootHiscoresQuery
 {
+    /// <summary>Any instant inside the month to cover (UTC); the current month when null.</summary>
+    public DateTimeOffset? Month { get; init; }
+
     /// <summary>How many members the landing page shows.</summary>
     public const int Count = 3;
 }
@@ -45,6 +48,9 @@ public sealed record GetItemIconResponse(byte[] Content, string ContentType);
 
 public sealed class GetPublicDeathHiscoresQuery
 {
+    /// <summary>Any instant inside the month to cover (UTC); the current month when null.</summary>
+    public DateTimeOffset? Month { get; init; }
+
     /// <summary>How many members the landing page shows.</summary>
     public const int Count = 5;
 }
@@ -69,6 +75,9 @@ public sealed record GetNpcImageResponse(byte[] Content, string ContentType);
 
 public sealed class GetPublicClogHiscoresQuery
 {
+    /// <summary>Any instant inside the month to cover (UTC); the current month when null.</summary>
+    public DateTimeOffset? Month { get; init; }
+
     /// <summary>How many members the landing page shows.</summary>
     public const int Count = 3;
 }

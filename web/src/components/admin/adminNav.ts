@@ -3,6 +3,7 @@
   Activity,
   FileJson,
   LayoutDashboard,
+  Newspaper,
   TrendingUp,
   UserPlus,
   Users,
@@ -21,5 +22,6 @@ export const adminNav = [
     end: false,
     ownerOnly: true,
   },
+  { to: '/admin/newsletter', label: 'Newsletter', icon: Newspaper, end: false, ownerOnly: true },
   { to: '/admin/dink', label: 'Dink admin', icon: FileJson, end: false, ownerOnly: true },
 ] as const

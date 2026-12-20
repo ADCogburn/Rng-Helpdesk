@@ -23,7 +23,7 @@ public sealed class GetPublicDeathHiscoresHandler(
     public async Task<QueryResult<GetPublicDeathHiscoresResponse>> Handle(
         GetPublicDeathHiscoresQuery query, CancellationToken cancellationToken = default)
     {
-        var (start, end) = MonthWindow.Of(clock.GetUtcNow());
+        var (start, end) = MonthWindow.Of(query.Month ?? clock.GetUtcNow());
         var inMonth = await deaths.GetDeathsInRangeAsync(start, end, cancellationToken);
 
         var byMember = new Dictionary<string, (UserSummaryReadModel? User, List<Death> Deaths)>();
