@@ -314,6 +314,13 @@ export interface PublicCurrentEventResponse {
 }
 
 // --- guides ---
+export interface GuideItemMatch {
+  id: number
+  name: string
+}
+export interface GuideItemSearchResponse {
+  items: GuideItemMatch[]
+}
 export type GuidePageKind = 'Guide' | 'Concept'
 export interface GuideRef {
   id: number

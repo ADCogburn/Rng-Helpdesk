@@ -1,8 +1,10 @@
 import ReactMarkdown from 'react-markdown'
 import { Link } from 'react-router'
+import { API_BASE } from '@/api/client'
+import { parseItemPic } from '@/lib/itemPic'
 
 /**
- * Renders a guide's markdown. react-markdown never renders raw HTML (it shows it as text), and
+ * Renders a guide's markdown. react-markdown never renders raw HTML (it shows it as text), the only images are item pictures, and
  * links to other pages on this site (`/guides/…`) stay in the app.
  */
 export function Markdown({ children }: { children: string }) {
@@ -25,7 +27,17 @@ export function Markdown({ children }: { children: string }) {
                 {label}
               </a>
             ),
-          img: () => null,
+          // Only the editor's item pictures render; any other image is dropped.
+          img: ({ src, alt }) => {
+            const itemId = parseItemPic(src)
+            return itemId === null ? null : (
+              <img
+                src={`${API_BASE}/public/items/${itemId}/icon`}
+                alt={alt ?? ''}
+                className="inline-block h-8 w-auto align-middle"
+              />
+            )
+          },
         }}
       >
         {children}

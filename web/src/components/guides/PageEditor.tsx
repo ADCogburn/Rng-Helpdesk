@@ -1,11 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { api } from '@/api/client'
 import { ApiError, errorMessage } from '@/api/errors'
 import { useGuides, useSaveGuidePage } from '@/api/hooks/guides'
 import { queryKeys } from '@/api/queryKeys'
 import type { GuidePageResponse } from '@/api/types'
+import { ItemPicDialog } from '@/components/guides/ItemPicDialog'
 import { Markdown } from '@/components/guides/Markdown'
+import { itemPicMarkdown } from '@/lib/itemPic'
 import { Button, Input, Select, TabPanel, Tabs, Textarea, useToast } from '@/components/ui'
 
 /**
@@ -23,7 +25,18 @@ export function PageEditor({ page, onDone }: { page: GuidePageResponse; onDone: 
   const [summary, setSummary] = useState('')
   const [sectionId, setSectionId] = useState<number | null>(page.sectionId)
   const [baseVersion, setBaseVersion] = useState(page.version)
+  const [picking, setPicking] = useState(false)
+  const textRef = useRef<HTMLTextAreaElement>(null)
   const [newer, setNewer] = useState<GuidePageResponse | null>(null)
+
+  // Put the picture at the cursor (or the end when the box never had focus).
+  const insertPic = (item: { id: number; name: string }) => {
+    const md = itemPicMarkdown(item)
+    const at = textRef.current?.selectionStart ?? body.length
+    const end = textRef.current?.selectionEnd ?? at
+    setBody(body.slice(0, at) + md + body.slice(end))
+    setPicking(false)
+  }
 
   const submit = () =>
     save.mutate(
@@ -69,14 +82,24 @@ export function PageEditor({ page, onDone }: { page: GuidePageResponse; onDone: 
           { id: 'preview', label: 'Preview' },
         ]}
       />
-      <TabPanel id="write" value={tab}>
+      <TabPanel id="write" value={tab} className="flex flex-col gap-2">
+        <Button
+          variant="secondary"
+          size="sm"
+          className="self-start"
+          onClick={() => setPicking(true)}
+        >
+          Embed pic
+        </Button>
         <Textarea
+          ref={textRef}
           aria-label="Page text (markdown)"
           rows={18}
           value={body}
           onChange={(e) => setBody(e.target.value)}
         />
       </TabPanel>
+      <ItemPicDialog open={picking} onClose={() => setPicking(false)} onPick={insertPic} />
       <TabPanel id="preview" value={tab}>
         <div className="border-line min-h-40 rounded-md border p-4">
           <Markdown>{body}</Markdown>

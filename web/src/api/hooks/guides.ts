@@ -4,6 +4,7 @@ import { queryKeys } from '../queryKeys'
 import type {
   CreateGuidePageRequest,
   GuidePageResponse,
+  GuideItemSearchResponse,
   GuideSettingsResponse,
   GuideVersionItem,
   GuidesResponse,
@@ -75,3 +76,13 @@ export const useSetGuideMinimumRank = () =>
   useGuidesMutation((rankId: number) => api.put('/guides/settings/minimum-rank', { rankId }))
 export const useSetDisplayName = () =>
   useGuidesMutation((name: string) => api.put('/guides/display-name', { name }))
+
+/** Item search for the editor's "embed pic" dialog; idle until the term has two characters. */
+export const useGuideItemSearch = (term: string) =>
+  useQuery({
+    queryKey: ['guides', 'items', term] as const,
+    queryFn: () => api.get<GuideItemSearchResponse>('/guides/items/search', { query: { q: term } }),
+    enabled: term.length >= 2,
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
