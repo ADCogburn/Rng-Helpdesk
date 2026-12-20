@@ -321,4 +321,37 @@ public class GuideTests
     {
         Assert.False((await List().Handle(new GetGuidesQuery(999))).Success);
     }
+
+    private SaveGuideItemLinkHandler SaveLink(Infrastructure.Persistence.Dink.InMemoryBigDropStore icons) =>
+        new(_fixture.UserSummaryProjection, _store, _fixture.RankThresholdProvider, icons, new FixedClock(Now));
+
+    private DeleteGuideItemLinkHandler DeleteLink() => new(_fixture.UserSummaryProjection, _store, _fixture.RankThresholdProvider);
+
+    [Fact]
+    public async Task ItemLink_EditorTeachesItAndStaffRemovesIt()
+    {
+        var icons = new Infrastructure.Persistence.Dink.InMemoryBigDropStore();
+        await icons.SaveAsync(77, new Contracts.Dink.ItemIcon([1], "image/png"));
+        var editor = await AddEditorAsync(1);
+        var staff = await AddStaffAsync(2);
+
+        Assert.True((await SaveLink(icons).Handle(new SaveGuideItemLinkCommand(editor, "Dharoks Greataxe", 77))).Success);
+        Assert.Single(await _store.FindItemLinksAsync("dharoks", 8));
+
+        Assert.False((await DeleteLink().Handle(new DeleteGuideItemLinkCommand(editor, "Dharoks Greataxe"))).Success);
+        Assert.True((await DeleteLink().Handle(new DeleteGuideItemLinkCommand(staff, "dharoks greataxe"))).Success);
+        Assert.Empty(await _store.FindItemLinksAsync("dharoks", 8));
+    }
+
+    [Fact]
+    public async Task ItemLink_RefusesNewcomersAndUnknownIcons()
+    {
+        var icons = new Infrastructure.Persistence.Dink.InMemoryBigDropStore();
+        await icons.SaveAsync(77, new Contracts.Dink.ItemIcon([1], "image/png"));
+        var newcomer = await AddMemberAsync(1, 10);
+        var editor = await AddEditorAsync(2);
+
+        Assert.False((await SaveLink(icons).Handle(new SaveGuideItemLinkCommand(newcomer, "Dharoks Greataxe", 77))).Success);
+        Assert.False((await SaveLink(icons).Handle(new SaveGuideItemLinkCommand(editor, "Dharoks Greataxe", 78))).Success);
+    }
 }

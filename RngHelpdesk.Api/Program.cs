@@ -397,6 +397,8 @@ builder.Services.AddScoped<ICommandHandler<RenameGuideSectionCommand>, RenameGui
 builder.Services.AddScoped<ICommandHandler<ReorderGuideSectionsCommand>, ReorderGuideSectionsHandler>();
 builder.Services.AddScoped<ICommandHandler<DeleteGuideSectionCommand>, DeleteGuideSectionHandler>();
 builder.Services.AddScoped<ICommandHandler<SetGuideMinimumRankCommand>, SetGuideMinimumRankHandler>();
+builder.Services.AddScoped<ICommandHandler<SaveGuideItemLinkCommand>, SaveGuideItemLinkHandler>();
+builder.Services.AddScoped<ICommandHandler<DeleteGuideItemLinkCommand>, DeleteGuideItemLinkHandler>();
 builder.Services.AddScoped<ICommandHandler<SetDisplayNameCommand>, SetDisplayNameHandler>();
 builder.Services.AddScoped<IDiscordEventLinkStore, PostgresDiscordEventLinkStore>();
 builder.Services.AddHttpClient<IDiscordEventClient, HttpDiscordEventClient>(client =>

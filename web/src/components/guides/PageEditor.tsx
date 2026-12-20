@@ -1,15 +1,24 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api } from '@/api/client'
 import { ApiError, errorMessage } from '@/api/errors'
-import { useGuideNames, useGuides, useSaveGuidePage } from '@/api/hooks/guides'
+import {
+  useDeleteGuideItemLink,
+  useGuideItemSearch,
+  useGuideNames,
+  useGuides,
+  useSaveGuideItemLink,
+  useSaveGuidePage,
+} from '@/api/hooks/guides'
 import { queryKeys } from '@/api/queryKeys'
 import type { GuidePageResponse } from '@/api/types'
 import { ItemPicDialog } from '@/components/guides/ItemPicDialog'
 import { WikiMarkdown } from '@/components/guides/WikiMarkdown'
-import { itemPicMarkdown } from '@/lib/itemPic'
+import { API_BASE } from '@/api/client'
+import type { GuideItemMatch } from '@/api/types'
+import { itemPicMarkdown, itemSuggestionMarkdown, openItemQuery } from '@/lib/itemPic'
 import { openWikiLink, suggestPages } from '@/lib/wikiLinks'
-import { Button, Input, Select, TabPanel, Tabs, Textarea, useToast } from '@/components/ui'
+import { Button, Input, Select, Spinner, TabPanel, Tabs, Textarea, useToast } from '@/components/ui'
 
 /**
  * Raw markdown with Write / Preview tabs. A save carries the version it started from; when the
@@ -20,7 +29,9 @@ export function PageEditor({ page, onDone }: { page: GuidePageResponse; onDone: 
   const toast = useToast()
   const qc = useQueryClient()
   const save = useSaveGuidePage(page.id)
-  const sections = useGuides().data?.sections ?? []
+  const guides = useGuides().data
+  const sections = guides?.sections ?? []
+  const isStaff = guides?.canAdmin ?? false
   const [tab, setTab] = useState('write')
   const [body, setBody] = useState(page.body)
   const [summary, setSummary] = useState('')
@@ -34,6 +45,12 @@ export function PageEditor({ page, onDone }: { page: GuidePageResponse; onDone: 
   const [cursor, setCursor] = useState(0)
   const [dismissed, setDismissed] = useState(false)
   const [chosen, setChosen] = useState(0)
+  const [itemChosen, setItemChosen] = useState(0)
+  const [itemQuery, setItemQuery] = useState('')
+  // The `:name` being taught an icon: where it sits in the text and what was typed.
+  const [teach, setTeach] = useState<{ start: number; end: number; name: string } | null>(null)
+  const saveLink = useSaveGuideItemLink()
+  const deleteLink = useDeleteGuideItemLink()
   const [newer, setNewer] = useState<GuidePageResponse | null>(null)
 
   // Put the picture at the cursor (or the end when the box never had focus).
@@ -67,10 +84,43 @@ export function PageEditor({ page, onDone }: { page: GuidePageResponse; onDone: 
     setCursor(at)
     setDismissed(false)
     setChosen(0)
+    setItemChosen(0)
   }
 
   const open = dismissed ? null : openWikiLink(body, cursor)
   const suggestions = open ? suggestPages(open.query, names) : []
+
+  // `:name` item suggestions: an overlay only, so typing on is never blocked.
+  const itemOpen = dismissed || open ? null : openItemQuery(body, cursor)
+  const typed = itemOpen?.query.trim() ?? ''
+  useEffect(() => {
+    const t = setTimeout(() => setItemQuery(typed), 250)
+    return () => clearTimeout(t)
+  }, [typed])
+  const itemSearch = useGuideItemSearch(itemOpen ? itemQuery : '')
+  const itemLooking = itemOpen !== null && (typed !== itemQuery || itemSearch.isFetching)
+  const itemHits = itemOpen && typed === itemQuery ? (itemSearch.data?.items ?? []) : []
+  const exact = itemHits.some((i) => i.name.toLowerCase() === typed.toLowerCase())
+  // The last entry lets the writer pick an icon for a name nothing matches yet.
+  const canTeach = itemOpen !== null && !itemLooking && itemSearch.isSuccess && !exact
+  const itemRows: Array<GuideItemMatch | 'teach'> = [
+    ...itemHits,
+    ...(canTeach ? (['teach'] as const) : []),
+  ]
+
+  const pickTeachIcon = (item: GuideItemMatch) => {
+    if (!teach) return
+    const named = { id: item.id, name: teach.name }
+    saveLink.mutate(
+      { name: teach.name, itemId: item.id },
+      { onError: (e) => toast.error(errorMessage(e)) },
+    )
+    const md = itemSuggestionMarkdown(named)
+    setBody(body.slice(0, teach.start) + md + body.slice(teach.end))
+    nextCursor.current = teach.start + md.length
+    setCursor(teach.start + md.length)
+    setTeach(null)
+  }
 
   const pick = (name: string) => {
     if (!open) return
@@ -81,8 +131,34 @@ export function PageEditor({ page, onDone }: { page: GuidePageResponse; onDone: 
     setCursor(open.start + link.length)
   }
 
+  const pickItem = (item: GuideItemMatch) => {
+    if (!itemOpen) return
+    const md = itemSuggestionMarkdown(item)
+    setBody(body.slice(0, itemOpen.start) + md + body.slice(cursor))
+    nextCursor.current = itemOpen.start + md.length
+    setCursor(itemOpen.start + md.length)
+  }
+
   const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (suggestions.length === 0) return
+    if (suggestions.length === 0) {
+      // Only arrows, Tab and Esc are taken, and only while the list shows; Enter and typing stay yours.
+      if (!itemOpen || itemRows.length === 0) return
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        setItemChosen(
+          (c) => (c + (e.key === 'ArrowDown' ? 1 : itemRows.length - 1)) % itemRows.length,
+        )
+      } else if (e.key === 'Tab') {
+        e.preventDefault()
+        const row = itemRows[Math.min(itemChosen, itemRows.length - 1)]!
+        if (row === 'teach')
+          setTeach({ start: itemOpen.start, end: cursor, name: itemOpen.query.trim() })
+        else pickItem(row)
+      } else if (e.key === 'Escape') {
+        setDismissed(true)
+      }
+      return
+    }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       setChosen(
@@ -182,7 +258,83 @@ export function PageEditor({ page, onDone }: { page: GuidePageResponse; onDone: 
             ))}
           </ul>
         )}
+        {itemOpen && (itemLooking || itemRows.length > 0) && (
+          <ul
+            role="listbox"
+            aria-label="Item suggestions"
+            className="border-line bg-surface max-w-sm rounded-md border p-1 text-sm shadow-md"
+          >
+            {itemLooking && (
+              <li className="text-muted flex items-center gap-2 px-2 py-1">
+                <Spinner size="sm" label="Searching" /> Searching…
+              </li>
+            )}
+            {!itemLooking &&
+              itemRows.map((row, i) => (
+                <li
+                  key={row === 'teach' ? 'teach' : `${row.id}-${row.name}`}
+                  role="option"
+                  aria-selected={i === itemChosen}
+                >
+                  <div
+                    className={`flex items-center rounded ${i === itemChosen ? 'bg-raised' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1 text-left"
+                      onMouseDown={(e) => {
+                        e.preventDefault()
+                        if (row === 'teach')
+                          setTeach({ start: itemOpen.start, end: cursor, name: typed })
+                        // The ref is only written when the click runs, not during render.
+                        // eslint-disable-next-line react-hooks/refs
+                        else pickItem(row)
+                      }}
+                    >
+                      {row === 'teach' ? (
+                        <span className="text-muted">Pick an icon for “{typed}”…</span>
+                      ) : (
+                        <>
+                          <img
+                            src={`${API_BASE}/public/items/${row.id}/icon`}
+                            alt=""
+                            className="h-6 w-6 object-contain"
+                          />
+                          <span className="truncate">{row.name}</span>
+                        </>
+                      )}
+                    </button>
+                    {row !== 'teach' && row.linked && isStaff && (
+                      <button
+                        type="button"
+                        className="text-muted hover:text-danger px-2 text-xs"
+                        aria-label={`Remove the link for ${row.name}`}
+                        onMouseDown={(e) => {
+                          e.preventDefault()
+                          deleteLink.mutate(row.name, {
+                            onError: (err) => toast.error(errorMessage(err)),
+                          })
+                        }}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+          </ul>
+        )}
       </TabPanel>
+      {teach && (
+        <ItemPicDialog
+          open
+          onClose={() => setTeach(null)}
+          onPick={pickTeachIcon}
+          title={`Pick an icon for “${teach.name}”`}
+          description="Everyone will see this name suggested with the icon you pick."
+          initialTerm={teach.name}
+        />
+      )}
       <ItemPicDialog open={picking} onClose={() => setPicking(false)} onPick={insertPic} />
       <TabPanel id="preview" value={tab}>
         <div className="border-line min-h-40 rounded-md border p-4">

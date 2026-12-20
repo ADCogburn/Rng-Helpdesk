@@ -34,7 +34,9 @@ public sealed class GuidesController(
     ICommandHandler<ReorderGuideSectionsCommand> reorderSectionsHandler,
     ICommandHandler<DeleteGuideSectionCommand> deleteSectionHandler,
     ICommandHandler<SetGuideMinimumRankCommand> minimumRankHandler,
-    ICommandHandler<SetDisplayNameCommand> displayNameHandler) : ControllerBase
+    ICommandHandler<SetDisplayNameCommand> displayNameHandler,
+    ICommandHandler<SaveGuideItemLinkCommand> saveItemLinkHandler,
+    ICommandHandler<DeleteGuideItemLinkCommand> deleteItemLinkHandler) : ControllerBase
 {
     public const string ItemSearchRateLimitPolicy = "guide-item-search";
 
@@ -44,6 +46,7 @@ public sealed class GuidesController(
     public sealed record NameRequest(string Name);
     public sealed record OrderRequest(List<int> SectionIds);
     public sealed record MinimumRankRequest(int RankId);
+    public sealed record ItemLinkRequest(string Name, int ItemId);
 
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct) =>
@@ -59,6 +62,16 @@ public sealed class GuidesController(
     [EnableRateLimiting(ItemSearchRateLimitPolicy)]
     public async Task<IActionResult> SearchItems([FromQuery] string? q, CancellationToken ct) =>
         ToAction(await itemSearchHandler.Handle(new SearchGuideItemsQuery(User.GetUserId(), q ?? ""), ct));
+
+    /// <summary>Teaches a name-to-icon link every editor then sees as a suggestion (editors).</summary>
+    [HttpPut("items/links")]
+    public async Task<IActionResult> SaveItemLink([FromBody] ItemLinkRequest r, CancellationToken ct) =>
+        ToAction(await saveItemLinkHandler.Handle(new SaveGuideItemLinkCommand(User.GetUserId(), r.Name, r.ItemId), ct));
+
+    /// <summary>Removes a taught link (staff).</summary>
+    [HttpDelete("items/links")]
+    public async Task<IActionResult> DeleteItemLink([FromQuery] string? name, CancellationToken ct) =>
+        ToAction(await deleteItemLinkHandler.Handle(new DeleteGuideItemLinkCommand(User.GetUserId(), name ?? ""), ct));
 
     [HttpGet("{id:long}")]
     public async Task<IActionResult> Get(long id, CancellationToken ct) =>

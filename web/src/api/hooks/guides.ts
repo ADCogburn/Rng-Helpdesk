@@ -94,3 +94,10 @@ export const useGuideItemSearch = (term: string) =>
     staleTime: 5 * 60_000,
     retry: false,
   })
+
+/** Teach a typed name -> item icon link every editor then sees as a suggestion. */
+export const useSaveGuideItemLink = () =>
+  useGuidesMutation((v: { name: string; itemId: number }) => api.put('/guides/items/links', v))
+/** Staff remove a taught link. */
+export const useDeleteGuideItemLink = () =>
+  useGuidesMutation((name: string) => api.delete('/guides/items/links', { query: { name } }))

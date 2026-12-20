@@ -27,6 +27,7 @@ public static class GuideLimits
     public const int MaxSectionNameLength = 50;
     public const int MaxBodyLength = 100_000;
     public const int MaxSummaryLength = 200;
+    public const int MaxItemLinkNameLength = 100;
 }
 
 public interface IGuideStore
@@ -60,6 +61,13 @@ public interface IGuideStore
     /// <summary>The point rank id members need to edit; null until the Owner sets one.</summary>
     Task<int?> GetMinimumRankIdAsync(CancellationToken ct = default);
     Task SetMinimumRankIdAsync(int rankId, ulong setBy, DateTimeOffset now, CancellationToken ct = default);
+
+    /// <summary>Taught name-to-icon links whose name contains the term (ignoring case), name matches starting with it first.</summary>
+    Task<IReadOnlyList<GuideItemLink>> FindItemLinksAsync(string term, int max, CancellationToken ct = default);
+    /// <summary>Adds the link, or points an existing one (same name ignoring case) at another item.</summary>
+    Task SaveItemLinkAsync(string name, int itemId, ulong memberId, DateTimeOffset now, CancellationToken ct = default);
+    /// <summary>False when no link has that name.</summary>
+    Task<bool> DeleteItemLinkAsync(string name, CancellationToken ct = default);
 
     Task<string?> GetDisplayNameAsync(ulong memberId, CancellationToken ct = default);
     Task SetDisplayNameAsync(ulong memberId, string name, CancellationToken ct = default);

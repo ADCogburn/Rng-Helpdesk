@@ -284,3 +284,13 @@ public sealed class DisplayNameRow
     public long MemberId { get; set; }
     public string Name { get; set; } = default!;
 }
+
+/// <summary>A taught name-to-icon link (<c>guides.item_links</c>), shared by every editor; the key is the lower-cased name.</summary>
+public sealed class GuideItemLinkRow
+{
+    public string NormalizedName { get; set; } = default!;
+    public string Name { get; set; } = default!;
+    public int ItemId { get; set; }
+    public long CreatedBy { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}

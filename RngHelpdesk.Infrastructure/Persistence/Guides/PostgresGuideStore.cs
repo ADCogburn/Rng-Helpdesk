@@ -180,4 +180,27 @@ public sealed class PostgresGuideStore(AppDbContext db) : IGuideStore
              INSERT INTO guides.display_names ("MemberId", "Name") VALUES ({(long)memberId}, {name})
              ON CONFLICT ("MemberId") DO UPDATE SET "Name" = EXCLUDED."Name"
              """, ct);
+
+    public async Task<IReadOnlyList<GuideItemLink>> FindItemLinksAsync(string term, int max, CancellationToken ct = default)
+    {
+        var q = Normalize(term);
+        var rows = await db.Set<GuideItemLinkRow>().AsNoTracking()
+            .Where(x => x.NormalizedName.Contains(q))
+            .OrderByDescending(x => x.NormalizedName.StartsWith(q)).ThenBy(x => x.Name)
+            .Take(max).ToListAsync(ct);
+        return rows.Select(r => new GuideItemLink(r.Name, r.ItemId)).ToList();
+    }
+
+    public async Task SaveItemLinkAsync(string name, int itemId, ulong memberId, DateTimeOffset now, CancellationToken ct = default) =>
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+             INSERT INTO guides.item_links ("NormalizedName", "Name", "ItemId", "CreatedBy", "CreatedUtc")
+             VALUES ({Normalize(name)}, {name.Trim()}, {itemId}, {(long)memberId}, {now.UtcDateTime})
+             ON CONFLICT ("NormalizedName") DO UPDATE
+             SET "Name" = EXCLUDED."Name", "ItemId" = EXCLUDED."ItemId", "CreatedBy" = EXCLUDED."CreatedBy", "CreatedUtc" = EXCLUDED."CreatedUtc"
+             """, ct);
+
+    public async Task<bool> DeleteItemLinkAsync(string name, CancellationToken ct = default) =>
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""DELETE FROM guides.item_links WHERE "NormalizedName" = {Normalize(name)}""", ct) > 0;
 }

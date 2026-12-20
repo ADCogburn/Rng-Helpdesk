@@ -2,7 +2,15 @@
 namespace RngHelpdesk.Contracts.Guides;
 
 /// <summary>An OSRS item a guide editor can embed as a picture.</summary>
-public sealed record GuideItemMatch(int Id, string Name);
+/// <param name="Linked">The name is a shared name-to-icon link an editor taught, not a wiki item name.</param>
+public sealed record GuideItemMatch(int Id, string Name, bool Linked = false);
+
+/// <summary>A shared link from a typed name to an item's icon, taught by an editor.</summary>
+public sealed record GuideItemLink(string Name, int ItemId);
+
+public sealed record SaveGuideItemLinkCommand(ulong ActingUserId, string Name, int ItemId);
+
+public sealed record DeleteGuideItemLinkCommand(ulong ActingUserId, string Name);
 
 public sealed record SearchGuideItemsQuery(ulong ActingUserId, string Term);
 
