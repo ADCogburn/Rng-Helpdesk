@@ -461,6 +461,9 @@ builder.Services.AddSingleton(registry);
 // --- END TEMP ---
 
 var app = builder.Build();
+app.Logger.LogInformation("Startup: host built {SinceProcessStartMs} ms after process start", ElapsedSinceProcessStartMs());
+app.Lifetime.ApplicationStarted.Register(() =>
+    app.Logger.LogInformation("Startup: listening {SinceProcessStartMs} ms after process start", ElapsedSinceProcessStartMs()));
 
 // Unexpected command failures become a 400 CommandResult; log them so real faults reach Cloudflare.
 var commandLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("RngHelpdesk.Commands");
@@ -472,7 +475,11 @@ CommandHandler.OnUnexpectedException = ex => commandLogger.LogError(ex, "Unexpec
 using (var scope = app.Services.CreateScope())
 {
     var runner = scope.ServiceProvider.GetRequiredService<ProjectionRunner>();
+    var replayTimer = System.Diagnostics.Stopwatch.StartNew();
     await runner.RunAsync();
+    app.Logger.LogInformation(
+        "Startup: projection replay took {ReplayMs} ms; {SinceProcessStartMs} ms since process start",
+        replayTimer.ElapsedMilliseconds, ElapsedSinceProcessStartMs());
 }
 
 // First-Owner bootstrap for a fresh database (any environment). Runs after projection replay so
@@ -561,3 +568,6 @@ var buildId = File.Exists(Path.Combine(AppContext.BaseDirectory, "build-id.txt")
 app.MapGet("/build-id", () => Results.Text(buildId)).AllowAnonymous();
 
 app.Run();
+
+static long ElapsedSinceProcessStartMs() =>
+    (long)(DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMilliseconds;

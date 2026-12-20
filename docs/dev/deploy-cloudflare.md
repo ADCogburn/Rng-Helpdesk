@@ -239,3 +239,9 @@ podman run --rm -p 58080:8080 -e "Jwt__Key=<32+ chars>" `
 
 Then `GET http://localhost:58080/health` should return `Healthy`. Send `X-Forwarded-Proto: https`
 on other requests, as the Worker does.
+
+## Reading cold-start timings
+
+Worker logs ("Cold start: ..." and "API container ready after ... ms") give the container boot-to-healthy
+time. The container's own log (Cloudflare Compute > Containers > instance > Logs) has the "Startup: ..."
+lines: host built, projection replay duration, and listening, each in ms since process start.
