@@ -13,6 +13,7 @@ import {
 } from '@/api/hooks/guides'
 import { queryKeys } from '@/api/queryKeys'
 import type { GuidePageResponse } from '@/api/types'
+import { NewPageDialog } from '@/components/guides/NewPageDialog'
 import { ItemPicDialog } from '@/components/guides/ItemPicDialog'
 import { WikiMarkdown } from '@/components/guides/WikiMarkdown'
 import { API_BASE } from '@/api/client'
@@ -132,6 +133,11 @@ export function PageEditor({ page, onDone }: { page: GuidePageResponse; onDone: 
     setCursor(teach.start + md.length)
     setTeach(null)
   }
+
+  const [creating, setCreating] = useState<{ name: string; start: number } | null>(null)
+  const pageTyped = open?.query.trim() ?? ''
+  const canCreatePage =
+    pageTyped !== '' && !names.some((p) => p.name.toLowerCase() === pageTyped.toLowerCase())
 
   const pick = (name: string) => {
     if (!open) return
@@ -260,6 +266,18 @@ export function PageEditor({ page, onDone }: { page: GuidePageResponse; onDone: 
           onKeyUp={(e) => setCursor(e.currentTarget.selectionStart)}
           onClick={(e) => setCursor(e.currentTarget.selectionStart)}
         />
+        {open && canCreatePage && (
+          <button
+            type="button"
+            className="border-line bg-surface hover:bg-raised max-w-sm self-start rounded-md border px-3 py-1.5 text-left text-sm"
+            onMouseDown={(e) => {
+              e.preventDefault()
+              setCreating({ name: pageTyped, start: open.start })
+            }}
+          >
+            Create “{pageTyped}” as a guide or concept…
+          </button>
+        )}
         {suggestions.length > 0 && (
           <ul
             role="listbox"
@@ -350,6 +368,22 @@ export function PageEditor({ page, onDone }: { page: GuidePageResponse; onDone: 
           </ul>
         )}
       </TabPanel>
+      {creating && (
+        <NewPageDialog
+          open
+          onClose={() => setCreating(null)}
+          sections={guides?.sections ?? []}
+          initialName={creating.name}
+          onCreated={(created) => {
+            // Complete the link being typed with the new page's name; the text stays as it was.
+            const closing = body.slice(cursor, cursor + 2) === ']]' ? cursor + 2 : cursor
+            const link = `[[${created.name}]]`
+            setBody(body.slice(0, creating.start) + link + body.slice(closing))
+            nextCursor.current = creating.start + link.length
+            setCreating(null)
+          }}
+        />
+      )}
       {teach && (
         <ItemPicDialog
           open

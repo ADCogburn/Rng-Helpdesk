@@ -174,3 +174,23 @@ describe('PageEditor links', () => {
     expect(box).toHaveValue('Try [[Door altar]]')
   })
 })
+
+describe('PageEditor create from a link', () => {
+  it('offers to create a page for a name that does not exist yet', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        String(url).endsWith('/guides/names') ? json({ pages: [] }) : json({}),
+      ),
+    )
+    renderEditor()
+    const user = userEvent.setup()
+    const box = screen.getByLabelText('Page text (markdown)')
+    await user.clear(box)
+    await user.type(box, 'See [[[[Door altar')
+
+    await user.click(await screen.findByRole('button', { name: /Create “Door altar”/ }))
+    expect(await screen.findByLabelText(/^Name/)).toHaveValue('Door altar')
+    expect(screen.getByRole('option', { name: /Concept/ })).toBeInTheDocument()
+  })
+})
