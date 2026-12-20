@@ -1,5 +1,5 @@
 ﻿import { createBrowserRouter, type RouteObject } from 'react-router'
-import { RequireAdmin, RequireAuth } from '@/auth/guards'
+import { RequireAdmin, RequireAuth, RequireOwner } from '@/auth/guards'
 import { RouteError } from '@/components/layout/RouteError'
 import { RouteFallback } from '@/components/layout/RouteFallback'
 
@@ -32,8 +32,13 @@ export const routes: RouteObject[] = [
               { path: 'me', lazy: () => import('./pages/MePage') },
               { path: 'events', lazy: () => import('./pages/EventsPage') },
               { path: 'events/:id', lazy: () => import('./pages/EventDetailPage') },
-              { path: 'guides', lazy: () => import('./pages/GuidesPage') },
-              { path: 'guides/:id', lazy: () => import('./pages/GuidePage') },
+              {
+                element: <RequireOwner />,
+                children: [
+                  { path: 'guides', lazy: () => import('./pages/GuidesPage') },
+                  { path: 'guides/:id', lazy: () => import('./pages/GuidePage') },
+                ],
+              },
               {
                 element: <RequireAdmin />,
                 children: [

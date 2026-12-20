@@ -2,6 +2,7 @@
 import { RouteFallback } from '@/components/layout/RouteFallback'
 import { ErrorState } from '@/components/ui'
 import { homePathFor, isAdminPlus, useAuth } from './AuthContext'
+import { hasOwnerAccess } from './roles'
 
 export const CHANGE_PASSWORD_PATH = '/account/change-password'
 
@@ -36,5 +37,12 @@ export function RequireAuth({ allowPasswordChange = false }: { allowPasswordChan
 export function RequireAdmin() {
   const { user } = useAuth()
   if (!isAdminPlus(user?.appRole)) return <Navigate to={homePathFor(user?.appRole)} replace />
+  return <Outlet />
+}
+
+/** Nest inside `RequireAuth`. Only Owner-level staff pass; everyone else is bounced home. */
+export function RequireOwner() {
+  const { user } = useAuth()
+  if (!hasOwnerAccess(user?.appRole)) return <Navigate to={homePathFor(user?.appRole)} replace />
   return <Outlet />
 }
