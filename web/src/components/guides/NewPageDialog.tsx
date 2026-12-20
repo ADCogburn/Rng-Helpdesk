@@ -11,12 +11,15 @@ export function NewPageDialog({
   onClose,
   sections,
   initialName = '',
+  onCreated,
 }: {
   open: boolean
   onClose: () => void
   sections: GuideSectionView[]
   /** Prefills the name, e.g. from a red `[[ ]]` link. */
   initialName?: string
+  /** Stay where you are (e.g. in the editor) instead of opening the new page. */
+  onCreated?: (page: { id: number; name: string }) => void
 }) {
   const navigate = useNavigate()
   const create = useCreateGuidePage()
@@ -37,7 +40,9 @@ export function NewPageDialog({
       {
         // From a red link the new page opens straight in its editor.
         onSuccess: (page) =>
-          navigate(`/guides/${page.id}`, { state: initialName ? { edit: true } : undefined }),
+          onCreated
+            ? onCreated(page)
+            : navigate(`/guides/${page.id}`, { state: initialName ? { edit: true } : undefined }),
         onError: (e) => setError(errorMessage(e)),
       },
     )
