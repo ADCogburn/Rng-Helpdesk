@@ -15,7 +15,20 @@ public sealed class DiscordCommandRegistrar(
         var settings = options.Value;
         using var request = new HttpRequestMessage(HttpMethod.Put, $"applications/{settings.ApplicationId}/commands")
         {
-            Content = JsonContent.Create(commands.Select(c => new { name = c.Name, description = c.Description, type = 1 }))
+            Content = JsonContent.Create(commands.Select(c => new
+            {
+                name = c.Name,
+                description = c.Description,
+                type = 1,
+                options = c.Options?.Select(o => new
+                {
+                    name = o.Name,
+                    description = o.Description,
+                    type = o.Type,
+                    required = o.Required,
+                    max_length = o.MaxLength
+                })
+            }))
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bot", settings.BotToken);
 

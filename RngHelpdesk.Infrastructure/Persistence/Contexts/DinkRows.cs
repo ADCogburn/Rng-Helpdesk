@@ -159,3 +159,21 @@ public sealed class NpcImageRow
     public string ContentType { get; set; } = default!;
     public DateTime FetchedUtc { get; set; }
 }
+
+/// <summary>A member's point request (<c>discord.point_requests</c>).</summary>
+public sealed class PointRequestRow
+{
+    public long Id { get; set; }
+    public long DiscordId { get; set; }
+    public string DiscordUsername { get; set; } = default!;
+    public string Description { get; set; } = default!;
+    /// <summary>The screenshot as re-posted to the review channel by the bot.</summary>
+    public string? ImageUrl { get; set; }
+    public string? ReviewMessageId { get; set; }
+    public string Status { get; set; } = default!;
+    public int? Points { get; set; }
+    public string? DeclineReason { get; set; }
+    public DateTime CreatedUtc { get; set; }
+    public DateTime? DecidedUtc { get; set; }
+    public long? DecidedBy { get; set; }
+}
