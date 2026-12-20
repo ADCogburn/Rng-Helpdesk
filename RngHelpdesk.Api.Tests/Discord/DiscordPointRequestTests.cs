@@ -331,3 +331,17 @@ public class DiscordPointRequestTests
         Assert.Contains("couldn't DM", h.Api.Edits.Last()["embeds"]!.AsArray().Last()!["description"]!.GetValue<string>());
     }
 }
+
+public class DiscordCommandPayloadTests
+{
+    [Fact]
+    public void Registration_payload_has_no_nulls_and_lists_request_points_options()
+    {
+        var payload = DiscordCommandRegistrar.Payload(DiscordCommands.All);
+
+        Assert.DoesNotContain("null", payload.ToJsonString());
+        var command = payload.Single(c => c!["name"]!.GetValue<string>() == "request-points")!;
+        Assert.Equal(["description", "screenshot"], command["options"]!.AsArray().Select(o => o!["name"]!.GetValue<string>()));
+        Assert.Null(payload.Single(c => c!["name"]!.GetValue<string>() == "whoami")!["options"]);
+    }
+}

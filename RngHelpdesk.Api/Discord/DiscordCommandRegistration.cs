@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Options;
 
 namespace RngHelpdesk.Api.Discord;
@@ -10,25 +11,26 @@ public sealed class DiscordCommandRegistrar(
     IOptions<DiscordOptions> options,
     IReadOnlyList<DiscordCommand> commands)
 {
+    /// <summary>Optional fields are left out rather than sent as null, which Discord can reject for the whole bulk overwrite.</summary>
+    public static JsonArray Payload(IEnumerable<DiscordCommand> commands) => new(commands.Select(c =>
+    {
+        var command = new JsonObject { ["name"] = c.Name, ["description"] = c.Description, ["type"] = 1 };
+        if (c.Options is { Count: > 0 })
+            command["options"] = new JsonArray(c.Options.Select(o =>
+            {
+                var option = new JsonObject { ["name"] = o.Name, ["description"] = o.Description, ["type"] = o.Type, ["required"] = o.Required };
+                if (o.MaxLength is { } max) option["max_length"] = max;
+                return (JsonNode)option;
+            }).ToArray());
+        return (JsonNode)command;
+    }).ToArray());
+
     public async Task RegisterAsync(CancellationToken ct)
     {
         var settings = options.Value;
         using var request = new HttpRequestMessage(HttpMethod.Put, $"applications/{settings.ApplicationId}/commands")
         {
-            Content = JsonContent.Create(commands.Select(c => new
-            {
-                name = c.Name,
-                description = c.Description,
-                type = 1,
-                options = c.Options?.Select(o => new
-                {
-                    name = o.Name,
-                    description = o.Description,
-                    type = o.Type,
-                    required = o.Required,
-                    max_length = o.MaxLength
-                })
-            }))
+            Content = JsonContent.Create(Payload(commands))
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bot", settings.BotToken);
 
