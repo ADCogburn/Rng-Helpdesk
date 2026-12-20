@@ -10,12 +10,12 @@ using RngHelpdesk.Operations.Common;
 namespace RngHelpdesk.Api.Controllers;
 
 /// <summary>
-/// The members-only Guides wiki. Any signed-in member reads; the handlers re-check the editing rank,
+/// The Guides wiki, currently Owner-level only (hidden from everyone else); the handlers re-check the editing rank,
 /// page locks and staff-only actions.
 /// </summary>
 [ApiController]
 [Route("guides")]
-[Authorize]
+[Authorize(Policy = AuthPolicies.OwnerOnly)]
 public sealed class GuidesController(
     IQueryHandler<GetGuidesQuery, GuidesView> listHandler,
     IQueryHandler<GetGuideNamesQuery, GuideNamesView> namesHandler,

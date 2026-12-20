@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BookOpen, CalendarDays, Menu, Shield, UserRound, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { isAdminPlus, useAuth } from '@/auth'
+import { hasOwnerAccess } from '@/auth/roles'
 import { buttonClass } from '@/components/ui/buttonStyles'
 
 const itemClass =
@@ -81,12 +82,14 @@ export function AccountNavActions() {
               Events
             </Link>
           </li>
-          <li>
-            <Link to="/guides" className={itemClass}>
-              <BookOpen aria-hidden className="size-4" />
-              Guides
-            </Link>
-          </li>
+          {hasOwnerAccess(user.appRole) && (
+            <li>
+              <Link to="/guides" className={itemClass}>
+                <BookOpen aria-hidden className="size-4" />
+                Guides
+              </Link>
+            </li>
+          )}
           {isAdminPlus(user.appRole) && (
             <li>
               <Link to="/admin" className={itemClass}>
