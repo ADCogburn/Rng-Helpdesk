@@ -21,6 +21,9 @@ public class CommandResult
 
     public static CommandResult NotFound(string? error)
         => new(ResultStatus.NotFound, error);
+
+    public static CommandResult Conflict(string error)
+        => new(ResultStatus.Conflict, error);
 }
 public sealed class CommandResult<T> : CommandResult
 {
@@ -40,11 +43,16 @@ public sealed class CommandResult<T> : CommandResult
 
     public static new CommandResult<T> NotFound(string error)
         => new(ResultStatus.NotFound, error, default);
+
+    public static CommandResult<T> Conflict(string error, T value)
+        => new(ResultStatus.Conflict, error, value);
 }
 
 public enum ResultStatus
 {
     Success,
     Failure,
-    NotFound
+    NotFound,
+    /// <summary>The request was valid but the data moved on (a stale save).</summary>
+    Conflict
 }

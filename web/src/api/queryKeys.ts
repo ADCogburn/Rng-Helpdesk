@@ -32,5 +32,11 @@ export const queryKeys = {
   dinkRouting: ['dink-routing'] as const,
   dinkToken: ['dink-token'] as const,
   events: { all: ['events'] as const, detail: (id: number) => ['events', id] as const },
+  guides: {
+    all: ['guides'] as const,
+    page: (id: number) => ['guides', 'page', id] as const,
+    versions: (id: number) => ['guides', 'page', id, 'versions'] as const,
+    settings: ['guides', 'settings'] as const,
+  },
   dinkLog: (params: object) => ['dink-log', params] as const,
 }

@@ -9,7 +9,10 @@ using RngHelpdesk.Api.Dink;
 using RngHelpdesk.Api.Discord.Applications;
 using RngHelpdesk.Api.Discord.PointRequests;
 using RngHelpdesk.Api.Newsletters;
+using RngHelpdesk.Contracts.Guides;
 using RngHelpdesk.Contracts.Newsletters;
+using RngHelpdesk.Infrastructure.Persistence.Guides;
+using RngHelpdesk.Operations.Guides;
 using RngHelpdesk.Infrastructure.Persistence.Newsletters;
 using RngHelpdesk.Operations.Newsletters;
 using RngHelpdesk.Contracts.PointRequests;
@@ -360,6 +363,23 @@ builder.Services.AddScoped<IQueryHandler<GetNewsletterQuery, NewsletterView>, Ge
 builder.Services.AddScoped<ICommandHandler<SaveNewsletterCommand>, SaveNewsletterHandler>();
 builder.Services.AddScoped<ICommandHandler<PostNewsletterCommand>, PostNewsletterHandler>();
 builder.Services.AddHostedService<NewsletterDraftWorker>();
+builder.Services.AddScoped<IGuideStore, PostgresGuideStore>();
+builder.Services.AddScoped<IQueryHandler<GetGuidesQuery, GuidesView>, GetGuidesHandler>();
+builder.Services.AddScoped<IQueryHandler<GetGuidePageQuery, GuidePageView>, GetGuidePageHandler>();
+builder.Services.AddScoped<IQueryHandler<GetGuideVersionsQuery, GuideVersionsView>, GetGuideVersionsHandler>();
+builder.Services.AddScoped<IQueryHandler<GetGuideVersionQuery, GuideVersionBodyView>, GetGuideVersionHandler>();
+builder.Services.AddScoped<IQueryHandler<GetGuideSettingsQuery, GuideSettingsView>, GetGuideSettingsHandler>();
+builder.Services.AddScoped<ICommandHandler<CreateGuidePageCommand, GuidePageView>, CreateGuidePageHandler>();
+builder.Services.AddScoped<ICommandHandler<SaveGuidePageCommand, GuidePageView>, SaveGuidePageHandler>();
+builder.Services.AddScoped<ICommandHandler<RevertGuidePageCommand, GuidePageView>, RevertGuidePageHandler>();
+builder.Services.AddScoped<ICommandHandler<SetGuideLockedCommand>, SetGuideLockedHandler>();
+builder.Services.AddScoped<ICommandHandler<SetGuideArchivedCommand>, SetGuideArchivedHandler>();
+builder.Services.AddScoped<ICommandHandler<CreateGuideSectionCommand>, CreateGuideSectionHandler>();
+builder.Services.AddScoped<ICommandHandler<RenameGuideSectionCommand>, RenameGuideSectionHandler>();
+builder.Services.AddScoped<ICommandHandler<ReorderGuideSectionsCommand>, ReorderGuideSectionsHandler>();
+builder.Services.AddScoped<ICommandHandler<DeleteGuideSectionCommand>, DeleteGuideSectionHandler>();
+builder.Services.AddScoped<ICommandHandler<SetGuideMinimumRankCommand>, SetGuideMinimumRankHandler>();
+builder.Services.AddScoped<ICommandHandler<SetDisplayNameCommand>, SetDisplayNameHandler>();
 builder.Services.AddScoped<IDiscordEventLinkStore, PostgresDiscordEventLinkStore>();
 builder.Services.AddHttpClient<IDiscordEventClient, HttpDiscordEventClient>(client =>
 {
