@@ -250,6 +250,7 @@ export class ApiContainer extends DurableObject<Env> {
 
   private async startAndWaitUntilReady(): Promise<void> {
     const container = this.ctx.container!
+    const coldStartBegan = Date.now()
     await this.replaceIfOutdated()
     if (!container.running) {
       container.start({
@@ -260,6 +261,7 @@ export class ApiContainer extends DurableObject<Env> {
         env: this.containerEnv(),
       })
       await this.ctx.storage.put(STARTED_BY_VERSION_KEY, this.env.CF_VERSION_METADATA.id)
+      console.log(`Cold start: container.start requested ${Date.now() - coldStartBegan} ms in`)
     }
     this.observeExit()
     await container.setInactivityTimeout(this.idleTimeoutMs())
@@ -290,7 +292,9 @@ export class ApiContainer extends DurableObject<Env> {
         })
         await response.body?.cancel()
         if (response.ok) {
-          console.log(`API container ready after ${Date.now() - startedAt} ms`)
+          console.log(
+            `API container ready after ${Date.now() - startedAt} ms (${Date.now() - coldStartBegan} ms since this start began)`,
+          )
           return
         }
         lastProbe = `health answered ${response.status}`
