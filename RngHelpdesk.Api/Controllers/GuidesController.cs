@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using RngHelpdesk.Api.Helpers;
 using RngHelpdesk.Api.Security;
 using RngHelpdesk.Contracts.Common;
@@ -21,6 +22,7 @@ public sealed class GuidesController(
     IQueryHandler<GetGuideVersionsQuery, GuideVersionsView> versionsHandler,
     IQueryHandler<GetGuideVersionQuery, GuideVersionBodyView> versionHandler,
     IQueryHandler<GetGuideSettingsQuery, GuideSettingsView> settingsHandler,
+    IQueryHandler<SearchGuideItemsQuery, GuideItemSearchView> itemSearchHandler,
     ICommandHandler<CreateGuidePageCommand, GuidePageView> createHandler,
     ICommandHandler<SaveGuidePageCommand, GuidePageView> saveHandler,
     ICommandHandler<RevertGuidePageCommand, GuidePageView> revertHandler,
@@ -33,6 +35,8 @@ public sealed class GuidesController(
     ICommandHandler<SetGuideMinimumRankCommand> minimumRankHandler,
     ICommandHandler<SetDisplayNameCommand> displayNameHandler) : ControllerBase
 {
+    public const string ItemSearchRateLimitPolicy = "guide-item-search";
+
     public sealed record CreatePageRequest(string Name, PageKind Kind, int? SectionId, string Body, string? Summary);
     public sealed record SaveRequest(int BaseVersion, string Body, int? SectionId, string? Summary);
     public sealed record RevertRequest(int BaseVersion, int ToVersion);
@@ -43,6 +47,12 @@ public sealed class GuidesController(
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct) =>
         ToAction(await listHandler.Handle(new GetGuidesQuery(User.GetUserId()), ct));
+
+    /// <summary>Searches OSRS items by name for the editor's "embed pic" button; rate limited per member.</summary>
+    [HttpGet("items/search")]
+    [EnableRateLimiting(ItemSearchRateLimitPolicy)]
+    public async Task<IActionResult> SearchItems([FromQuery] string? q, CancellationToken ct) =>
+        ToAction(await itemSearchHandler.Handle(new SearchGuideItemsQuery(User.GetUserId(), q ?? ""), ct));
 
     [HttpGet("{id:long}")]
     public async Task<IActionResult> Get(long id, CancellationToken ct) =>

@@ -152,6 +152,17 @@ builder.Services.AddRateLimiter(options =>
                 PermitLimit = 120,
                 Window = TimeSpan.FromMinutes(1)
             }));
+    // Guide editor item search: per signed-in member (falls back to IP).
+    options.AddPolicy(RngHelpdesk.Api.Controllers.GuidesController.ItemSearchRateLimitPolicy, httpContext =>
+        System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.Identity?.IsAuthenticated == true
+                ? httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "member"
+                : httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
+                Window = TimeSpan.FromMinutes(1)
+            }));
 });
 
 builder.Services.AddFluentValidationAutoValidation();
@@ -207,6 +218,12 @@ builder.Services.AddHttpClient<IItemIconFetcher, WikiItemIconFetcher>(client =>
     client.DefaultRequestHeaders.UserAgent.ParseAdd("RngHelpdesk/1.0");
 });
 builder.Services.AddScoped<IBigDropRecorder, BigDropRecorder>();
+builder.Services.AddHttpClient<IItemCatalog, WikiItemCatalog>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(10);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("RngHelpdesk/1.0");
+});
+builder.Services.AddScoped<IQueryHandler<SearchGuideItemsQuery, GuideItemSearchView>, SearchGuideItemsHandler>();
 builder.Services.AddScoped<IDinkDeathStore, PostgresDinkDeathStore>();
 builder.Services.AddScoped<INpcImageStore, PostgresNpcImageStore>();
 builder.Services.AddHttpClient<INpcImageFetcher, WikiNpcImageFetcher>(client =>
