@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useBlocker } from 'react-router'
 import { api } from '@/api/client'
 import { ApiError, errorMessage } from '@/api/errors'
 import {
@@ -18,7 +19,17 @@ import { API_BASE } from '@/api/client'
 import type { GuideItemMatch } from '@/api/types'
 import { itemPicMarkdown, itemSuggestionMarkdown, openItemQuery } from '@/lib/itemPic'
 import { openWikiLink, suggestPages } from '@/lib/wikiLinks'
-import { Button, Input, Select, Spinner, TabPanel, Tabs, Textarea, useToast } from '@/components/ui'
+import {
+  Button,
+  Dialog,
+  Input,
+  Select,
+  Spinner,
+  TabPanel,
+  Tabs,
+  Textarea,
+  useToast,
+} from '@/components/ui'
 
 /**
  * Raw markdown with Write / Preview tabs. A save carries the version it started from; when the
@@ -172,13 +183,27 @@ export function PageEditor({ page, onDone }: { page: GuidePageResponse; onDone: 
     }
   }
 
-  const submit = () =>
+  const [saved, setSaved] = useState(false)
+  const dirty =
+    !saved && (body !== page.body || sectionId !== page.sectionId || summary.trim() !== '')
+  // Leaving the page (links, back button) with unsaved changes asks first.
+  const blocker = useBlocker(dirty)
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
+  const submit = (afterSave?: () => void) =>
     save.mutate(
       { baseVersion, body, sectionId, summary: summary.trim() || undefined },
       {
         onSuccess: () => {
           toast.success('Saved.')
-          onDone()
+          setSaved(true)
+          if (afterSave) setTimeout(afterSave, 0)
+          else onDone()
         },
         onError: async (e) => {
           if (!(e instanceof ApiError && e.status === 409)) return void toast.error(errorMessage(e))
@@ -361,13 +386,40 @@ export function PageEditor({ page, onDone }: { page: GuidePageResponse; onDone: 
         onChange={(e) => setSummary(e.target.value)}
       />
       <div className="flex gap-2">
-        <Button loading={save.isPending} disabled={body.trim() === ''} onClick={submit}>
+        <Button loading={save.isPending} disabled={body.trim() === ''} onClick={() => submit()}>
           Save
         </Button>
         <Button variant="secondary" onClick={onDone}>
           Cancel
         </Button>
       </div>
+      <Dialog
+        open={blocker.state === 'blocked'}
+        onClose={() => blocker.reset?.()}
+        title="Unsaved changes"
+        description="You have changes to this page that are not saved."
+        size="sm"
+        dismissible={!save.isPending}
+        footer={
+          <>
+            <Button variant="ghost" disabled={save.isPending} onClick={() => blocker.reset?.()}>
+              Keep editing
+            </Button>
+            <Button variant="danger" disabled={save.isPending} onClick={() => blocker.proceed?.()}>
+              Discard
+            </Button>
+            <Button
+              loading={save.isPending}
+              disabled={body.trim() === ''}
+              onClick={() => submit(() => blocker.proceed?.())}
+            >
+              Save
+            </Button>
+          </>
+        }
+      >
+        {null}
+      </Dialog>
     </div>
   )
 }
