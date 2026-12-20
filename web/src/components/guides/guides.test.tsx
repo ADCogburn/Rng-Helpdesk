@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { Link, MemoryRouter, RouterProvider, createMemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GuidePageResponse } from '@/api/types'
 import { ToastProvider } from '@/components/ui'
@@ -33,11 +33,20 @@ const page = (over: Partial<GuidePageResponse> = {}): GuidePageResponse => ({
 function renderEditor(onDone = vi.fn()) {
   render(
     <QueryClientProvider client={createQueryClient()}>
-      <MemoryRouter>
-        <ToastProvider>
-          <PageEditor page={page()} onDone={onDone} />
-        </ToastProvider>
-      </MemoryRouter>
+      <RouterProvider
+        router={createMemoryRouter([
+          {
+            path: '/',
+            element: (
+              <ToastProvider>
+                <PageEditor page={page()} onDone={onDone} />
+                <Link to="/elsewhere">Leave</Link>
+              </ToastProvider>
+            ),
+          },
+          { path: '/elsewhere', element: <p>Elsewhere</p> },
+        ])}
+      />
     </QueryClientProvider>,
   )
   return onDone
@@ -58,6 +67,33 @@ describe('Markdown', () => {
 })
 
 describe('PageEditor', () => {
+  it('asks before leaving with unsaved changes, and not when nothing changed', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => json(page())),
+    )
+    renderEditor()
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Page text (markdown)'), ' more')
+    await user.click(screen.getByRole('link', { name: 'Leave' }))
+    expect(screen.getByRole('dialog', { name: 'Unsaved changes' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await user.click(screen.getByRole('link', { name: 'Leave' }))
+    await user.click(screen.getByRole('button', { name: 'Discard' }))
+    expect(await screen.findByText('Elsewhere')).toBeInTheDocument()
+  })
+
+  it('navigates freely when nothing changed', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => json(page())),
+    )
+    renderEditor()
+    await userEvent.click(screen.getByRole('link', { name: 'Leave' }))
+    expect(await screen.findByText('Elsewhere')).toBeInTheDocument()
+  })
+
   it('on a stale save shows the newer text and keeps the member text in the box', async () => {
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
       init?.method === 'PUT'
