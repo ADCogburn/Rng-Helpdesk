@@ -21,7 +21,7 @@ public sealed class WomSync(
     public static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(5);
     /// <summary>Shortly before the end, participants are refreshed so that their last snapshot is recent.</summary>
     public static readonly TimeSpan RefreshWindow = TimeSpan.FromMinutes(10);
-    public const int MaxTitleLength = 60;
+    public const int MaxTitleLength = 50;
 
     public async Task SyncAllAsync(DateTimeOffset now, CancellationToken ct = default)
     {
@@ -169,9 +169,17 @@ public sealed class WomSync(
 
     private static string Title(ClanEvent ev, int metricCount, string metric)
     {
-        var title = metricCount > 1 ? $"{ev.Name} ({metric})" : ev.Name;
-        return title.Length <= MaxTitleLength ? title : title[..MaxTitleLength].TrimEnd();
+        if (metricCount <= 1)
+            return Clip(ev.Name, MaxTitleLength);
+
+        // Keep the metric suffix so competitions of one event stay distinguishable; clip the name instead.
+        var suffix = $" ({metric})";
+        return suffix.Length >= MaxTitleLength
+            ? Clip(metric, MaxTitleLength)
+            : Clip(ev.Name, MaxTitleLength - suffix.Length) + suffix;
     }
+
+    private static string Clip(string text, int max) => text.Length <= max ? text : text[..max].TrimEnd();
 
     private static string Hash(WomCompetitionSpec s)
     {
