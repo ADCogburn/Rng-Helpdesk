@@ -10,6 +10,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import applyModal from '../../discord/apply-modal.json'
 import { handOver, serialQueue, type HandoverState } from './handover'
+import { enforceApiRateLimit } from './rateLimit'
 
 const API_PORT = 8080
 // Every request goes to one Durable Object, which owns the one container. The object is named
@@ -551,6 +552,9 @@ export default {
     }
 
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+      const limited = await enforceApiRateLimit(request, env)
+      if (limited) return limited
+
       url.pathname = url.pathname.slice('/api'.length) || '/'
       const forwarded = new Request(url, request)
       // TLS ends here; tell the API the original scheme and client so it doesn't redirect.

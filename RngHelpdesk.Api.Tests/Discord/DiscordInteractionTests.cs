@@ -1,3 +1,4 @@
+using System.Reflection;
 using RngHelpdesk.Api.Discord.Applications;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -14,6 +15,13 @@ namespace RngHelpdesk.Api.Tests.Discord;
 
 public class DiscordInteractionTests
 {
+    [Fact]
+    public void Interactions_AreExemptFromRateLimiting()
+    {
+        Assert.NotNull(typeof(DiscordInteractionsController)
+            .GetCustomAttribute<Microsoft.AspNetCore.RateLimiting.DisableRateLimitingAttribute>());
+    }
+
     private const string Timestamp = "1700000000";
     private static readonly byte[] PrivateKey = Enumerable.Range(1, 32).Select(i => (byte)i).ToArray();
     private static readonly byte[] PublicKey = DerivePublicKey();

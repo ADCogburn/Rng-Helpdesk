@@ -1,5 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using RngHelpdesk.Api.Security;
 using Microsoft.IdentityModel.Tokens;
 using RngHelpdesk.Api.DTOs;
 using RngHelpdesk.Contracts.Common;
@@ -52,6 +54,7 @@ public sealed class AuthController(
     }
 
     [HttpPost("login")]
+    [EnableRateLimiting(ApiRateLimiting.LoginPolicy)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
     {
         var authenticatedUser = await credentialStore.ValidateCredentialsAsync(

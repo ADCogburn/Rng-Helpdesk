@@ -8,7 +8,7 @@
     "typecheck": "wrangler types && tsc --noEmit",
     "check": "npm run build:web && wrangler deploy --dry-run",
     "deploy": "npm run build:web && wrangler deploy",
-    "test": "node --test test/handover.test.mjs"
+    "test": "node --test test/handover.test.mjs test/rateLimit.test.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

@@ -1,6 +1,7 @@
 using FluentValidation;
 using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Npgsql;
@@ -139,31 +140,10 @@ builder.Services.AddAuthorization(opt =>
         policy.RequireRole(AppRoleExtensions.OwnerAccessRoleNames.ToArray()));
 });
 
-// Per-IP limit on the anonymous Dink ingest endpoint (the per-RSN limit is in the handler).
-// ASPNETCORE_FORWARDEDHEADERS_ENABLED makes RemoteIpAddress the real client behind the Worker.
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy(RngHelpdesk.Api.Controllers.DinkIngestController.RateLimitPolicy, httpContext =>
-        System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
-            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 120,
-                Window = TimeSpan.FromMinutes(1)
-            }));
-    // Guide editor item search: per signed-in member (falls back to IP).
-    options.AddPolicy(RngHelpdesk.Api.Controllers.GuidesController.ItemSearchRateLimitPolicy, httpContext =>
-        System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
-            httpContext.User.Identity?.IsAuthenticated == true
-                ? httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "member"
-                : httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 30,
-                Window = TimeSpan.FromMinutes(1)
-            }));
-});
+// Per-IP limits (login, public reads, export, Dink ingest, a global cap) plus per-member
+// guide item search. See ApiRateLimiting. ASPNETCORE_FORWARDEDHEADERS_ENABLED makes
+// RemoteIpAddress the real client behind the Worker.
+builder.Services.AddApiRateLimiting();
 
 builder.Services.AddFluentValidationAutoValidation();
 builder.Services.AddValidatorsFromAssemblyContaining<LinkRunescapeAccountRequestValidator>();
@@ -628,19 +608,20 @@ app.UseHttpsRedirection();
 
 app.UseCors("DevCors");
 
-app.UseRateLimiter();
+// Authentication first so the guide item-search limiter can key on the signed-in member.
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapHealthChecks("/health").AllowAnonymous();
+app.MapHealthChecks("/health").AllowAnonymous().DisableRateLimiting();
 
 // The commit the running image was built from (build-id.txt, written by CI). The Worker compares it
 // with its own build id to detect a container left running on an older image.
 var buildId = File.Exists(Path.Combine(AppContext.BaseDirectory, "build-id.txt"))
     ? File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "build-id.txt")).Trim()
     : "unknown";
-app.MapGet("/build-id", () => Results.Text(buildId)).AllowAnonymous();
+app.MapGet("/build-id", () => Results.Text(buildId)).AllowAnonymous().DisableRateLimiting();
 
 app.Run();
 

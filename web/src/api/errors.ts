@@ -28,6 +28,7 @@ const DEFAULT_MESSAGES: Record<number, string> = {
   401: 'Your session has expired. Please sign in again.',
   403: 'You do not have permission to do that.',
   404: 'Not found.',
+  429: 'Too many requests. Try again in a minute.',
   500: 'The server hit an unexpected error.',
 }
 
