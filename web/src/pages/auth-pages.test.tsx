@@ -144,6 +144,16 @@ describe('LoginPage', () => {
     expect(localStorage.getItem('rng-token')).toBeNull()
   })
 
+  it('says to wait when sign-in is rate limited', async () => {
+    stubApi(() => new Response('Too many requests. Try again in a minute.', { status: 429 }))
+    renderAt('/login')
+    await signIn()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Too many sign-in attempts. Try again in a minute.',
+    )
+    expect(localStorage.getItem('rng-token')).toBeNull()
+  })
+
   it('shows a network error', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
     renderAt('/login')

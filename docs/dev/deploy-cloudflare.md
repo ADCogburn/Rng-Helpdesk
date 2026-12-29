@@ -20,6 +20,11 @@ RngHelpdesk.Api container ──► Postgres (Neon) over the internet
   replay; the Worker waits on `GET /health` before forwarding.
 - TLS ends at Cloudflare. The Worker sends `X-Forwarded-Proto: https`, and the image sets
   `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, so `UseHttpsRedirection` doesn't redirect.
+- Cloudflare's network absorbs volumetric DDoS on the custom domain. The Worker then rate-limits
+  `/api` per client IP (`src/rateLimit.ts`, bindings in `wrangler.jsonc`: 300 requests per minute,
+  and 10 `POST /api/auth/login` per minute) before the request reaches the container. A 429 from
+  that check never starts the container. Discord interactions skip the IP limit. The API applies
+  its own per-IP limits as well (`ApiRateLimiting`).
 - Deploys run in GitHub Actions (`.github/workflows/deploy-cloudflare.yml`): a push to `master`
   deploys; pull requests that touch the API, web app or deploy files get a dry run.
 

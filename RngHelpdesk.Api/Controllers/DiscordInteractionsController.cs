@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using System.Text.Json.Nodes;
 using RngHelpdesk.Api.Discord;
@@ -9,6 +10,7 @@ namespace RngHelpdesk.Api.Controllers;
 
 /// <summary>The endpoint Discord calls for slash commands. Anonymous: Discord's Ed25519 signature is the credential.</summary>
 [ApiController]
+[DisableRateLimiting]
 [Route("discord/interactions")]
 public sealed class DiscordInteractionsController(
     IOptions<DiscordOptions> options,

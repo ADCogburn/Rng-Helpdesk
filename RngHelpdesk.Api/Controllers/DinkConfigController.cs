@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using RngHelpdesk.Api.Helpers;
 using RngHelpdesk.Api.Security;
 using RngHelpdesk.Contracts.Dink;
@@ -19,6 +20,7 @@ public sealed class DinkConfigController(
     /// </summary>
     [HttpGet]
     [AllowAnonymous]
+    [EnableRateLimiting(ApiRateLimiting.PublicPolicy)]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
         var result = await getHandler.Handle(new GetDinkConfigQuery(), cancellationToken);

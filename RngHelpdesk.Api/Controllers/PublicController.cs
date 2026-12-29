@@ -1,5 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using RngHelpdesk.Api.Security;
 using RngHelpdesk.Contracts.Public;
 using RngHelpdesk.Operations.Common;
 
@@ -11,6 +13,7 @@ namespace RngHelpdesk.Api.Controllers;
 /// </summary>
 [ApiController]
 [AllowAnonymous]
+[EnableRateLimiting(ApiRateLimiting.PublicPolicy)]
 [Route("public")]
 public sealed class PublicController(
     IQueryHandler<GetPublicOverviewQuery, GetPublicOverviewResponse> getOverviewHandler,

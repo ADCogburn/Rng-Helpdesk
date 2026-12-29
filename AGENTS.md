@@ -42,8 +42,13 @@ target it.
 
 One Cloudflare Worker (`deploy/cloudflare/`) serves `web/dist` and forwards `/api/*`, prefix
 stripped, to a single `RngHelpdesk.Api` container built from the root `Dockerfile`; Postgres is
-external. The Worker routes every request to one Durable Object, so exactly one API instance runs,
-which the in-memory projections require. Keep it that way. The container sleeps when idle and
+external. The custom domain sits on Cloudflare's network, which absorbs volumetric DDoS. Before a
+request reaches the Durable Object the Worker rate-limits `/api` per client IP
+(`enforceApiRateLimit` in `deploy/cloudflare/src/rateLimit.ts`: 300 requests per minute, and 10
+login POSTs per minute); a 429 from that check never starts the container. `POST /api/discord/interactions`
+skips the IP limit because Discord's signature is the credential. The Worker routes every request
+to one Durable Object, so exactly one API instance runs, which the in-memory projections require.
+Keep it that way. The container sleeps when idle and
 cold-starts on the next request; the Worker waits on `GET /health`, which answers only after
 projection replay. The Worker names the Durable Object after its own version (`containerName`, from `CF_VERSION_METADATA`),
 so every deploy and every secret or variable change starts a fresh object and container (new image, new environment, Discord commands re-registered at start): a running object keeps its
@@ -161,9 +166,9 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   (`Api/Helpers/ClaimsPrincipalExtensions`) for the acting user's id.
 - JWT: tokens expire after 8 hours, and expiry is enforced everywhere except Development
   (`StartupConfiguration.JwtValidationParameters`), where long-lived local sessions are deliberate.
-  Login returns 401 for bad credentials, 403 for a deactivated member, and 410 when the password is
-  right for a member who gave that sign-in name up in the last 30 days; the login page relies on
-  that split to show the right message. Tokens carry only `NameIdentifier` and `Role`: the sign-in
+  Login returns 401 for bad credentials, 403 for a deactivated member, 410 when the password is
+  right for a member who gave that sign-in name up in the last 30 days, and 429 when the login
+  rate limit is hit; the login page relies on that split to show the right message. Tokens carry only `NameIdentifier` and `Role`: the sign-in
   name can change while a token is live, so anything needing it looks it up by member id. The UI
   gets authorization state from `GET auth/me`, never by decoding the token.
 - Sign-in names live only in the credential store, never in the event stream (ADR 0008). Members
@@ -195,6 +200,14 @@ Domain  ←  Contracts  ←  Infrastructure  ←  Operations  ←  Api
   no Discord data (ADR 0007).
 - CORS: the `DevCors` policy reads `Cors:AllowedOrigins`; empty (the committed default) allows no
   origin, never `AllowAnyOrigin`. The web dev server goes through the Vite proxy and needs no CORS.
+- Rate limiting (`ApiRateLimiting`, wired in `Program.cs`; `UseRateLimiter` runs after
+  authentication so the guide item-search policy can key on the member id): a global 300 requests
+  per IP per minute, plus named policies `login` (10/min on `POST auth/login`), `public` (120/min
+  on `/public/*`, `GET public/current-event` and `GET dink/config`), `export` (20/min on
+  `POST export/monthly`), `dink-ingest` (120/min) and `guide-item-search` (30/min per member).
+  `/health`, `/build-id` and Discord interactions are exempt so container probes and Discord are
+  never 429. A rejected request is 429 with `Retry-After: 60`. The Worker applies its edge
+  limits first; these API limits still apply locally and behind the Worker.
 - FluentValidation runs globally via auto-validation; validators live under `Api/Validators/`.
 
 ## Contracts naming

@@ -26,6 +26,7 @@ public class PublicControllerTests
     public void Controller_IsAnonymousAndRoutedUnderPublic()
     {
         Assert.NotNull(Attribute.GetCustomAttribute(typeof(PublicController), typeof(AllowAnonymousAttribute)));
+        Assert.NotNull(Attribute.GetCustomAttribute(typeof(PublicController), typeof(Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute)));
         Assert.Equal("public", ((RouteAttribute)Attribute.GetCustomAttribute(typeof(PublicController), typeof(RouteAttribute))!).Template);
     }
 

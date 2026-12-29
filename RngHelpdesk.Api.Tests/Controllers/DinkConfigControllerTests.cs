@@ -42,6 +42,9 @@ public class DinkConfigControllerTests
         var save = typeof(DinkConfigController).GetMethod(nameof(DinkConfigController.Save))!;
 
         Assert.NotNull(get.GetCustomAttribute<AllowAnonymousAttribute>());
+        Assert.Equal(
+            ApiRateLimiting.PublicPolicy,
+            get.GetCustomAttribute<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()?.PolicyName);
         Assert.Equal(AuthPolicies.OwnerOnly, save.GetCustomAttribute<AuthorizeAttribute>()!.Policy);
         Assert.Null(typeof(DinkConfigController).GetCustomAttribute<AuthorizeAttribute>());
     }

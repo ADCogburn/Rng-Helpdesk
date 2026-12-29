@@ -1,4 +1,5 @@
 ﻿using System.IdentityModel.Tokens.Jwt;
+using System.Reflection;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -71,6 +72,14 @@ public class AuthControllerTests
         var result = await controller.GetCurrentUser(CancellationToken.None);
 
         Assert.IsType<BadRequestObjectResult>(result.Result);
+    }
+
+    [Fact]
+    public void Login_IsRateLimited()
+    {
+        var method = typeof(AuthController).GetMethod(nameof(AuthController.Login))!;
+        var limit = method.GetCustomAttribute<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>();
+        Assert.Equal(RngHelpdesk.Api.Security.ApiRateLimiting.LoginPolicy, limit?.PolicyName);
     }
 
     [Fact]
