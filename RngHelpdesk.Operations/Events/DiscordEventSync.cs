@@ -121,7 +121,7 @@ public sealed class DiscordEventSync(
     private async Task<DiscordScheduledEventSpec> SpecAsync(ClanEvent ev, CancellationToken ct)
     {
         // The card links to the event's Wise Old Man competition once there is one.
-        var womId = (await wom.ListAsync(ev.Id, ct)).Where(l => l.DeletedUtc is null && l.WomId is not null).Select(l => l.WomId).FirstOrDefault();
+        var womId = WomLink.Primary(await wom.ListAsync(ev.Id, ct))?.WomId;
         var location = womId is { } id ? $"https://wiseoldman.net/competitions/{id}" : DefaultLocation;
         return new(Cut(ev.Name, MaxNameLength), Cut(Describe(ev), MaxDescriptionLength), ev.StartUtc, ev.EndUtc, ev.Status == EventStatus.Live, location);
     }

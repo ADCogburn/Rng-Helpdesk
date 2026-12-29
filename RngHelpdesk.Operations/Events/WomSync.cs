@@ -8,7 +8,7 @@ using RngHelpdesk.Infrastructure.Users;
 namespace RngHelpdesk.Operations.Events;
 
 /// <summary>
-/// Mirrors clan events onto Wise Old Man, one competition per metric. The site stays the source of truth:
+/// Mirrors clan events onto Wise Old Man, one competition per event holding all its metrics. The site stays the source of truth:
 /// a failed push never stops an event; it is stored on the link, retried every few minutes and shown as a warning.
 /// Every step is safe to repeat.
 /// </summary>
@@ -67,49 +67,61 @@ public sealed class WomSync(
     {
         var metrics = ev.Metrics.Select(WomMetrics.Normalize).Where(m => m.Length > 0).Distinct().ToList();
 
-        // Metrics taken off the event are removed from Wise Old Man.
-        foreach (var gone in existing.Where(l => !metrics.Contains(l.Metric)))
-            await DeleteLinkAsync(gone, now, ct);
+        if (metrics.Count == 0)
+            return;
 
+        // An existing competition is kept and edited in place, so its link stays the same. Wise Old Man also
+        // refuses to create one whose start has passed.
+        var link = WomLink.Primary(existing) ?? existing.FirstOrDefault()
+                   ?? new WomLink(ev.Id, metrics[0], null, null, null, null, null, null);
         var usernames = wom.LinksToGroup ? [] : await ParticipantUsernamesAsync(ev, ct);
+        var spec = new WomCompetitionSpec(Clip(ev.Name, MaxTitleLength), metrics, ev.StartUtc, ev.EndUtc, usernames);
 
-        foreach (var metric in metrics)
+        if (!await PushLinkAsync(ev, link, spec, now, ct))
+            return;
+
+        // Competitions left over from one per metric go only once the kept one holds every metric.
+        foreach (var extra in existing.Where(l => l.Metric != link.Metric))
+            await DeleteLinkAsync(extra, now, ct);
+    }
+
+    /// <summary>Returns whether the competition on Wise Old Man matches the spec.</summary>
+    private async Task<bool> PushLinkAsync(ClanEvent ev, WomLink link, WomCompetitionSpec spec, DateTimeOffset now, CancellationToken ct)
+    {
+        var hash = Hash(spec);
+
+        if (link.WomId is not null && link.SyncedHash == hash)
         {
-            var link = existing.FirstOrDefault(l => l.Metric == metric) ?? new WomLink(ev.Id, metric, null, null, null, null, null, null);
-            var spec = new WomCompetitionSpec(Title(ev, metrics.Count, metric), metric, ev.StartUtc, ev.EndUtc, usernames);
-            var hash = Hash(spec);
+            if (ev.Status == EventStatus.Live && ev.EndUtc - now <= RefreshWindow)
+                await RefreshAsync(link, ct);
 
-            if (link.WomId is not null && link.SyncedHash == hash)
+            return true;
+        }
+
+        if (link.LastError is not null && link.LastAttemptUtc is { } last && now - last < RetryAfter)
+            return false;
+
+        try
+        {
+            if (link.WomId is null || link.VerificationCode is null)
             {
-                if (ev.Status == EventStatus.Live && ev.EndUtc - now <= RefreshWindow)
-                    await RefreshAsync(link, ct);
-
-                continue;
+                var created = await wom.CreateAsync(spec, ct);
+                link = link with { WomId = created.Id, VerificationCode = created.VerificationCode };
+                // Stored at once: the code is the only way to change the competition later.
+                await links.SaveAsync(link with { LastAttemptUtc = now }, ct);
+            }
+            else
+            {
+                await wom.EditAsync(link.WomId.Value, link.VerificationCode, spec, ct);
             }
 
-            if (link.LastError is not null && link.LastAttemptUtc is { } last && now - last < RetryAfter)
-                continue;
-
-            try
-            {
-                if (link.WomId is null || link.VerificationCode is null)
-                {
-                    var created = await wom.CreateAsync(spec, ct);
-                    link = link with { WomId = created.Id, VerificationCode = created.VerificationCode };
-                    // Stored at once: the code is the only way to change the competition later.
-                    await links.SaveAsync(link with { LastAttemptUtc = now }, ct);
-                }
-                else
-                {
-                    await wom.EditAsync(link.WomId.Value, link.VerificationCode, spec, ct);
-                }
-
-                await links.SaveAsync(link with { SyncedHash = hash, LastError = null, LastAttemptUtc = now }, ct);
-            }
-            catch (WomException ex)
-            {
-                await links.SaveAsync(link with { LastError = ex.Message, LastAttemptUtc = now }, ct);
-            }
+            await links.SaveAsync(link with { SyncedHash = hash, LastError = null, LastAttemptUtc = now }, ct);
+            return true;
+        }
+        catch (WomException ex)
+        {
+            await links.SaveAsync(link with { LastError = ex.Message, LastAttemptUtc = now }, ct);
+            return false;
         }
     }
 
@@ -167,23 +179,11 @@ public sealed class WomSync(
         return names.DistinctBy(WomMetrics.NormalizeUsername).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    private static string Title(ClanEvent ev, int metricCount, string metric)
-    {
-        if (metricCount <= 1)
-            return Clip(ev.Name, MaxTitleLength);
-
-        // Keep the metric suffix so competitions of one event stay distinguishable; clip the name instead.
-        var suffix = $" ({metric})";
-        return suffix.Length >= MaxTitleLength
-            ? Clip(metric, MaxTitleLength)
-            : Clip(ev.Name, MaxTitleLength - suffix.Length) + suffix;
-    }
-
     private static string Clip(string text, int max) => text.Length <= max ? text : text[..max].TrimEnd();
 
     private static string Hash(WomCompetitionSpec s)
     {
-        var text = string.Join("\n", s.Title, s.Metric, s.StartsAt.UtcTicks, s.EndsAt.UtcTicks, string.Join("|", s.Participants));
+        var text = string.Join("\n", s.Title, string.Join("|", s.Metrics), s.StartsAt.UtcTicks, s.EndsAt.UtcTicks, string.Join("|", s.Participants));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
 }

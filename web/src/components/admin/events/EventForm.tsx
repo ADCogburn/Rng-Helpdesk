@@ -121,7 +121,7 @@ export function EventForm({ eventId, status, initial, onSaved }: EventFormProps)
         <FormField
           label={draft.category === 'Bossing' ? 'Bosses' : 'Skills'}
           required
-          hint="Search and pick any number. One Wise Old Man competition per entry."
+          hint="Search and pick up to 10. They share one Wise Old Man competition, ranked by total gain."
           error={submitted ? errors.metrics : null}
         >
           {(c) => (

@@ -43,18 +43,32 @@ public sealed class HttpWomClient(HttpClient http, IOptions<WomOptions> options)
     public Task UpdateAllAsync(long id, string verificationCode, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Post, $"competitions/{id}/update-all", new JsonObject { ["verificationCode"] = verificationCode }, ct);
 
-    public async Task<IReadOnlyList<WomParticipation>> GetParticipationsAsync(long id, CancellationToken ct = default)
+    public async Task<IReadOnlyList<WomParticipation>> GetParticipationsAsync(long id, IReadOnlyList<string> metrics, CancellationToken ct = default)
     {
-        var body = await SendAsync(HttpMethod.Get, $"competitions/{id}", null, ct);
+        var query = string.Join("&", metrics.Select(m => $"metrics={Uri.EscapeDataString(m)}"));
+        var body = await SendAsync(HttpMethod.Get, $"competitions/{id}?{query}", null, ct);
         var result = new List<WomParticipation>();
 
         foreach (var p in body?["participations"]?.AsArray() ?? [])
         {
             var name = p?["player"]?["username"]?.GetValue<string>();
-            var gained = p?["progress"]?["gained"]?.GetValue<double>() ?? 0;
 
-            if (name is not null)
-                result.Add(new WomParticipation(name, (long)gained));
+            if (name is null)
+                continue;
+
+            var byMetric = new Dictionary<string, long>();
+
+            foreach (var d in p?["deltas"]?.AsArray() ?? [])
+            {
+                if (d?["metric"]?.GetValue<string>() is { } metric && metrics.Contains(metric))
+                    byMetric[metric] = Math.Max(0, (long)(d["values"]?["gained"]?.GetValue<double>() ?? 0));
+            }
+
+            // Scoring without one of the metrics would award the wrong points.
+            if (metrics.Any(m => !byMetric.ContainsKey(m)))
+                throw new WomException("Wise Old Man's answer for the competition left out a metric.");
+
+            result.Add(new WomParticipation(name, byMetric.Values.Sum(), byMetric));
         }
 
         return result;
@@ -97,7 +111,8 @@ public sealed class HttpWomClient(HttpClient http, IOptions<WomOptions> options)
         var body = new JsonObject
         {
             ["title"] = s.Title,
-            ["metric"] = s.Metric,
+            // Never send the deprecated "metric" too: on an edit Wise Old Man lets it override this list.
+            ["metrics"] = new JsonArray(s.Metrics.Select(m => (JsonNode)JsonValue.Create(m)!).ToArray()),
             ["startsAt"] = s.StartsAt.UtcDateTime.ToString("O"),
             ["endsAt"] = s.EndsAt.UtcDateTime.ToString("O"),
         };
