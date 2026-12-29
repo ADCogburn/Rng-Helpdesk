@@ -5,7 +5,7 @@ using RngHelpdesk.Infrastructure.Users;
 namespace RngHelpdesk.Operations.Events;
 
 /// <summary>
-/// Final numbers of an event from its Wise Old Man competitions: each member's gain across all their RSNs and
+/// Final numbers of an event from its Wise Old Man competition: each member's gain across all their RSNs and
 /// metrics. For a race with a target, the moment their gain first reached it is found in the player snapshots.
 /// Returns null (the event stays Finalizing) while Wise Old Man is unreachable or the event was never pushed.
 /// </summary>
@@ -15,10 +15,9 @@ public sealed class WomEventProgressSource(IWomClient wom, IWomCompetitionStore 
     public async Task<EventFinalData?> GetFinalDataAsync(ClanEvent ev, IReadOnlyCollection<ulong> participantIds, CancellationToken ct = default)
     {
         var metrics = ev.Metrics.Select(WomMetrics.Normalize).Where(m => m.Length > 0).Distinct().ToList();
-        var active = (await links.ListAsync(ev.Id, ct)).Where(l => l.DeletedUtc is null && l.WomId is not null).ToList();
+        var link = WomLink.Primary(await links.ListAsync(ev.Id, ct));
 
-        // Without a competition for every metric the numbers would be incomplete.
-        if (metrics.Count == 0 || metrics.Any(m => active.All(l => l.Metric != m)))
+        if (metrics.Count == 0 || link is null)
             return null;
 
         try
@@ -36,17 +35,17 @@ public sealed class WomEventProgressSource(IWomClient wom, IWomCompetitionStore 
             var gains = new Dictionary<ulong, long>();
             var series = new Dictionary<ulong, List<(string Rsn, string Metric)>>();
 
-            foreach (var link in active.Where(l => metrics.Contains(l.Metric)))
+            // Asking for the event's own metrics keeps the numbers right even if the last edit of the competition failed.
+            foreach (var p in await wom.GetParticipationsAsync(link.WomId!.Value, metrics, ct))
             {
-                foreach (var p in await wom.GetParticipationsAsync(link.WomId!.Value, ct))
-                {
-                    if (!owners.TryGetValue(WomMetrics.NormalizeUsername(p.Username), out var owner) || p.Gained <= 0)
-                        continue;
+                if (!owners.TryGetValue(WomMetrics.NormalizeUsername(p.Username), out var owner) || p.Gained <= 0)
+                    continue;
 
-                    gains[owner.UserId] = gains.GetValueOrDefault(owner.UserId) + p.Gained;
-                    series.TryAdd(owner.UserId, []);
-                    series[owner.UserId].Add((owner.Rsn, link.Metric));
-                }
+                gains[owner.UserId] = gains.GetValueOrDefault(owner.UserId) + p.Gained;
+                series.TryAdd(owner.UserId, []);
+                series[owner.UserId].AddRange(metrics
+                    .Where(m => p.GainedByMetric is null || p.GainedByMetric.GetValueOrDefault(m) > 0)
+                    .Select(m => (owner.Rsn, m)));
             }
 
             var progress = new List<ParticipantProgress>();

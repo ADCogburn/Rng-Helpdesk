@@ -127,7 +127,7 @@ public sealed class ClanEventParticipantRow
     public DateTime? PointsAppliedUtc { get; set; }
 }
 
-/// <summary>An event's Wise Old Man competition for one metric (<c>events.wom_competitions</c>).</summary>
+/// <summary>An event's Wise Old Man competition (<c>events.wom_competitions</c>). <c>Metric</c> only identifies the row.</summary>
 public sealed class WomCompetitionRow
 {
     public long EventId { get; set; }

@@ -40,7 +40,7 @@ public class ActivityPointsTests
         public Task EditAsync(long id, string verificationCode, WomCompetitionSpec spec, CancellationToken ct = default) => throw new NotSupportedException();
         public Task DeleteAsync(long id, string verificationCode, CancellationToken ct = default) => throw new NotSupportedException();
         public Task UpdateAllAsync(long id, string verificationCode, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<IReadOnlyList<WomParticipation>> GetParticipationsAsync(long id, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<WomParticipation>> GetParticipationsAsync(long id, IReadOnlyList<string> metrics, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<WomValuePoint>> GetTimelineAsync(string username, string metric, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default) => throw new NotSupportedException();
     }
 
