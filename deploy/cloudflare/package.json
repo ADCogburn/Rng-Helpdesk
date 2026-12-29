@@ -7,9 +7,11 @@
     "types": "wrangler types",
     "typecheck": "wrangler types && tsc --noEmit",
     "check": "npm run build:web && wrangler deploy --dry-run",
-    "deploy": "npm run build:web && wrangler deploy"
+    "deploy": "npm run build:web && wrangler deploy",
+    "test": "node --test test/handover.test.mjs"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "typescript": "^5.9.0",
     "wrangler": "^4.0.0"
   }

@@ -9,6 +9,7 @@
 
 import { DurableObject } from 'cloudflare:workers'
 import applyModal from '../../discord/apply-modal.json'
+import { handOver, serialQueue, type HandoverState } from './handover'
 
 const API_PORT = 8080
 // Every request goes to one Durable Object, which owns the one container. The object is named
@@ -17,10 +18,17 @@ const API_PORT = 8080
 // (which is also a new version) gets the new environment and re-registers the Discord commands.
 // This is deliberate: an object that is already running keeps executing the Worker code it was
 // created with (its container monitor keeps it alive), so it can't tell it is outdated. The previous
-// version's object gets no more requests; its container stops after its inactivity timeout.
+// version's object gets no more requests, but its container would keep running background jobs
+// (event sync, points) against the same database. So before starting its container an object takes
+// ownership through a registry object with a fixed name, which stops the previous owner's container.
 function containerName(env: Env): string {
   return `api-${env.CF_VERSION_METADATA.id.slice(0, 12)}`
 }
+const REGISTRY_NAME = 'api-registry'
+const HANDOVER_KEY = 'handover'
+const HANDOVER_RETRY_MS = 60_000
+const RETIRE_TIMEOUT_MS = 15_000
+class RetiredError extends Error {}
 // After this many failed starts in a row the Worker stops starting containers for a cooldown and
 // answers 503 with the last failure reason, so a build that cannot start doesn't restart in a loop.
 const MAX_CONSECUTIVE_START_FAILURES = 3
@@ -49,6 +57,11 @@ export class ApiContainer extends DurableObject<Env> {
   private verifying: Promise<void> | undefined
   private firstBuildMismatch = 0
   private lastBuildRestart = 0
+  private owned = false
+  private nextHandoverRetry = 0
+  /** Counts retirements, so a start that was under way when this object was retired gives up. */
+  private retirements = 0
+  private readonly handoverQueue = serialQueue()
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
@@ -66,6 +79,72 @@ export class ApiContainer extends DurableObject<Env> {
       void ctx.blockConcurrencyWhile(() => container.setInactivityTimeout(this.idleTimeoutMs()))
       this.observeExit()
     }
+  }
+
+  /** Registry only: makes `claimant` the one object allowed to run a container. */
+  claimOwnership(claimant: string): Promise<boolean> {
+    return this.handoverQueue(() =>
+      handOver(
+        {
+          load: () => this.ctx.storage.get<HandoverState>(HANDOVER_KEY),
+          save: (state) => this.ctx.storage.put(HANDOVER_KEY, state),
+        },
+        claimant,
+        async (owner) => {
+          const previous = this.env.API.get(this.env.API.idFromString(owner))
+          let timer: number | null = null
+          try {
+            await Promise.race([
+              previous.retire(),
+              new Promise<never>((_, reject) => {
+                timer = setTimeout(() => reject(new Error('timed out')), RETIRE_TIMEOUT_MS)
+              }),
+            ])
+          } finally {
+            clearTimeout(timer)
+          }
+        },
+      ),
+    )
+  }
+
+  /**
+   * Called by the registry when another version takes over. Must not wait for a start in progress:
+   * that start may itself be waiting for the registry.
+   */
+  async retire(): Promise<void> {
+    this.retirements++
+    this.owned = false
+    this.nextHandoverRetry = 0
+    this.ready = false
+    this.verifiedBuild = undefined
+    const container = this.ctx.container
+    if (!container?.running) return
+    console.log('Another Worker version took over; stopping this API container')
+    await container.destroy()
+    for (let attempt = 0; container.running && attempt < STOP_ATTEMPTS; attempt++)
+      await scheduler.wait(READY_PROBE_INTERVAL_MS)
+    if (container.running) throw new Error('The retired API container did not stop')
+  }
+
+  private async takeOwnership(): Promise<void> {
+    if (this.owned || Date.now() < this.nextHandoverRetry) return
+    try {
+      this.owned = await this.env.API.getByName(REGISTRY_NAME).claimOwnership(this.ctx.id.toString())
+    } catch (error) {
+      // Serving the site matters more than stopping the previous container at once.
+      console.error('Claiming ownership of the API container failed:', error)
+    }
+    if (!this.owned) this.nextHandoverRetry = Date.now() + HANDOVER_RETRY_MS
+  }
+
+  private async throwIfRetired(since: number): Promise<void> {
+    if (this.retirements === since) return
+    this.owned = false
+    this.nextHandoverRetry = 0
+    const container = this.ctx.container
+    if (container?.running) await container.destroy()
+    throw new RetiredError('Another Worker version took over the API')
   }
 
   override async fetch(request: Request): Promise<Response> {
@@ -184,6 +263,7 @@ export class ApiContainer extends DurableObject<Env> {
         this.lastStartFailure = undefined
       })
       .catch(async (error: unknown) => {
+        if (error instanceof RetiredError) throw error
         this.consecutiveStartFailures++
         const reason = error instanceof Error ? error.message : String(error)
         this.lastStartFailure = { at: Date.now(), reason }
@@ -251,7 +331,11 @@ export class ApiContainer extends DurableObject<Env> {
   private async startAndWaitUntilReady(): Promise<void> {
     const container = this.ctx.container!
     const coldStartBegan = Date.now()
+    const since = this.retirements
+    await this.takeOwnership()
+    await this.throwIfRetired(since)
     await this.replaceIfOutdated()
+    await this.throwIfRetired(since)
     if (!container.running) {
       container.start({
         image: container.images.base,
@@ -271,6 +355,7 @@ export class ApiContainer extends DurableObject<Env> {
     const startedAt = Date.now()
     let lastProbe = 'no answer'
     while (Date.now() - startedAt < READY_TIMEOUT_MS) {
+      await this.throwIfRetired(since)
       if (!container.running) {
         // The process exited while we waited (the monitor logs why): start it again rather than
         // probing a stopped container until the deadline.
@@ -291,7 +376,7 @@ export class ApiContainer extends DurableObject<Env> {
           signal: AbortSignal.timeout(1000),
         })
         await response.body?.cancel()
-        if (response.ok) {
+        if (response.ok && this.retirements === since) {
           console.log(
             `API container ready after ${Date.now() - startedAt} ms (${Date.now() - coldStartBegan} ms since this start began)`,
           )

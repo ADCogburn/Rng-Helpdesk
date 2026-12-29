@@ -5,7 +5,7 @@ outside Cloudflare (Neon is assumed below; any Postgres works).
 
 ```
 browser ──► Worker "rnghelpdesk"
-              ├─ /api/*  ──► strips /api ──► Durable Object "api-v9" ──► RngHelpdesk.Api container (:8080)
+              ├─ /api/*  ──► strips /api ──► Durable Object "api-<version>" ──► RngHelpdesk.Api container (:8080)
               └─ else    ──► web/dist static assets (index.html fallback for client routes)
 RngHelpdesk.Api container ──► Postgres (Neon) over the internet
 ```
@@ -13,7 +13,7 @@ RngHelpdesk.Api container ──► Postgres (Neon) over the internet
 - The Worker serves the web build and forwards `/api/*` with the prefix stripped, the same rewrite
   as the Vite dev proxy. One domain, so no CORS configuration.
 - The API image is built from the root `Dockerfile`. Exactly **one** container runs: every
-  request goes to the Durable Object named `api`. Don't change that: the API's projections are
+  request goes to one Durable Object per Worker version (see **Day to day**). Don't change that: the API's projections are
   in memory, so a second instance would serve stale data.
 - The container starts on the first `/api` request and sleeps after `CONTAINER_IDLE_MINUTES`
   (`wrangler.jsonc`, default 30) without traffic. A cold start is .NET boot plus full event
@@ -198,9 +198,15 @@ address; the site is unreachable until one is attached.
 - **Every Worker version starts a new container.** The Durable Object is named `api-<first 12
   chars of the Worker version id>`, so a deploy, `wrangler secret put` or a variable change cold-starts
   a container on the new image and environment on its first request (a running object keeps the
-  Worker code it was created with, which is why replacing in place failed). Old objects and their
-  containers just go idle; **Containers → instances** lists them all (cleanup is optional). A
-  rollback also changes the version, so it starts a container too.
+  Worker code it was created with, which is why replacing in place failed). A rollback also changes
+  the version, so it starts a container too. Old object names stay listed in the dashboard; cleanup is optional.
+- **The previous container is stopped.** An old container gets no requests but would keep running
+  background jobs (event sync, points) on the same database. Before an object starts its container it
+  claims ownership in the registry object `api-registry`, which calls `retire()` on the previous owner
+  and destroys its container (Worker log: `Another Worker version took over`). The last claimant wins,
+  which covers rollbacks. If the stop fails the new container starts anyway and retries every minute.
+  Containers started before this handover existed are unknown to the registry: stop any that are
+  still running under **Containers → instances**.
 - **Discord cold starts.** Discord allows a slash command 3 seconds, a cold container needs longer.
   The Worker verifies Discord's signature, and while the container is not warm answers `/whoami` and
   `/export` with a "thinking" reply, then the container edits it; `/apply` and buttons get a
@@ -235,7 +241,7 @@ npm ci
 npm run deploy      # builds web/, then wrangler deploy
 ```
 
-`npm run check` does the same as a dry run, and `npm run typecheck` checks the Worker only.
+`npm run check` does the same as a dry run, `npm run typecheck` checks the Worker only and `npm test` runs its tests.
 
 ## Testing the image locally
 
