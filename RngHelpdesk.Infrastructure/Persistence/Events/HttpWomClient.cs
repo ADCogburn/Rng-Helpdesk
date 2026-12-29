@@ -27,13 +27,13 @@ public sealed class HttpWomClient(HttpClient http, IOptions<WomOptions> options)
     }
 
     public Task EditAsync(long id, string verificationCode, WomCompetitionSpec spec, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Put, $"competitions/{id}", Spec(spec, verificationCode), ct);
+        SendVerifiedAsync(HttpMethod.Put, $"competitions/{id}", verificationCode, code => Spec(spec, code), ct);
 
     public async Task DeleteAsync(long id, string verificationCode, CancellationToken ct = default)
     {
         try
         {
-            await SendAsync(HttpMethod.Delete, $"competitions/{id}", new JsonObject { ["verificationCode"] = verificationCode }, ct);
+            await SendVerifiedAsync(HttpMethod.Delete, $"competitions/{id}", verificationCode, CodeOnly, ct);
         }
         catch (WomNotFoundException)
         {
@@ -41,7 +41,32 @@ public sealed class HttpWomClient(HttpClient http, IOptions<WomOptions> options)
     }
 
     public Task UpdateAllAsync(long id, string verificationCode, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Post, $"competitions/{id}/update-all", new JsonObject { ["verificationCode"] = verificationCode }, ct);
+        SendVerifiedAsync(HttpMethod.Post, $"competitions/{id}/update-all", verificationCode, CodeOnly, ct);
+
+    private static JsonObject CodeOnly(string code) => new() { ["verificationCode"] = code };
+
+    /// <summary>
+    /// Sends a request that changes a competition. For one linked to a group, Wise Old Man accepts only the group's
+    /// code, never the one it returned on creation. A competition created before group linking was turned on still
+    /// takes its own code, so that is tried when the group's is refused.
+    /// </summary>
+    private async Task SendVerifiedAsync(HttpMethod method, string url, string verificationCode, Func<string, JsonObject> body, CancellationToken ct)
+    {
+        if (!LinksToGroup)
+        {
+            await SendAsync(method, url, body(verificationCode), ct);
+            return;
+        }
+
+        try
+        {
+            await SendAsync(method, url, body(Options.GroupVerificationCode), ct);
+        }
+        catch (WomIncorrectCodeException)
+        {
+            await SendAsync(method, url, body(verificationCode), ct);
+        }
+    }
 
     public async Task<IReadOnlyList<WomParticipation>> GetParticipationsAsync(long id, IReadOnlyList<string> metrics, CancellationToken ct = default)
     {
@@ -151,6 +176,9 @@ public sealed class HttpWomClient(HttpClient http, IOptions<WomOptions> options)
             if (response.StatusCode == HttpStatusCode.NotFound)
                 throw new WomNotFoundException();
 
+            if (response.StatusCode == HttpStatusCode.Forbidden && Field(text, "code") == "INCORRECT_VERIFICATION_CODE")
+                throw new WomIncorrectCodeException($"Wise Old Man answered 403: {Truncate(Message(text))}");
+
             if (!response.IsSuccessStatusCode)
                 throw new WomException($"Wise Old Man answered {(int)response.StatusCode}: {Truncate(Message(text))}");
 
@@ -163,19 +191,23 @@ public sealed class HttpWomClient(HttpClient http, IOptions<WomOptions> options)
         }
     }
 
-    private static string Message(string text)
+    private static string Message(string text) => Field(text, "message") ?? text;
+
+    private static string? Field(string text, string name)
     {
         try
         {
-            return JsonNode.Parse(text)?["message"]?.GetValue<string>() ?? text;
+            return (JsonNode.Parse(text) as JsonObject)?[name] is JsonValue v && v.TryGetValue<string>(out var value) ? value : null;
         }
         catch (JsonException)
         {
-            return text;
+            return null;
         }
     }
 
     private static string Truncate(string s) => s.Length <= 300 ? s : s[..300];
+
+    private sealed class WomIncorrectCodeException(string message) : WomException(message);
 
     private sealed class WomNotFoundException() : WomException("Wise Old Man does not have that competition or player.");
 }
