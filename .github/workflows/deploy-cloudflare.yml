@@ -52,6 +52,9 @@ jobs:
       - name: Typecheck Worker
         run: npm run typecheck
 
+      - name: Test Worker
+        run: npm test
+
       - name: Dry run
         if: github.event_name == 'pull_request'
         run: npx wrangler deploy --dry-run
