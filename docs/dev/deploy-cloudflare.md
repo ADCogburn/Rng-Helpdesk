@@ -181,7 +181,7 @@ npx wrangler secret put WOM_GROUP_VERIFICATION_CODE      # the group's verificat
 ```
 
 The group id and code are both needed to link competitions (they then cover every group member; the site only counts
-enrolled members). Locally, use `Wom:ApiKey`, `Wom:GroupId` and `Wom:GroupVerificationCode` in user-secrets.
+enrolled members). The group code also authorizes later edits and deletes of those competitions. Locally, use `Wom:ApiKey`, `Wom:GroupId` and `Wom:GroupVerificationCode` in user-secrets.
 
 ### 6. First deploy
 Merge to `master`, or run the workflow by hand (**Actions → Deploy to Cloudflare → Run
