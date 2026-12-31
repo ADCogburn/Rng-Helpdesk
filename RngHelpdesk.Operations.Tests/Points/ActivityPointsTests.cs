@@ -29,6 +29,8 @@ public class ActivityPointsTests
         public List<(string Name, DateTimeOffset From, DateTimeOffset To)> Calls { get; } = [];
         public bool LinksToGroup => false;
 
+        public Task<IReadOnlyList<WomGroupMember>> GetGroupMembersAsync(CancellationToken ct = default) => throw new NotSupportedException();
+
         public Task<long> GetOverallGainedAsync(string username, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default)
         {
             if (Down) throw new WomException("down");

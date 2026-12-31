@@ -1,5 +1,6 @@
-import { ShieldCheck, Sparkles, UserMinus, Users } from 'lucide-react'
+import { ArrowUpDown, ShieldCheck, Sparkles, UserMinus, Users } from 'lucide-react'
 import { Link } from 'react-router'
+import { rankDifferences, useRankSync } from '@/api/hooks/admin'
 import { useUsers } from '@/api/hooks/users'
 import { QuickRsnSearch } from '@/components/admin/QuickRsnSearch'
 import { RankDistributionBar } from '@/components/admin/RankDistributionBar'
@@ -23,12 +24,28 @@ import { formatDate, formatNumber } from '@/lib/format'
 
 export function Component() {
   const users = useUsers()
+  const sync = useRankSync()
+  const differences = sync.data ? rankDifferences(sync.data.items).length : 0
   const list = users.data?.users
   const stats = list ? dashboardStats(list) : null
 
   return (
     <>
       <PageHeader title="Dashboard" description="A snapshot of the clan." />
+
+      {differences > 0 && (
+        <Link
+          to="/admin/rank-sync"
+          className="border-line bg-raised/50 hover:bg-raised mb-6 flex items-center gap-3 rounded-lg border px-4 py-3 text-sm"
+        >
+          <ArrowUpDown aria-hidden className="size-4" />
+          <span className="flex-1">
+            {differences} {differences === 1 ? 'member has' : 'members have'} a site rank that
+            doesn&apos;t match their Wise Old Man clan role.
+          </span>
+          <span className="text-primary">Review</span>
+        </Link>
+      )}
 
       {users.isError ? (
         <ErrorState

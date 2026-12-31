@@ -13,6 +13,9 @@ public sealed record WomParticipation(string Username, long Gained, IReadOnlyDic
 /// <summary>A player's metric value at a moment.</summary>
 public sealed record WomValuePoint(DateTimeOffset At, long Value);
 
+/// <summary>A member of the clan's Wise Old Man group and the role it holds there (WOM's lowercase snake_case id, e.g. <c>deputy_owner</c>).</summary>
+public sealed record WomGroupMember(string Username, string Role);
+
 /// <summary>Wise Old Man could not be reached or refused the request.</summary>
 public class WomException(string message, Exception? inner = null) : Exception(message, inner);
 
@@ -35,6 +38,8 @@ public interface IWomClient
     /// competition itself currently holds.
     /// </summary>
     Task<IReadOnlyList<WomParticipation>> GetParticipationsAsync(long id, IReadOnlyList<string> metrics, CancellationToken ct = default);
+    /// <summary>Every member of the configured group with their role. Needs <see cref="LinksToGroup"/>.</summary>
+    Task<IReadOnlyList<WomGroupMember>> GetGroupMembersAsync(CancellationToken ct = default);
     /// <summary>Overall experience a player gained between two moments; zero for a player Wise Old Man doesn't track.</summary>
     Task<long> GetOverallGainedAsync(string username, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default);
     /// <summary>Snapshots of one player's metric between two moments, oldest first.</summary>

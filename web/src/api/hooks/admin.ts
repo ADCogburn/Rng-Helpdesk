@@ -324,3 +324,31 @@ export const useDinkLog = (filters: DinkLogFilters) =>
     queryFn: () => api.get<DinkLogPage>('/dink/log', { query: { ...filters } }),
     placeholderData: (prev) => prev,
   })
+
+export type RankSyncStatus = 'NeedsRankUp' | 'ClanRankHigher' | 'Mismatch' | 'NotInGroup'
+
+export interface RankSyncItem {
+  userId: string
+  rsn: string
+  siteRank: string
+  womRole: string | null
+  status: RankSyncStatus
+}
+
+export interface RankSyncView {
+  configured: boolean
+  error: string | null
+  items: RankSyncItem[]
+}
+
+/** Members whose site rank differs from their Wise Old Man clan role (any staff). */
+export const useRankSync = () =>
+  useQuery({
+    queryKey: queryKeys.rankSync,
+    queryFn: () => api.get<RankSyncView>('/admin/rank-sync'),
+    staleTime: 5 * 60_000,
+  })
+
+/** Rank differences that call for an in-game change (everything but members missing from the group). */
+export const rankDifferences = (items: RankSyncItem[]) =>
+  items.filter((i) => i.status !== 'NotInGroup')
