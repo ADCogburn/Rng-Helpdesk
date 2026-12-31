@@ -25,7 +25,7 @@ public sealed class PointHistoryProjection :
         public List<RankInputs> Inputs = new();
     }
 
-    private readonly record struct RankInputs(AppRole RoleBefore, int PointsBefore, AppRole RoleAfter, int PointsAfter);
+    private readonly record struct RankInputs(AppRole RoleBefore, int PointsBefore, AppRole RoleAfter, int PointsAfter, bool IsPointChange = false);
 
     private readonly Dictionary<ulong, UserPointState> _store = new();
     private readonly RankResolver _rankResolver;
@@ -48,6 +48,21 @@ public sealed class PointHistoryProjection :
             return Task.FromResult<IReadOnlyList<PointHistoryItem>>(_store.TryGetValue(userId, out var state)
                 ? state.History.ToList()
                 : Array.Empty<PointHistoryItem>());
+        }
+    }
+
+    public Task<IReadOnlyList<RecentPointChange>> GetRecentPointChangesAsync(int take, CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            var changes = new List<RecentPointChange>();
+            foreach (var (userId, state) in _store)
+                for (var i = 0; i < state.History.Count; i++)
+                    if (state.Inputs[i].IsPointChange)
+                        changes.Add(new RecentPointChange(userId, state.History[i]));
+
+            return Task.FromResult<IReadOnlyList<RecentPointChange>>(
+                changes.OrderByDescending(c => c.Item.OccurredAt).Take(take).ToList());
         }
     }
 
@@ -170,7 +185,7 @@ public sealed class PointHistoryProjection :
                 RankBefore = rankBefore,
                 RankAfter = rankAfter
             });
-            state.Inputs.Add(new RankInputs(state.AppRole, pointsBefore, state.AppRole, state.TotalPoints));
+            state.Inputs.Add(new RankInputs(state.AppRole, pointsBefore, state.AppRole, state.TotalPoints, true));
         }
     }
 

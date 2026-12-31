@@ -3,6 +3,7 @@
   Activity,
   FileJson,
   LayoutDashboard,
+  History,
   Newspaper,
   TrendingUp,
   UserPlus,
@@ -14,6 +15,7 @@ export const adminNav = [
   { to: '/admin/members', label: 'Members', icon: Users, end: false },
   { to: '/admin/members/new', label: 'Add member', icon: UserPlus, end: true },
   { to: '/admin/events', label: 'Events', icon: CalendarDays, end: false },
+  { to: '/admin/recent-changes', label: 'Recent changes', icon: History, end: false },
   { to: '/admin/ranks', label: 'Rank thresholds', icon: TrendingUp, end: false, ownerOnly: true },
   {
     to: '/admin/activity-points',
