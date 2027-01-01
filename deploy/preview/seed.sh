@@ -21,8 +21,8 @@ for m in "${members[@]}"; do
     -d "{\"discordAccount\":{\"discordId\":\"$id\",\"username\":\"$name\"},\"runescapeAccounts\":[{\"username\":\"$rsn\"}]}" >/dev/null
 done
 
-add() { curl -fsS -X POST "$api/user/$1/points/add" "${auth[@]}" -d "{\"points\":$2,\"reason\":\"$3\"}" >/dev/null; }
-remove() { curl -fsS -X POST "$api/user/$1/points/remove" "${auth[@]}" -d "{\"points\":$2,\"reason\":\"$3\"}" >/dev/null; }
+add() { curl -fsS -X POST "$api/users/$1/points/add" "${auth[@]}" -d "{\"points\":$2,\"reason\":\"$3\"}" >/dev/null; }
+remove() { curl -fsS -X POST "$api/users/$1/points/remove" "${auth[@]}" -d "{\"points\":$2,\"reason\":\"$3\"}" >/dev/null; }
 
 add 200000000000000001 25 "Hosted a bossing night"
 add 200000000000000001 10 "Event participation"

@@ -63,14 +63,16 @@ jobs:
       - name: Apply migrations
         run: |
           dotnet tool install -g dotnet-ef
-          dotnet ef database update --project RngHelpdesk.Infrastructure --startup-project RngHelpdesk.Api
+          dotnet build RngHelpdesk.Api -c Release
+          dotnet ef database update --no-build --configuration Release --project RngHelpdesk.Infrastructure --startup-project RngHelpdesk.Api
 
       - name: Start the API in Development mode
         env:
           ASPNETCORE_ENVIRONMENT: Development
           ASPNETCORE_URLS: http://127.0.0.1:5080
         run: |
-          dotnet run --project RngHelpdesk.Api -c Release --no-launch-profile > api.log 2>&1 &
+          export Jwt__Key="$(openssl rand -base64 48)"
+          dotnet run --project RngHelpdesk.Api -c Release --no-build --no-launch-profile > api.log 2>&1 &
           for _ in $(seq 1 120); do
             curl -fsS http://127.0.0.1:5080/health >/dev/null 2>&1 && exit 0
             sleep 2
