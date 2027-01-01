@@ -1,0 +1,39 @@
+# Preview image for PR previews (Cloudflare Worker Previews; see docs/dev/preview.md). Not used in
+# production. One container holds a throwaway Postgres next to the API, so a preview has its own
+# data and reaches nothing external. Build context is the repo root; CI writes
+# deploy/preview/migrate.sql (idempotent EF migration script) before building.
+
+FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+COPY RngHelpdesk.Api/RngHelpdesk.Api.csproj RngHelpdesk.Api/
+COPY RngHelpdesk.Contracts/RngHelpdesk.Contracts.csproj RngHelpdesk.Contracts/
+COPY RngHelpdesk.Domain/RngHelpdesk.Domain.csproj RngHelpdesk.Domain/
+COPY RngHelpdesk.Infrastructure/RngHelpdesk.Infrastructure.csproj RngHelpdesk.Infrastructure/
+COPY RngHelpdesk.Operations/RngHelpdesk.Operations.csproj RngHelpdesk.Operations/
+RUN dotnet restore RngHelpdesk.Api/RngHelpdesk.Api.csproj
+
+COPY deploy/discord/ deploy/discord/
+COPY RngHelpdesk.Api/ RngHelpdesk.Api/
+COPY RngHelpdesk.Contracts/ RngHelpdesk.Contracts/
+COPY RngHelpdesk.Domain/ RngHelpdesk.Domain/
+COPY RngHelpdesk.Infrastructure/ RngHelpdesk.Infrastructure/
+COPY RngHelpdesk.Operations/ RngHelpdesk.Operations/
+RUN dotnet publish RngHelpdesk.Api/RngHelpdesk.Api.csproj -c Release -o /app --no-restore
+
+FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:10.0
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends postgresql curl \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY --from=build /app .
+COPY deploy/preview/ /preview/
+RUN chmod +x /preview/entrypoint.sh /preview/seed.sh
+
+# Development mode seeds the admin/password Owner. Nothing external is configured.
+ENV ASPNETCORE_HTTP_PORTS=8080 \
+    ASPNETCORE_ENVIRONMENT=Development \
+    ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
+EXPOSE 8080
+ENTRYPOINT ["/preview/entrypoint.sh"]

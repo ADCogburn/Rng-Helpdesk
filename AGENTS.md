@@ -28,6 +28,8 @@ Read before you start:
 - Writing tests, or running `RngHelpdesk.Infrastructure.Tests` (Docker/Podman) →
   [`docs/dev/testing.md`](docs/dev/testing.md)
 - Working in `web/` → [`web/README.md`](web/README.md)
+- Changing the PR preview (`.github/workflows/preview.yml`, `deploy/preview/`) →
+  [`docs/dev/preview.md`](docs/dev/preview.md)
 - Deploying, or changing `Dockerfile`, `deploy/cloudflare/` or anything the API reads from
   configuration at startup → [`docs/dev/deploy-cloudflare.md`](docs/dev/deploy-cloudflare.md)
 
