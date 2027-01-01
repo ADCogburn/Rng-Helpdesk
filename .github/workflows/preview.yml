@@ -73,6 +73,21 @@ jobs:
           npx wrangler@latest preview --name "pr-$PR" -c wrangler.preview.jsonc 2>&1 | tee deploy.log
           url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -1 || true)
           [ -n "$url" ] || { echo "No preview URL found in the wrangler output"; exit 1; }
+          # Wait until the API answers (container start, Postgres init, migrations, seeding), and
+          # show what it says so a failure explains itself. /health answers after startup.
+          ok=""
+          for attempt in $(seq 1 30); do
+            code=$(curl -s -m 60 -o health.txt -w '%{http_code}' "$url/api/health" || true)
+            echo "Attempt $attempt: HTTP $code: $(head -c 400 health.txt 2>/dev/null)"
+            [ "$code" = 200 ] && { ok=1; break; }
+            sleep 10
+          done
+          [ -n "$ok" ] || { echo "The preview API never became healthy"; exit 1; }
+          # Sign-in proves the database, migrations and seed work.
+          code=$(curl -s -m 60 -o login.txt -w '%{http_code}' -X POST "$url/api/auth/login" \
+            -H 'content-type: application/json' -d '{"username":"admin","password":"password"}' || true)
+          echo "Login: HTTP $code"
+          [ "$code" = 200 ] || { head -c 400 login.txt; exit 1; }
           {
             echo '<!-- rng-preview -->'
             echo "**Preview:** $url"
