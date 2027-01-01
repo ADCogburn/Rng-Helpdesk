@@ -8,6 +8,7 @@
 .vscode/
 web/
 deploy/*
+!deploy/preview/
 !deploy/discord/
 docs/
 scripts/
