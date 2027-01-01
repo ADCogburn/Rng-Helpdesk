@@ -225,6 +225,7 @@ builder.Services.AddHttpClient<IDiscordWebhookClient, HttpDiscordWebhookClient>(
     client.Timeout = TimeSpan.FromSeconds(15));
 // One API instance runs, so an in-memory per-RSN window is enough.
 builder.Services.AddSingleton<DinkRsnRateLimiter>();
+builder.Services.AddSingleton<DinkRelayDeduplicator>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ICommandHandler<IngestDinkNotificationCommand, IngestDinkNotificationResponse>>(sp =>
     new IngestDinkNotificationHandler(
@@ -236,7 +237,8 @@ builder.Services.AddScoped<ICommandHandler<IngestDinkNotificationCommand, Ingest
         sp.GetRequiredService<IUserSummaryReadStore>(),
         sp.GetRequiredService<DinkRsnRateLimiter>(),
         sp.GetRequiredService<TimeProvider>(),
-        bigDrops: sp.GetRequiredService<IBigDropRecorder>()));
+        bigDrops: sp.GetRequiredService<IBigDropRecorder>(),
+        deduplicator: sp.GetRequiredService<DinkRelayDeduplicator>()));
 builder.Services.AddScoped<IQueryHandler<GetDinkRoutingQuery, GetDinkRoutingResponse>, GetDinkRoutingHandler>();
 builder.Services.AddScoped<ICommandHandler<SetDinkTypeWebhookCommand>, SetDinkTypeWebhookHandler>();
 builder.Services.AddScoped<ICommandHandler<SetDinkPrimaryWebhookCommand>, SetDinkPrimaryWebhookHandler>();

@@ -14,14 +14,18 @@ public class DinkIngestHandlerTests
     private readonly InMemoryDinkIngestStore _store = new();
     private readonly FakeDiscord _discord = new();
     private DinkRsnRateLimiter _limiter = new();
+    private readonly DinkRelayDeduplicator _dedupe = new();
 
     private sealed class FakeDiscord : IDiscordWebhookClient
     {
         public List<(string Url, string Payload, byte[]? Screenshot)> Sent { get; } = [];
         public int FailFirst { get; set; }
+        public Action? OnSend { get; set; }
 
         public Task<DiscordSendResult> SendAsync(string url, string payload, byte[]? shot, string? name, CancellationToken ct = default)
         {
+            OnSend?.Invoke();
+
             if (FailFirst > 0)
             {
                 FailFirst--;
@@ -52,7 +56,7 @@ public class DinkIngestHandlerTests
     private IngestDinkNotificationHandler Handler() => new(
         _store, _store, _store, _store, _discord, _fixture.UserSummaryProjection, _limiter,
         TimeProvider.System, retryDelays: [TimeSpan.Zero, TimeSpan.Zero],
-        bigDrops: new BigDropRecorder(_bigDrops, _bigDrops, _icons));
+        bigDrops: new BigDropRecorder(_bigDrops, _bigDrops, _icons), deduplicator: _dedupe);
 
     private static string LootPayload(string items, string type = "LOOT")
         => $$$"""{"type":"{{{type}}}","playerName":"Zezima","dinkAccountHash":"h1","extra":{"source":"Zulrah","items":{{{items}}}}}""";
@@ -344,6 +348,51 @@ public class DinkIngestHandlerTests
         Assert.Equal(DinkIngestOutcome.Relayed, await IngestAsync(Payload()));
         Assert.Equal(DinkIngestOutcome.Relayed, await IngestAsync(Payload()));
         Assert.Equal(DinkIngestOutcome.RateLimited, await IngestAsync(Payload()));
+        Assert.Equal(2, _discord.Sent.Count);
+    }
+
+    [Fact]
+    public async Task ClientHangsUpMidRelay_StillLogsAndPostsOnce_AndTheRetryIsNotPostedAgain()
+    {
+        await SetUpAsync();
+        using var hangUp = new CancellationTokenSource();
+        _discord.OnSend = () => hangUp.Cancel();
+
+        var first = await Handler().Handle(new IngestDinkNotificationCommand(Token, Payload(), null, null), hangUp.Token);
+        _discord.OnSend = null;
+        var retry = await Handler().Handle(new IngestDinkNotificationCommand(Token, Payload(), null, null));
+
+        Assert.Equal(DinkIngestOutcome.Relayed, first.Value!.Outcome);
+        Assert.Equal(DinkIngestOutcome.Relayed, retry.Value!.Outcome);
+        Assert.Single(_discord.Sent);
+        Assert.Equal(2, _store.Entries.Count);
+    }
+
+    [Fact]
+    public async Task ClientHangsUpAndRelayFails_TheRetryIsSent()
+    {
+        await SetUpAsync();
+        using var hangUp = new CancellationTokenSource();
+        _discord.FailFirst = 3;
+        _discord.OnSend = () => hangUp.Cancel();
+
+        var first = await Handler().Handle(new IngestDinkNotificationCommand(Token, Payload(), null, null), hangUp.Token);
+        _discord.OnSend = null;
+        var retry = await Handler().Handle(new IngestDinkNotificationCommand(Token, Payload(), null, null));
+
+        Assert.Equal(DinkIngestOutcome.RelayFailed, first.Value!.Outcome);
+        Assert.Equal(DinkIngestOutcome.Relayed, retry.Value!.Outcome);
+        Assert.Equal(4, _discord.Sent.Count);
+    }
+
+    [Fact]
+    public async Task TwoIdenticalDrops_EachAnsweredNormally_BothPost()
+    {
+        await SetUpAsync();
+
+        await IngestAsync(Payload());
+        await IngestAsync(Payload());
+
         Assert.Equal(2, _discord.Sent.Count);
     }
 }

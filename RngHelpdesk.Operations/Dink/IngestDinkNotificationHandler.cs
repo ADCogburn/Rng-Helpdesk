@@ -23,7 +23,8 @@ public sealed class IngestDinkNotificationHandler(
     DinkRsnRateLimiter rateLimiter,
     TimeProvider clock,
     IReadOnlyList<TimeSpan>? retryDelays = null,
-    IBigDropRecorder? bigDrops = null)
+    IBigDropRecorder? bigDrops = null,
+    DinkRelayDeduplicator? deduplicator = null)
     : ICommandHandler<IngestDinkNotificationCommand, IngestDinkNotificationResponse>
 {
     /// <summary>Waits before each retry after the first attempt, so a failed relay is tried 3 times.</summary>
@@ -107,11 +108,30 @@ public sealed class IngestDinkNotificationHandler(
             return (DinkIngestOutcome.Dropped, "Type is switched off or has no webhook (own or Primary), so it is dropped.", "dropped");
         }
 
-        var send = await RelayWithRetriesAsync(webhook, command, ct);
+        // From here the relay and its log row finish even if Dink hangs up: the post may already be on its way
+        // to Discord, and abandoning it would leave an unlogged post that Dink's retry then repeats.
+        var key = DinkRelayDeduplicator.KeyFor(rsn, type, command.PayloadJson!);
+
+        if (deduplicator is not null && !await deduplicator.ShouldSendAsync(key))
+            return (DinkIngestOutcome.Relayed, $"Relayed {known.Label} (repeat of a request already sent to Discord, so not sent again).", "relayed");
+
+        DiscordSendResult send;
+
+        try
+        {
+            send = await RelayWithRetriesAsync(webhook, command, CancellationToken.None);
+        }
+        catch
+        {
+            deduplicator?.Complete(key, relayed: false, clientGone: false);
+            throw;
+        }
+
+        deduplicator?.Complete(key, send.Success, clientGone: ct.IsCancellationRequested);
 
         if (send.Success)
         {
-            await RecordBigDropsAsync(type, rsn, command.PayloadJson, ct);
+            await RecordBigDropsAsync(type, rsn, command.PayloadJson, CancellationToken.None);
             return (DinkIngestOutcome.Relayed, $"Relayed {known.Label}.", "relayed");
         }
 
