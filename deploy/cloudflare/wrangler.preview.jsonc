@@ -34,8 +34,8 @@
     "containers": [
       {
         "class_name": "ApiContainer",
-        "scheduling_policy": "durable_object",
-        "images": { "base": { "dockerfile": "../../Dockerfile.preview", "build_context": "../.." } }
+        "image": "../../Dockerfile.preview",
+        "image_build_context": "../.."
       }
     ],
     "durable_objects": { "bindings": [{ "name": "API", "class_name": "ApiContainer" }] },
