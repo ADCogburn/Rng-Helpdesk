@@ -1,0 +1,97 @@
+name: PR preview
+
+# Each same-repo PR gets a Cloudflare Worker Preview (`wrangler preview`) on the separate
+# "rnghelpdesk-preview" Worker: its own URL, container and throwaway Postgres (Dockerfile.preview).
+# Production, its secrets and its database are never involved. The Preview stays up while the PR
+# is open (it sleeps when idle) and is deleted when the PR closes. See docs/dev/preview.md.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  preview:
+    # Same-repo PRs only: a fork's code must not get the Cloudflare token.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      GH_TOKEN: ${{ github.token }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    defaults:
+      run:
+        working-directory: deploy/cloudflare
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Delete the Preview (PR closed)
+        if: github.event.action == 'closed'
+        run: |
+          npx --yes wrangler@latest preview delete --name "pr-$PR" -c wrangler.preview.jsonc || true
+          printf '<!-- rng-preview -->\nPreview deleted: the PR is closed.\n' > comment.md
+          ../../.github/scripts/preview-comment.sh comment.md
+
+      - name: Setup .NET
+        if: github.event.action != 'closed'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build web app
+        if: github.event.action != 'closed'
+        run: npm ci && npm run build:web
+
+      - name: Write the migration script the image applies
+        if: github.event.action != 'closed'
+        working-directory: .
+        run: |
+          dotnet tool install -g dotnet-ef
+          dotnet build RngHelpdesk.Api -c Release
+          dotnet ef migrations script --idempotent --no-build --configuration Release \
+            --project RngHelpdesk.Infrastructure --startup-project RngHelpdesk.Api \
+            --output deploy/preview/migrate.sql
+
+      - name: Deploy the Preview
+        if: github.event.action != 'closed'
+        run: |
+          npx wrangler@latest preview --name "pr-$PR" -c wrangler.preview.jsonc 2>&1 | tee deploy.log
+          url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -1 || true)
+          [ -n "$url" ] || { echo "No preview URL found in the wrangler output"; exit 1; }
+          # Wait until the API answers (container start, Postgres init, migrations, seeding), and
+          # show what it says so a failure explains itself. /health answers after startup.
+          ok=""
+          for attempt in $(seq 1 20); do
+            code=$(curl -s -m 60 -o health.txt -w '%{http_code}' "$url/api/health" || true)
+            echo "Attempt $attempt: HTTP $code: $(head -c 400 health.txt 2>/dev/null)"
+            [ "$code" = 200 ] && { ok=1; break; }
+            sleep 10
+          done
+          [ -n "$ok" ] || { echo "The preview API never became healthy"; exit 1; }
+          # Sign-in proves the database, migrations and seed work.
+          code=$(curl -s -m 60 -o login.txt -w '%{http_code}' -X POST "$url/api/auth/login" \
+            -H 'content-type: application/json' -d '{"username":"admin","password":"password"}' || true)
+          echo "Login: HTTP $code"
+          [ "$code" = 200 ] || { head -c 400 login.txt; exit 1; }
+          {
+            echo '<!-- rng-preview -->'
+            echo "**Preview:** $url"
+            echo
+            echo "Commit \`${HEAD_SHA::7}\`. Sign in with \`admin\` / \`password\` (Owner). It runs on its own throwaway database with Discord, Wise Old Man and Dink off. The first request after idle takes a minute while it starts and reseeds; it is deleted when the PR closes."
+          } > comment.md
+          ../../.github/scripts/preview-comment.sh comment.md
