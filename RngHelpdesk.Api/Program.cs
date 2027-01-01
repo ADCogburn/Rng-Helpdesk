@@ -28,6 +28,7 @@ using RngHelpdesk.Api.Security;
 using RngHelpdesk.Api.Serialization;
 using RngHelpdesk.Api.Startup;
 using RngHelpdesk.Api.Validators.Users;
+using RngHelpdesk.Contracts.Ranks;
 using RngHelpdesk.Contracts.Common;
 using RngHelpdesk.Contracts.Common.Ranks;
 using RngHelpdesk.Contracts.Common.Ranks.Commands;
@@ -282,6 +283,7 @@ builder.Services.AddScoped<ICommandHandler<RemovePointsFromUserRequest>, RemoveP
 builder.Services.AddScoped<IQueryHandler<GetPointHistoryForUserQuery, GetPointHistoryForUserResponse>, GetPointHistoryForUserHandler>();
 
 builder.Services.AddScoped<IQueryHandler<GetRankThresholdsQuery, GetRankThresholdsResponse>, GetRankThresholdsHandler>();
+builder.Services.AddScoped<IQueryHandler<GetRankSyncQuery, RankSyncView>, GetRankSyncHandler>();
 builder.Services.AddScoped<ICommandHandler<UpdateRankThresholdCommand>, UpdateRankThresholdHandler>();
 builder.Services.AddScoped<ICommandHandler<AddPointRankCommand, RankRef>, AddPointRankHandler>();
 builder.Services.AddScoped<ICommandHandler<RenamePointRankCommand>, RenamePointRankHandler>();

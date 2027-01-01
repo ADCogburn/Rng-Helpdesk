@@ -115,6 +115,23 @@ public sealed class HttpWomClient(HttpClient http, IOptions<WomOptions> options)
         return result;
     }
 
+    public async Task<IReadOnlyList<WomGroupMember>> GetGroupMembersAsync(CancellationToken ct = default)
+    {
+        if (!LinksToGroup)
+            throw new WomException("No Wise Old Man group is configured.");
+
+        var body = await SendAsync(HttpMethod.Get, $"groups/{Options.GroupId}", null, ct);
+        var result = new List<WomGroupMember>();
+
+        foreach (var m in body?["memberships"]?.AsArray() ?? [])
+        {
+            if (m?["player"]?["username"]?.GetValue<string>() is { } name && m["role"]?.GetValue<string>() is { } role)
+                result.Add(new WomGroupMember(name, role));
+        }
+
+        return result;
+    }
+
     public async Task<long> GetOverallGainedAsync(string username, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default)
     {
         var url = $"players/{Uri.EscapeDataString(username)}/gained" +
