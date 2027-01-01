@@ -1,10 +1,9 @@
 name: PR preview
 
-# Runs the PR's API and web app on a GitHub runner against a throwaway Postgres, seeded with a few
-# members and point changes, and publishes it through a Cloudflare quick tunnel (no account or
-# secrets involved). The preview lives while this job runs: it ends when the PR is closed, when a
-# new push starts a fresh preview, or after the timeout. Nothing is stored and production is never
-# touched. See docs/dev/preview.md.
+# Each same-repo PR gets a Cloudflare Worker Preview (`wrangler preview`) on the separate
+# "rnghelpdesk-preview" Worker: its own URL, container and throwaway Postgres (Dockerfile.preview).
+# Production, its secrets and its database are never involved. The Preview stays up while the PR
+# is open (it sleeps when idle) and is deleted when the PR closes. See docs/dev/preview.md.
 
 on:
   pull_request:
@@ -12,7 +11,7 @@ on:
 
 concurrency:
   group: preview-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -20,114 +19,64 @@ permissions:
 
 jobs:
   preview:
-    # Same-repo PRs only: a fork's code must not run here.
-    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    # Same-repo PRs only: a fork's code must not get the Cloudflare token.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 30
     env:
       PR: ${{ github.event.pull_request.number }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       GH_TOKEN: ${{ github.token }}
-      ConnectionStrings__RngHelpdeskDB: Host=localhost;Database=rnghelpdesk_preview;Username=rnghelpdesk_app;Password=preview
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: rnghelpdesk_preview
-          POSTGRES_USER: rnghelpdesk_app
-          POSTGRES_PASSWORD: preview
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U rnghelpdesk_app -d rnghelpdesk_preview"
-          --health-interval 5s --health-timeout 5s --health-retries 10
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    defaults:
+      run:
+        working-directory: deploy/cloudflare
 
     steps:
       - uses: actions/checkout@v5
 
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Delete the Preview (PR closed)
+        if: github.event.action == 'closed'
+        run: |
+          npx --yes wrangler@latest preview delete --name "pr-$PR" -c wrangler.preview.jsonc || true
+          printf '<!-- rng-preview -->\nPreview deleted: the PR is closed.\n' > comment.md
+          ../../.github/scripts/preview-comment.sh comment.md
+
       - name: Setup .NET
+        if: github.event.action != 'closed'
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
 
-      - name: Setup Node
-        uses: actions/setup-node@v5
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
       - name: Build web app
-        working-directory: web
-        run: npm ci && npm run build
+        if: github.event.action != 'closed'
+        run: npm ci && npm run build:web
 
-      - name: Apply migrations
+      - name: Write the migration script the image applies
+        if: github.event.action != 'closed'
+        working-directory: .
         run: |
           dotnet tool install -g dotnet-ef
           dotnet build RngHelpdesk.Api -c Release
-          dotnet ef database update --no-build --configuration Release --project RngHelpdesk.Infrastructure --startup-project RngHelpdesk.Api
+          dotnet ef migrations script --idempotent --no-build --configuration Release \
+            --project RngHelpdesk.Infrastructure --startup-project RngHelpdesk.Api \
+            --output deploy/preview/migrate.sql
 
-      - name: Start the API in Development mode
-        env:
-          ASPNETCORE_ENVIRONMENT: Development
-          ASPNETCORE_URLS: http://127.0.0.1:5080
+      - name: Deploy the Preview
+        if: github.event.action != 'closed'
         run: |
-          export Jwt__Key="$(openssl rand -base64 48)"
-          dotnet run --project RngHelpdesk.Api -c Release --no-build --no-launch-profile > api.log 2>&1 &
-          for _ in $(seq 1 120); do
-            curl -fsS http://127.0.0.1:5080/health >/dev/null 2>&1 && exit 0
-            sleep 2
-          done
-          cat api.log; exit 1
-
-      - name: Seed sample data
-        run: deploy/preview/seed.sh http://127.0.0.1:5080
-
-      - name: Serve the site
-        run: node deploy/preview/serve.mjs web/dist 8787 5080 > serve.log 2>&1 &
-
-      - name: Open the tunnel and post the link
-        run: |
-          curl -fsSL -o cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
-          chmod +x cloudflared
-          ./cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8787 > tunnel.log 2>&1 &
-          url=""
-          for _ in $(seq 1 60); do
-            url=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' tunnel.log | head -1 || true)
-            [ -n "$url" ] && break
-            sleep 2
-          done
-          [ -n "$url" ] || { cat tunnel.log; exit 1; }
-          # The tunnel can need a few seconds before it answers.
-          for _ in $(seq 1 30); do curl -fsS "$url/api/health" >/dev/null 2>&1 && break; sleep 2; done
+          npx wrangler@latest preview --name "pr-$PR" -c wrangler.preview.jsonc 2>&1 | tee deploy.log
+          url=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -1 || true)
+          [ -n "$url" ] || { echo "No preview URL found in the wrangler output"; exit 1; }
           {
             echo '<!-- rng-preview -->'
             echo "**Preview:** $url"
             echo
-            echo "Commit \`${HEAD_SHA::7}\`. Sign in with \`admin\` / \`password\` (Owner). It runs on throwaway data with Discord, Wise Old Man and Dink off, and goes away when the PR closes, on the next push, or in about 2 hours."
+            echo "Commit \`${HEAD_SHA::7}\`. Sign in with \`admin\` / \`password\` (Owner). It runs on its own throwaway database with Discord, Wise Old Man and Dink off. The first request after idle takes a minute while it starts and reseeds; it is deleted when the PR closes."
           } > comment.md
-          .github/scripts/preview-comment.sh comment.md
-
-      - name: Keep the preview up
-        run: sleep 7000
-
-      - name: Mark the preview as ended
-        if: always()
-        run: |
-          printf '<!-- rng-preview -->\nPreview ended (commit `%s`). Push again or reopen the PR for a new one.\n' "${HEAD_SHA::7}" > comment.md
-          .github/scripts/preview-comment.sh comment.md
-
-  # A closed PR starts this run in the same concurrency group, which cancels the live preview.
-  stopped:
-    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    env:
-      PR: ${{ github.event.pull_request.number }}
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@v5
-      - name: Update the comment
-        run: |
-          sleep 30 # let the cancelled preview finish its own cleanup first
-          printf '<!-- rng-preview -->\nPreview stopped: the PR is closed.\n' > comment.md
-          .github/scripts/preview-comment.sh comment.md
+          ../../.github/scripts/preview-comment.sh comment.md

@@ -326,7 +326,9 @@ export class ApiContainer extends DurableObject<Env> {
       env.Wom__GroupId = this.env.WOM_GROUP_ID
       env.Wom__GroupVerificationCode = this.env.WOM_GROUP_VERIFICATION_CODE
     }
-    return env
+    // A PR preview sets neither JWT_KEY nor DB_CONNECTION_STRING (its image makes its own); leave
+    // out what is unset instead of passing the text "undefined".
+    return Object.fromEntries(Object.entries(env).filter(([, value]) => typeof value === 'string'))
   }
 
   private async startAndWaitUntilReady(): Promise<void> {
