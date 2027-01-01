@@ -26,6 +26,7 @@ export const queryKeys = {
   dinkConfig: ['dink-config'] as const,
   activityPoints: ['activity-points'] as const,
   recentPointChanges: ['recent-changes', 'points'] as const,
+  rankSync: ['rank-sync'] as const,
   newsletters: {
     all: ['newsletters'] as const,
     detail: (month: string) => ['newsletters', month] as const,

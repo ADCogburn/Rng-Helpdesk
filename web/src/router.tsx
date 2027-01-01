@@ -50,6 +50,7 @@ export const routes: RouteObject[] = [
                       { path: 'members', lazy: () => import('./pages/admin/MembersPage') },
                       { path: 'members/new', lazy: () => import('./pages/admin/NewMemberPage') },
                       { path: 'members/:id', lazy: () => import('./pages/admin/MemberDetailPage') },
+                      { path: 'rank-sync', lazy: () => import('./pages/admin/RankSyncPage') },
                       { path: 'ranks', lazy: () => import('./pages/admin/RankThresholdsPage') },
                       { path: 'events', lazy: () => import('./pages/admin/EventsPage') },
                       { path: 'events/new', lazy: () => import('./pages/admin/EventEditorPage') },
