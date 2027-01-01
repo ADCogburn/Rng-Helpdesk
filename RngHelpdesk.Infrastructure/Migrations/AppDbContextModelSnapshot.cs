@@ -567,6 +567,25 @@ namespace RngHelpdesk.Infrastructure.Migrations
                     b.ToTable("event_streams", "eventstore");
                 });
 
+            modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.ExportRunRow", b =>
+                {
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("Failed")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Sent")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("StartedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Month");
+
+                    b.ToTable("export_runs", "discord");
+                });
+
             modelBuilder.Entity("RngHelpdesk.Infrastructure.Persistence.Contexts.GuideItemLinkRow", b =>
                 {
                     b.Property<string>("NormalizedName")

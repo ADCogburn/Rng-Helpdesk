@@ -311,6 +311,14 @@ public sealed class AppDbContext : DbContext
             e.Property(x => x.PostedUtc).HasColumnType("timestamp with time zone");
         });
 
+        model.Entity<ExportRunRow>(e =>
+        {
+            e.ToTable("export_runs", "discord");
+            e.HasKey(x => x.Month);
+            e.Property(x => x.Month).ValueGeneratedNever();
+            e.Property(x => x.StartedUtc).HasColumnType("timestamp with time zone");
+        });
+
         model.Entity<ActivitySettingsRow>(e =>
         {
             e.ToTable("activity_settings", "points");

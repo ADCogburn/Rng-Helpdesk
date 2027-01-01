@@ -228,6 +228,15 @@ public sealed class NewsletterRow
     public string? DiscordMessageId { get; set; }
 }
 
+/// <summary>A UTC month whose members export was sent (<c>discord.export_runs</c>); the month is the key.</summary>
+public sealed class ExportRunRow
+{
+    public DateOnly Month { get; set; }
+    public DateTime StartedUtc { get; set; }
+    public int? Sent { get; set; }
+    public int? Failed { get; set; }
+}
+
 /// <summary>A Guides section (<c>guides.sections</c>). The normalized (lower-cased) name is unique.</summary>
 public sealed class GuideSectionRow
 {

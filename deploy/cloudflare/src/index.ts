@@ -579,4 +579,15 @@ export default {
 
     return env.ASSETS.fetch(request)
   },
+
+  // Wakes a sleeping container on the 1st-3rd so the API's monthly members export (which runs at
+  // startup and hourly) can send. The request only needs to start it; the result is not used.
+  async scheduled(_controller, env, ctx): Promise<void> {
+    ctx.waitUntil(
+      env.API.getByName(containerName(env))
+        .fetch(new Request('https://api/health'))
+        .then((response) => console.log(`Monthly wake-up: /health answered ${response.status}.`))
+        .catch((error) => console.error('Monthly wake-up failed:', error)),
+    )
+  },
 } satisfies ExportedHandler<Env>
