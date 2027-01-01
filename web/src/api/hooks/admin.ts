@@ -155,6 +155,24 @@ export function useSaveActivityPointsSettings() {
   })
 }
 
+export interface RecentPointChange {
+  userId: string
+  name: string
+  delta: number
+  reason: string
+  source: 'Activity' | 'Event' | 'Other'
+  occurredAt: string
+  rankBefore: { id: number | null; name: string } | null
+  rankAfter: { id: number | null; name: string } | null
+}
+
+/** Newest point changes across all members (any staff role). */
+export const useRecentPointChanges = () =>
+  useQuery({
+    queryKey: queryKeys.recentPointChanges,
+    queryFn: () => api.get<RecentPointChange[]>('/recent-changes/points?take=300'),
+  })
+
 export interface NewsletterSummary {
   month: string
   title: string

@@ -348,6 +348,7 @@ builder.Services.AddScoped<IWomCompetitionStore, PostgresWomCompetitionStore>();
 builder.Services.AddScoped<IActivityPointsStore, PostgresActivityPointsStore>();
 builder.Services.AddScoped<IQueryHandler<GetActivityPointsSettingsQuery, ActivityPointsSettingsView>, GetActivityPointsSettingsHandler>();
 builder.Services.AddScoped<ICommandHandler<SaveActivityPointsSettingsCommand>, SaveActivityPointsSettingsHandler>();
+builder.Services.AddScoped<IQueryHandler<GetRecentPointChangesQuery, IReadOnlyList<RecentPointChangeView>>, GetRecentPointChangesHandler>();
 // Wise Old Man allows 20 requests a minute without an API key and 100 with one.
 builder.Services.AddSingleton(new ActivityPointsPace(
     string.IsNullOrWhiteSpace(builder.Configuration["Wom:ApiKey"]) ? TimeSpan.FromSeconds(3.2) : TimeSpan.FromMilliseconds(700)));
