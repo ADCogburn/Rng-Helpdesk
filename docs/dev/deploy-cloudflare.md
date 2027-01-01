@@ -165,16 +165,12 @@ Discord sends a signed PING when you save) and invite the bot with the `applicat
 registers its commands with Discord each time the container starts. Locally, put the same keys under `Discord:` in
 user-secrets.
 
-**Members export (`/export` and the monthly DM).** `/export` needs nothing extra beyond the bot. The monthly send needs a
-shared secret: pick a long random value and set it in both places (the API leaves the endpoint disabled, 404, without it):
-
-```powershell
-npx wrangler secret put EXPORT_TRIGGER_KEY       # Worker secret, passed to the API as Export:TriggerKey
-```
-
-and add the same value as the GitHub repository secret `EXPORT_TRIGGER_KEY`. Then run **Actions -> Monthly members
-export -> Run workflow** once to confirm the DM arrives; after that it runs on the 1st of each month. Owners must allow
-direct messages from server members. Locally, put the value under `Export:TriggerKey` in user-secrets.
+**Members export (`/export` and the monthly DM).** `/export` needs nothing extra beyond the bot. The monthly DM is sent by the
+API itself on the 1st (14:00 UTC or later, catching up if the container was asleep or down), once per month, recorded in
+`discord.export_runs`: run `migrations/pr-monthly-export-runs.sql` in Neon **before merging** (it also marks January 2027,
+already sent by hand, as done). The Worker's cron (14:05 UTC on the 1st-3rd) wakes the container if it is sleeping. Owners
+must allow direct messages from server members. `EXPORT_TRIGGER_KEY` is optional now: it only enables `POST /api/export/monthly`,
+a manual resend to every Owner that ignores the once-a-month record (set it as a Worker secret and `Export:TriggerKey` locally).
 
 **Wise Old Man (events).** Optional; event competitions are created without any of these, but not linked to the clan's group.
 Add them as Worker secrets (type Secret, not plain variables, which deploys wipe):

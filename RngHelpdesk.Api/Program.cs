@@ -14,6 +14,7 @@ using RngHelpdesk.Contracts.Guides;
 using RngHelpdesk.Contracts.Newsletters;
 using RngHelpdesk.Infrastructure.Persistence.Guides;
 using RngHelpdesk.Operations.Guides;
+using RngHelpdesk.Infrastructure.Persistence.Exports;
 using RngHelpdesk.Infrastructure.Persistence.Newsletters;
 using RngHelpdesk.Operations.Newsletters;
 using RngHelpdesk.Contracts.PointRequests;
@@ -411,6 +412,9 @@ builder.Services.AddHttpClient(ExportCommandRunner.HttpClientName, client =>
     client.Timeout = TimeSpan.FromSeconds(15);
 });
 builder.Services.AddScoped<MembersExportService>();
+builder.Services.AddScoped<IExportRunStore, PostgresExportRunStore>();
+builder.Services.AddScoped<MonthlyExportRunner>();
+builder.Services.AddHostedService<MonthlyExportWorker>();
 builder.Services.AddSingleton<IExportCommandRunner, ExportCommandRunner>();
 
 // -- Projection (Singleton so read models are shared; SynchronousEventDispatcher captures them) --
