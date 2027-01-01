@@ -1,0 +1,98 @@
+name: Monthly database backup
+
+# Full pg_dump of production (Neon) to a private Cloudflare R2 bucket, 1st of each month at 03:00 UTC
+# and on demand. Each dump is restored into a throwaway Postgres and checked before it counts.
+# Secrets and restore steps: docs/dev/backup.md.
+
+on:
+  schedule:
+    - cron: '0 3 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+env:
+  PG_VERSION: '17'
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      restore-target:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: restore
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      RESTORE_URL: postgresql://postgres:restore@localhost:5432/postgres
+    steps:
+      - name: Install PostgreSQL client
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-client-${PG_VERSION}
+          echo "/usr/lib/postgresql/${PG_VERSION}/bin" >> "$GITHUB_PATH"
+
+      - name: Dump production
+        run: |
+          STAMP=$(date -u +%Y-%m)
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          pg_dump --format=custom --no-owner --no-privileges --file="rnghelpdesk-$STAMP.dump" "$BACKUP_DATABASE_URL"
+
+      - name: Restore into a throwaway database and check it
+        run: |
+          pg_restore --no-owner --no-privileges --exit-on-error --dbname="$RESTORE_URL" "rnghelpdesk-$STAMP.dump"
+          for table in eventstore.event_store identity.auth_users; do
+            source_count=$(psql "$BACKUP_DATABASE_URL" -Atc "select count(*) from $table")
+            restored_count=$(psql "$RESTORE_URL" -Atc "select count(*) from $table")
+            echo "$table: source=$source_count restored=$restored_count"
+            if [ "$restored_count" -eq 0 ]; then echo "::error::$table is empty in the restored dump"; exit 1; fi
+            # The source can gain rows between the dump and this check, never lose them.
+            if [ "$restored_count" -gt "$source_count" ]; then echo "::error::$table has more rows restored than at the source"; exit 1; fi
+          done
+
+      - name: Upload to R2
+        run: aws s3 cp "rnghelpdesk-$STAMP.dump" "s3://$R2_BUCKET/monthly/rnghelpdesk-$STAMP.dump" --endpoint-url "$R2_ENDPOINT"
+
+      - name: Apply retention
+        # Runs only after a verified upload. Keeps the 12 newest dumps and every January dump.
+        run: |
+          aws s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix monthly/ --endpoint-url "$R2_ENDPOINT" \
+            --query 'Contents[].Key' --output text | tr '\t' '\n' | grep -E '^monthly/rnghelpdesk-[0-9]{4}-[0-9]{2}\.dump$' | sort -r > keys.txt
+          tail -n +13 keys.txt | grep -v -E -- '-01\.dump$' | while read -r key; do
+            echo "Deleting $key"
+            aws s3 rm "s3://$R2_BUCKET/$key" --endpoint-url "$R2_ENDPOINT"
+          done || true
+
+  alert:
+    needs: backup
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify Discord
+        env:
+          WEBHOOK: ${{ secrets.BACKUP_DISCORD_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          curl -fsS -H 'Content-Type: application/json' \
+            -d "{\"content\":\"Monthly database backup failed: $RUN_URL\"}" "$WEBHOOK"
