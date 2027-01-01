@@ -76,7 +76,7 @@ jobs:
           # Wait until the API answers (container start, Postgres init, migrations, seeding), and
           # show what it says so a failure explains itself. /health answers after startup.
           ok=""
-          for attempt in $(seq 1 30); do
+          for attempt in $(seq 1 20); do
             code=$(curl -s -m 60 -o health.txt -w '%{http_code}' "$url/api/health" || true)
             echo "Attempt $attempt: HTTP $code: $(head -c 400 health.txt 2>/dev/null)"
             [ "$code" = 200 ] && { ok=1; break; }
